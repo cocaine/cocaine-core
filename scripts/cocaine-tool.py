@@ -327,9 +327,14 @@ def main():
         try:
             S = Storage(options.host, options.port, options.timeout)
         except Exception as err:
-            if err.args[0] == errno.ECONNREFUSED:
+            if err.args[0] in (errno.ECONNREFUSED,\
+                                    errno.EALREADY,\
+                                    errno.EHOSTUNREACH,\
+                                    ):
                 print "Invalid cocaine-runtime endpoint: %s:%d" % (options.host, options.port)
-                exit(1)
+            else:
+                print "Unable to connect storage service. %s" % str(err)
+            exit(1)
 
         action = args[0]
 
