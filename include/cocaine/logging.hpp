@@ -92,7 +92,7 @@ format(const std::string& format, const Args&... args) {
     try {
         return detail::substitute(boost::format(format), args...);
     } catch(const boost::io::format_error& e) {
-        return (boost::format("<unable to format the message - %s>") % e.what()).str();
+        return (boost::format("<unable to format the string '%s' - %s>") % format % e.what()).str();
     }
 }
 
@@ -233,7 +233,7 @@ struct logger_concept_t {
 
     virtual
     void
-    emit(priorities priority, const std::string& source, const std::string& message) = 0;
+    emit(priorities priority, const std::string& message) = 0;
 };
 
 struct log_t {
@@ -244,20 +244,18 @@ struct log_t {
         return m_logger.verbosity();
     }
 
+    void set_property(const std::string& name, const log_property_t& property);
+
     template<typename... Args>
     void
     emit(priorities level, const std::string& format, const Args&... args) {
         std::string msg = m_formatter.format(level, m_source, format, args...);
-        m_logger.emit(level, m_source, msg);
+        m_logger.emit(level, msg);
     }
 
     void
     emit(priorities level, const std::string& message) {
-        m_logger.emit(level, m_source, m_formatter.format(level, m_source, message));
-    }
-
-    void set_property(const std::string& name, const log_property_t& property) {
-        m_formatter.set_property(name, property);
+        m_logger.emit(level, m_formatter.format(level, m_source, message));
     }
 
 private:
