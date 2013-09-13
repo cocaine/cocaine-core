@@ -38,7 +38,9 @@ format(const std::string& format, const Args&... args) {
     try {
         return detail::substitute(boost::format(format), args...);
     } catch(const boost::io::format_error& e) {
-        return (boost::format("<unable to format the string '%s' - %s>") % format % e.what()).str();
+        boost::format reason("<unable to format the string '%s' - %s>");
+        reason % format % e.what();
+        return reason.str();
     }
 }
 
@@ -78,7 +80,7 @@ protected:
 
     virtual
     std::string
-    format_time(const std::time_t& time) const = 0;
+    format_time(const std::time_t& time) const;
 
     virtual
     const char*

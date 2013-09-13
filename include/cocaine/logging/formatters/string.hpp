@@ -19,9 +19,6 @@ public:
     std::string
     format(const log_property_map_t& properties) const;
 
-    std::string
-    format_time(const std::time_t& time) const;
-
 private:
     static
     std::vector<std::string>

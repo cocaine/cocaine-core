@@ -24,15 +24,6 @@ string_formatter_t::format(const log_property_map_t& properties) const  {
     return message.str();
 }
 
-std::string
-string_formatter_t::format_time(const std::time_t& time) const  {
-    char mbstr[128];
-    if (std::strftime(mbstr, 128, "%c", std::localtime(&time))) {
-        return mbstr;
-    }
-    return "?";
-}
-
 std::vector<std::string>
 string_formatter_t::extract_keys(const std::string& format, const std::regex& rx) {
     std::sregex_iterator begin(format.begin(), format.end(), rx);
