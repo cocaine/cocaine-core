@@ -87,8 +87,11 @@ ADD_LIBRARY(cocaine-core SHARED
     src/gateways/adhoc
     src/isolates/process
     src/locator
-    src/loggers/files
-    src/loggers/syslog
+    src/loggers/formatters/formatter
+    src/loggers/formatters/string
+    src/loggers/formatters/msgpack
+    src/loggers/handlers/files
+    src/loggers/handlers/syslog
     src/logging
     src/manifest
     src/profile
