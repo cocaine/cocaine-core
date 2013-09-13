@@ -51,18 +51,10 @@ files_t::~files_t() {
 void
 files_t::emit(logging::priorities priority, const std::string& source, const std::string& message) {
     UNUSED(priority, source);
-    const std::string out = cocaine::format(
-        "%s\n",
-        message
-    );
 
+    const std::string out = cocaine::format("%s\n",message);
     char* buffer = new char[out.size()];
-
-    std::memcpy(
-        buffer,
-        out.data(),
-        out.size()
-    );
+    std::memcpy(buffer, out.data(), out.size());
 
     iovec io[] = {
         { buffer, out.size() }

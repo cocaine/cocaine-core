@@ -102,6 +102,18 @@ make_property(const std::string& name, const log_property_t& property) {
     return std::make_tuple(name, property);
 }
 
+namespace {
+
+const char* LEVEL_DESCRIPTION[] = {
+    nullptr,
+    "ERROR",
+    "WARNING",
+    "INFO",
+    "DEBUG"
+};
+
+}
+
 class formatter_t {
     log_property_map_t m_properties;
 public:
@@ -118,7 +130,7 @@ public:
         log_property_map_t properties(m_properties);
         extract_properties(&properties, args...);
         properties.emplace("time", format_time(std::time(nullptr)));
-        properties.emplace("level", level);
+        properties.emplace("level", LEVEL_DESCRIPTION[level]);
         properties.emplace("source", source);
         properties.emplace("message", logging::format(message, args...));
         return format(properties);
