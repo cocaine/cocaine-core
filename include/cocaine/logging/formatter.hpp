@@ -56,7 +56,8 @@ public:
     virtual
     ~formatter_t() {}
 
-    void set_property(const std::string& name, const log_property_t& property);
+    void
+    set_property(const std::string& name, const log_property_t& property);
 
     template<typename... Args>
     std::string
