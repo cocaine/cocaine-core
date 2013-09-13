@@ -24,6 +24,7 @@
 #include "cocaine/common.hpp"
 #include "cocaine/logging.hpp"
 #include "cocaine/repository.hpp"
+#include "cocaine/logging/formatters/string.hpp"
 
 #include "json/json.h"
 

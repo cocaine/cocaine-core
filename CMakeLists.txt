@@ -72,7 +72,10 @@ ADD_LIBRARY(json
 SET_TARGET_PROPERTIES(json PROPERTIES
     COMPILE_FLAGS "-fPIC")
 
+file(GLOB_RECURSE HEADERS . *.hpp)
+
 ADD_LIBRARY(cocaine-core SHARED
+    ${HEADERS}
     src/actor
     src/api
     src/app
@@ -87,12 +90,12 @@ ADD_LIBRARY(cocaine-core SHARED
     src/gateways/adhoc
     src/isolates/process
     src/locator
-    src/loggers/formatters/formatter
-    src/loggers/formatters/string
-    src/loggers/formatters/msgpack
-    src/loggers/handlers/files
-    src/loggers/handlers/syslog
-    src/logging
+    src/logging/formatters/formatter
+    src/logging/formatters/string
+    src/logging/formatters/msgpack
+    src/logging/handlers/files
+    src/logging/handlers/syslog
+    src/logging.cpp
     src/manifest
     src/profile
     src/queue
