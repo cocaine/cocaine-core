@@ -42,8 +42,14 @@ class logger_t:
             return m_verbosity;
         }
 
+        logging::formatter_t&
+        formatter() {
+            return *m_formatter;
+        }
+
     protected:
         logger_t(const config_t&, const Json::Value& args):
+            m_formatter(new logging::string_formatter_t),
             m_verbosity(resolve(args))
         { }
 
@@ -67,6 +73,7 @@ class logger_t:
         }
 
     private:
+        std::unique_ptr<logging::formatter_t> m_formatter;
         const logging::priorities m_verbosity;
 };
 

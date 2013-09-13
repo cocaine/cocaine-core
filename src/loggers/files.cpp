@@ -48,39 +48,11 @@ files_t::~files_t() {
     }
 }
 
-namespace {
-
-const char* describe[] = {
-    nullptr,
-    "ERROR",
-    "WARNING",
-    "INFO",
-    "DEBUG"
-};
-
-}
-
 void
 files_t::emit(logging::priorities priority, const std::string& source, const std::string& message) {
-    time_t time = 0;
-    tm timeinfo;
-
-    std::memset(&timeinfo, 0, sizeof(timeinfo));
-
-    std::time(&time);
-    ::localtime_r(&time, &timeinfo);
-
-    char timestamp[128];
-
-    if(std::strftime(timestamp, 128, "%c", &timeinfo) == 0) {
-        return;
-    }
-
+    UNUSED(priority, source);
     const std::string out = cocaine::format(
-        "[%s] [%s] %s: %s\n",
-        timestamp,
-        describe[priority],
-        source,
+        "%s\n",
         message
     );
 

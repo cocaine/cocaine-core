@@ -8,6 +8,9 @@ SET(COCAINE_VERSION_RELEASE 7)
 
 SET(CMAKE_INSTALL_RPATH_USE_LINK_PATH TRUE)
 
+SET(CMAKE_BUILD_TYPE "Debug")
+OPTION(COCAINE_DEBUG "Enable debugging messages support" ON)
+
 CONFIGURE_FILE(
     "${PROJECT_SOURCE_DIR}/config.hpp.in"
     "${PROJECT_SOURCE_DIR}/include/cocaine/config.hpp")
