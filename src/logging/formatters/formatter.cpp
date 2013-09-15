@@ -10,18 +10,13 @@ const char* formatter_t::level_description[] = {
     "DEBUG"
 };
 
-void
-formatter_t::set_property(const std::string& name, const log_property_t& property) {
-    m_properties.emplace(name, property);
-}
-
 std::string
 formatter_t::format_time(const std::time_t& time) const {
     char mbstr[128];
     if (std::strftime(mbstr, 128, "%c", std::localtime(&time))) {
-        return mbstr;
+        return std::string(mbstr);
     }
-    return "?";
+    return std::string("?");
 }
 
 const char*

@@ -7,7 +7,7 @@ namespace cocaine { namespace logging {
 class msgpack_formatter_t : public formatter_t {
 protected:
     std::string
-    format(const log_property_map_t& properties) const;
+    format_message(const log_property_map_t& properties) const;
 };
 
 } }

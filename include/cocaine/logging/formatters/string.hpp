@@ -17,12 +17,12 @@ public:
     string_formatter_t();
 
     std::string
-    format(const log_property_map_t& properties) const;
+    format_message(const log_property_map_t& properties) const;
 
 private:
     static
     std::vector<std::string>
-    extract_keys(const std::string& format, const std::regex& rx);
+    extract_keys(const std::string& format_message, const std::regex& rx);
 };
 
 } } // namespace cocaine::logging

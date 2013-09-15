@@ -78,23 +78,19 @@ struct log_t {
     template<typename... Args>
     void
     emit(priorities level, const std::string& format, const Args&... args) {
-        std::string msg = m_formatter.format(level, m_source, format, args...);
+        std::string msg = m_formatter.format(format, level, m_properties, args...);
         m_logger.emit(level, msg);
     }
 
     void
     emit(priorities level, const std::string& message) {
-        m_logger.emit(level, m_formatter.format(level, m_source, message));
+        m_logger.emit(level, m_formatter.format(message, level, m_properties));
     }
 
 private:
     logger_concept_t& m_logger;
-
-    //!@todo: Actually we need new formatter for each logging source to keep its properties inside it.
     formatter_t& m_formatter;
-
-    // The name of this log, to be used as the logging source.
-    const std::string m_source;
+    log_property_map_t m_properties;
 };
 
 }}

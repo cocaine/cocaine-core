@@ -52,31 +52,25 @@ make_property(const std::string& name, const log_property_t& property) {
 
 class formatter_t {
     static const char* level_description[];
-    log_property_map_t m_properties;
 
 public:
     virtual
     ~formatter_t() {}
 
-    void
-    set_property(const std::string& name, const log_property_t& property);
-
     template<typename... Args>
     std::string
-    format(priorities level, const std::string& source, const std::string& message, const Args&... args) const {
-        log_property_map_t properties(m_properties);
+    format(const std::string& message, priorities level, log_property_map_t properties, const Args&... args) const {
         extract_properties(&properties, args...);
         properties.emplace("time", format_time(std::time(nullptr)));
         properties.emplace("level", format_level(level));
-        properties.emplace("source", source);
         properties.emplace("message", logging::format(message, args...));
-        return format(properties);
+        return format_message(properties);
     }
 
 protected:
     virtual
     std::string
-    format(const log_property_map_t& properties) const = 0;
+    format_message(const log_property_map_t& properties) const = 0;
 
     virtual
     std::string

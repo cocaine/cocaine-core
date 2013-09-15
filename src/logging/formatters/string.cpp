@@ -11,7 +11,7 @@ string_formatter_t::string_formatter_t() :
 }
 
 std::string
-string_formatter_t::format(const log_property_map_t& properties) const  {
+string_formatter_t::format_message(const log_property_map_t& properties) const  {
     boost::format message(m_extracted_format);
     for (auto it = m_keys.begin(); it != m_keys.end(); ++it) {
         const std::string& property_name = *it;
