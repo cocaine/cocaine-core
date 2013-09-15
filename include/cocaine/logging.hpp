@@ -72,7 +72,8 @@ struct log_t {
         return m_logger.verbosity();
     }
 
-    void set_property(const std::string& name, const log_property_t& property);
+    void
+    set_property(const std::string& name, const log_property_t& property);
 
     template<typename... Args>
     void
@@ -88,6 +89,8 @@ struct log_t {
 
 private:
     logger_concept_t& m_logger;
+
+    //!@todo: Actually we need new formatter for each logging source to keep its properties inside it.
     formatter_t& m_formatter;
 
     // The name of this log, to be used as the logging source.

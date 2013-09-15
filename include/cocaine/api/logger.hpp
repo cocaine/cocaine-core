@@ -25,6 +25,7 @@
 #include "cocaine/logging.hpp"
 #include "cocaine/repository.hpp"
 #include "cocaine/logging/formatters/string.hpp"
+#include "cocaine/logging/formatters/msgpack.hpp"
 
 #include "json/json.h"
 
@@ -50,7 +51,7 @@ class logger_t:
 
     protected:
         logger_t(const config_t&, const Json::Value& args):
-            m_formatter(new logging::string_formatter_t),
+            m_formatter(new logging::msgpack_formatter_t ),
             m_verbosity(resolve(args))
         { }
 

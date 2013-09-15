@@ -29,6 +29,7 @@ log_t::log_t(context_t& context, const std::string& source):
     m_source(source)
 {}
 
-void log_t::set_property(const std::string& name, const log_property_t& property){
+void
+log_t::set_property(const std::string& name, const log_property_t& property){
     m_formatter.set_property(name, property);
 }
