@@ -24,8 +24,10 @@
 #include "cocaine/common.hpp"
 #include "cocaine/logging.hpp"
 #include "cocaine/repository.hpp"
+//!@todo: Temporary for tests. By default only string formatter remains
 #include "cocaine/detail/logging/formatters/string.hpp"
 #include "cocaine/detail/logging/formatters/msgpack.hpp"
+#include "cocaine/detail/logging/formatters/json.hpp"
 
 #include "json/json.h"
 
@@ -51,7 +53,7 @@ class logger_t:
 
     protected:
         logger_t(const config_t&, const Json::Value& args):
-            m_formatter(new logging::msgpack_formatter_t ),
+            m_formatter(new logging::json_formatter_t),
             m_verbosity(resolve(args))
         { }
 

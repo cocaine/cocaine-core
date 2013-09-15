@@ -93,6 +93,7 @@ ADD_LIBRARY(cocaine-core SHARED
     src/logging/formatters/formatter
     src/logging/formatters/string
     src/logging/formatters/msgpack
+    src/logging/formatters/json
     src/logging/handlers/files
     src/logging/handlers/syslog
     src/logging.cpp
