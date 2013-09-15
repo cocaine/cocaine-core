@@ -1,5 +1,4 @@
-
-#include "cocaine/logging/formatters/string.hpp"
+#include "cocaine/detail/logging/formatters/string.hpp"
 
 using namespace cocaine::logging;
 

@@ -1,8 +1,8 @@
 #ifndef COCAINE_LOGGING_FORMATTER_HPP
 #define COCAINE_LOGGING_FORMATTER_HPP
 
-#include "cocaine/logging/forward.hpp"
-#include "cocaine/logging/exceptions.hpp"
+#include "cocaine/detail/logging/forward.hpp"
+#include "cocaine/detail/logging/exceptions.hpp"
 
 namespace cocaine { namespace logging {
 

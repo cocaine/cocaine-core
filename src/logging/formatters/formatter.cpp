@@ -1,4 +1,4 @@
-#include "cocaine/logging/formatter.hpp"
+#include "cocaine/detail/logging/formatter.hpp"
 
 using namespace cocaine::logging;
 

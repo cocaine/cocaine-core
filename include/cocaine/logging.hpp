@@ -25,7 +25,7 @@
 #include <regex>
 
 #include "cocaine/common.hpp"
-#include "cocaine/logging/formatter.hpp"
+#include "cocaine/detail/logging/formatter.hpp"
 
 #define COCAINE_LOG(_log_, _level_, ...) \
     if(_log_->verbosity() >= _level_) \

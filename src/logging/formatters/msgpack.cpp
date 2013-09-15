@@ -1,6 +1,6 @@
 #include <msgpack.hpp>
 
-#include "cocaine/logging/formatters/msgpack.hpp"
+#include "cocaine/detail/logging/formatters/msgpack.hpp"
 
 using namespace cocaine::logging;
 

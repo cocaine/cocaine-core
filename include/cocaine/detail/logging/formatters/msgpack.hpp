@@ -1,6 +1,6 @@
 #pragma once
 
-#include "cocaine/logging/formatter.hpp"
+#include "cocaine/detail/logging/formatter.hpp"
 
 namespace cocaine { namespace logging {
 
