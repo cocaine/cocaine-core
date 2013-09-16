@@ -11,6 +11,14 @@ const char* formatter_t::level_description[] = {
 };
 
 std::string
+formatter_t::format(const std::string& message, priorities level, log_property_map_t&& properties) const {
+    properties.emplace("time", format_time(std::time(nullptr)));
+    properties.emplace("level", format_level(level));
+    properties.emplace("message", message);
+    return format_message(properties);
+}
+
+std::string
 formatter_t::format_time(const std::time_t& time) const {
     char mbstr[128];
     if (std::strftime(mbstr, 128, "%c", std::localtime(&time))) {

@@ -53,7 +53,7 @@ class logger_t:
 
     protected:
         logger_t(const config_t&, const Json::Value& args):
-            m_formatter(new logging::json_formatter_t),
+            m_formatter(new logging::string_formatter_t),
             m_verbosity(resolve(args))
         { }
 

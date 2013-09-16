@@ -59,13 +59,15 @@ public:
 
     template<typename... Args>
     std::string
-    format(const std::string& message, priorities level, log_property_map_t properties, const Args&... args) const {
+    format(const std::string& message, priorities level, log_property_map_t&& properties, const Args&... args) const {
         extract_properties(&properties, args...);
-        properties.emplace("time", format_time(std::time(nullptr)));
-        properties.emplace("level", format_level(level));
-        properties.emplace("message", logging::format(message, args...));
-        return format_message(properties);
+        const std::string& formatted_message = logging::format(message, args...);
+        return format(formatted_message, level, std::move(properties));
     }
+
+    virtual
+    std::string
+    format(const std::string& message, priorities level, log_property_map_t&& properties) const;
 
 protected:
     virtual
