@@ -2,7 +2,7 @@
 
 #include "cocaine/detail/logging/formatters/json.hpp"
 
-using namespace cocaine::logging;
+using namespace cocaine::logging::formatters;
 
 class json_visitor : public boost::static_visitor<> {
     Json::Value& root;
@@ -17,8 +17,13 @@ public:
     }
 };
 
+json_t::json_t(const cocaine::formatter_config_t& config) :
+    api::formatter_t(config)
+{
+}
+
 std::string
-json_formatter_t::format_message(const log_property_map_t& properties) const {
+json_t::format_message(const log_property_map_t& properties) const {
     Json::Value root;
     json_visitor visitor(root);
     for (auto it = properties.begin(); it != properties.end(); ++it) {

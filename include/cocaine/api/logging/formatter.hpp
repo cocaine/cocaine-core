@@ -30,7 +30,7 @@ public:
     format(const std::string& message, logging::priorities level, logging::log_property_map_t&& properties) const;
 
 protected:
-    formatter_t() {}
+    formatter_t(const cocaine::formatter_config_t&) {}
 
     virtual
     std::string
