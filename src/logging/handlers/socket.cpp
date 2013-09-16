@@ -22,7 +22,7 @@ class writer_impl_t : public writer_t {
     std::unique_ptr<cocaine::io::socket<T>> m_socket;
 public:
     void
-    write(const char *data, std::size_t size) {
+    write(const char* data, std::size_t size) {
         std::error_code ec;
         m_socket->write(data, size, ec);
     }
