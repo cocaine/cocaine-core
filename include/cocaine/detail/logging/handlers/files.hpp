@@ -21,7 +21,7 @@
 #ifndef COCAINE_FILE_LOGGER_HPP
 #define COCAINE_FILE_LOGGER_HPP
 
-#include "cocaine/api/logger.hpp"
+#include "cocaine/api/logging/handler.hpp"
 
 namespace cocaine { namespace logger {
 
