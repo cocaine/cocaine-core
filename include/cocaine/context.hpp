@@ -96,14 +96,30 @@ struct config_t {
         component_t
     > component_map_t;
 
-    component_map_t loggers;
+    struct log_component_t {
+        struct {
+            std::string type;
+            Json::Value args;
+        } formatter;
+        struct {
+            std::string type;
+            Json::Value args;
+        } handler;
+    };
+    typedef std::map<std::string, log_component_t> log_components_t;
+
     component_map_t services;
     component_map_t storages;
+    log_components_t logging;
 
 public:
     static
     component_map_t
     parse(const Json::Value& config);
+
+    static
+    log_components_t
+    parse_log_components(const Json::Value& config);
 
     static
     int

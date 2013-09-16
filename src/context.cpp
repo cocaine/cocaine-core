@@ -176,9 +176,11 @@ config_t::config_t(const std::string& config_path) {
 
     // Component configuration
 
-    loggers  = parse(root["loggers"]);
     services = parse(root["services"]);
     storages = parse(root["storages"]);
+
+    // Logging configuration
+    logging = parse_log_components(root["logging"]);
 }
 
 config_t::component_map_t
@@ -201,6 +203,36 @@ config_t::parse(const Json::Value& config) {
     return components;
 }
 
+config_t::log_components_t
+config_t::parse_log_components(const Json::Value &config) {
+    log_components_t components;
+
+    if(config.empty()) {
+        return components;
+    }
+
+    const Json::Value::Members names(config.getMemberNames());
+    for(auto it = names.begin(); it != names.end(); ++it) {
+        const std::string& name = *it;
+        log_component_t component;
+
+        const Json::Value formatter_config = config[name]["formatter"];
+        component.formatter.type = formatter_config["type"].asString();
+        const Json::Value::Members formatter_names(formatter_config.getMemberNames());
+        for (auto fit = formatter_names.begin(); fit != formatter_names.end(); ++fit)
+            component.formatter.args[*fit] = formatter_config[*fit];
+
+        const Json::Value handler_config = config[name]["handler"];
+        component.handler.type = handler_config["type"].asString();
+        const Json::Value::Members handler_names(handler_config.getMemberNames());
+        for (auto hit = handler_names.begin(); hit != handler_names.end(); ++hit)
+            component.handler.args[*hit] = handler_config[*hit];
+
+        components[name] = component;
+    }
+    return components;
+}
+
 int
 config_t::version() {
     return COCAINE_VERSION;
@@ -219,15 +251,15 @@ context_t::context_t(config_t config_, const std::string& logger):
     // Load the plugins.
     m_repository->load(config.path.plugins);
 
-    const auto it = config.loggers.find(logger);
+    const auto it = config.logging.find(logger);
 
-    if(it == config.loggers.end()) {
+    if(it == config.logging.end()) {
         throw cocaine::error_t("the '%s' logger is not configured", logger);
     }
 
     // Try to initialize the logger. If this fails, there's no way to report the failure,
     // unfortunately, except printing it to the standart output.
-    m_logger = get<api::logger_t>(it->second.type, config, it->second.args);
+    m_logger = get<api::logger_t>(it->second.handler.type, config, it->second.handler.args);
 
     bootstrap();
 }
@@ -262,7 +294,7 @@ context_t::~context_t() {
     }
 
     COCAINE_LOG_INFO(blog, "stopping the services");
-    
+
     for(auto it = config.services.rbegin(); it != config.services.rend(); ++it) {
         detach(it->first);
     }
