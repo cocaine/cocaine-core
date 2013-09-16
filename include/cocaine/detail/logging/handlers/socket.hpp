@@ -2,18 +2,17 @@
 
 #include "cocaine/api/logging/handler.hpp"
 
-namespace cocaine { namespace logger {
+namespace cocaine { namespace logging { namespace handlers {
 
-class writer_t;
-class socket_handler_t : public api::logger_t {
+class socket_handler_t;
+class socket_t : public api::logger_t {
+    std::unique_ptr<socket_handler_t> handler;
+
 public:
-    socket_handler_t(const config_t& config, const Json::Value& args);
+    socket_t(const config_t& config, const Json::Value& args);
 
     void
     emit(logging::priorities level, const std::string& message);
-
-private:
-    std::unique_ptr<writer_t> writer;
 };
 
-} } // namespace cocaine::logger
+} } } // namespace cocaine::logging::handler

@@ -5,8 +5,9 @@
 
 #include "cocaine/detail/logging/handlers/socket.hpp"
 
-namespace cocaine { namespace logger {
-class writer_t {
+namespace cocaine { namespace logging { namespace handlers {
+
+class socket_handler_t {
 public:
     virtual
     void
@@ -18,8 +19,9 @@ public:
 };
 
 template<typename T>
-class writer_impl_t : public writer_t {
+class socket_handler_impl_t : public socket_handler_t {
     std::unique_ptr<cocaine::io::socket<T>> m_socket;
+
 public:
     void
     write(const char* data, std::size_t size) {
@@ -54,28 +56,28 @@ private:
     }
 };
 
-} } // namespace cocaine::logger
+} } } // namespace cocaine::logging::handlers
 
-using namespace cocaine::logger;
+using namespace cocaine::logging::handlers;
 
-class writer_factory {
+class socket_handler_factory {
 public:
     static
-    writer_t*
+    socket_handler_t*
     get(const std::string& protocol) {
         if (protocol == "tcp") {
-            return new writer_impl_t<cocaine::io::tcp>;
+            return new socket_handler_impl_t<cocaine::io::tcp>;
         } else if (protocol == "udp") {
-            return new writer_impl_t<cocaine::io::udp>;
+            return new socket_handler_impl_t<cocaine::io::udp>;
         }
 
-        throw cocaine::error_t("no '%s' protocol available for socket handers", protocol);
+        throw cocaine::error_t("no '%s' protocol available for log socket handler", protocol);
     }
 };
 
-socket_handler_t::socket_handler_t(const cocaine::config_t& config, const Json::Value& args) :
+socket_t::socket_t(const cocaine::config_t& config, const Json::Value& args) :
     category_type(config, args),
-    writer(writer_factory::get(args.get("protocol", "udp").asString()))
+    handler(socket_handler_factory::get(args.get("protocol", "udp").asString()))
 {
     if(args["port"].empty()) {
         throw cocaine::error_t("no logging server port has been specified");
@@ -84,11 +86,11 @@ socket_handler_t::socket_handler_t(const cocaine::config_t& config, const Json::
     const auto host = args.get("host", "127.0.0.1").asString();
     const auto port = args["port"].asUInt();
 
-    writer->resolve(host, port);
+    handler->resolve(host, port);
 }
 
 void
-socket_handler_t::emit(logging::priorities level, const std::string& message) {
+socket_t::emit(logging::priorities level, const std::string& message) {
     UNUSED(level);
-    writer->write(message.c_str(), message.size());
+    handler->write(message.c_str(), message.size());
 }

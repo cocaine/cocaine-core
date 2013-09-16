@@ -42,7 +42,7 @@ cocaine::essentials::initialize(api::repository_t& repository) {
     repository.insert<logging::string_formatter_t>("string");
     repository.insert<logger::files_t>("files");
     repository.insert<logger::syslog_t>("syslog");
-    repository.insert<logger::socket_handler_t>("socket");
+    repository.insert<logging::handlers::socket_t>("socket");
     repository.insert<service::logging_t>("logging");
     repository.insert<service::node_t>("node");
     repository.insert<service::storage_t>("storage");
