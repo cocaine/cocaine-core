@@ -5,7 +5,17 @@
 
 #include "cocaine/detail/logging/handlers/socket.hpp"
 
-using namespace cocaine::logger;
+namespace cocaine { namespace logger {
+class writer_t {
+public:
+    virtual
+    void
+    resolve(const std::string& host, std::uint16_t port) = 0;
+
+    virtual
+    void
+    write(const char* data, std::size_t size) = 0;
+};
 
 template<typename T>
 class writer_impl_t : public writer_t {
@@ -43,6 +53,10 @@ private:
         throw cocaine::error_t("unable to connect to '%s:%d'", host, port);
     }
 };
+
+} } // namespace cocaine::logger
+
+using namespace cocaine::logger;
 
 class writer_factory {
 public:
