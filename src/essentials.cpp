@@ -25,6 +25,7 @@
 #include "cocaine/detail/logging/formatters/string.hpp"
 #include "cocaine/detail/logging/handlers/files.hpp"
 #include "cocaine/detail/logging/handlers/syslog.hpp"
+#include "cocaine/detail/logging/handlers/socket.hpp"
 #include "cocaine/detail/services/logging.hpp"
 #include "cocaine/detail/services/node.hpp"
 #include "cocaine/detail/services/storage.hpp"
@@ -41,6 +42,7 @@ cocaine::essentials::initialize(api::repository_t& repository) {
     repository.insert<logging::string_formatter_t>("string");
     repository.insert<logger::files_t>("files");
     repository.insert<logger::syslog_t>("syslog");
+    repository.insert<logger::socket_handler_t>("socket");
     repository.insert<service::logging_t>("logging");
     repository.insert<service::node_t>("node");
     repository.insert<service::storage_t>("storage");
