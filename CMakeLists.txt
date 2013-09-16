@@ -96,6 +96,7 @@ ADD_LIBRARY(cocaine-core SHARED
     src/logging/formatters/json
     src/logging/handlers/files
     src/logging/handlers/syslog
+    src/logging/handlers/socket
     src/logging.cpp
     src/manifest
     src/profile
