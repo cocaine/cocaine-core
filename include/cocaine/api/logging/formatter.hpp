@@ -42,3 +42,19 @@ protected:
 };
 
 } } // namespace cocaine::api
+
+/*!
+"logging": {
+    "core": {
+        "formatter": {
+            "type": "string",
+            "format": "[%(time)s] [%(level)s] %(source)s: %(message)s"
+        },
+        "handler": {
+            "type": "files",
+            "path": "/dev/stdout",
+            "verbosity": "info"
+        }
+    }
+}
+*/
