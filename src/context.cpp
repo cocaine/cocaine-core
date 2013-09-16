@@ -84,6 +84,61 @@ validate_path(const fs::path& path) {
 
 }
 
+namespace parser {
+
+template<typename T>
+T parse(const Json::Value&);
+
+template<typename T>
+T parse_log_item(const Json::Value &config, const std::string &default_type) {
+    T component;
+    component.type = config.get("type", default_type).asString();
+
+    const Json::Value::Members names(config.getMemberNames());
+    for (auto it = names.begin(); it != names.end(); ++it)
+        component.args[*it] = config[*it];
+
+    return component;
+}
+
+template<>
+formatter_config_t parse(const Json::Value& config) {
+    return parse_log_item<formatter_config_t>(config, "string");
+}
+
+template<>
+handler_config_t parse(const Json::Value& config) {
+    return parse_log_item<handler_config_t>(config, "unspecified");
+}
+
+template<>
+config_t::log_config_t
+parse(const Json::Value& config) {
+    config_t::log_config_t component = {
+        parser::parse<formatter_config_t>(config["formatter"]),
+        parser::parse<handler_config_t>(config["handler"])
+    };
+    return component;
+}
+
+template<>
+config_t::log_config_map_t
+parse(const Json::Value &config) {
+    config_t::log_config_map_t components;
+    if(config.empty()) {
+        return components;
+    }
+
+    const Json::Value::Members names(config.getMemberNames());
+    for(auto it = names.begin(); it != names.end(); ++it) {
+        components[*it] = parser::parse<config_t::log_config_t>(config[*it]);
+    }
+
+    return components;
+}
+
+}
+
 config_t::config_t(const std::string& config_path) {
     path.config = config_path;
 
@@ -178,9 +233,7 @@ config_t::config_t(const std::string& config_path) {
 
     services = parse(root["services"]);
     storages = parse(root["storages"]);
-
-    // Logging configuration
-    logging = parse_log_components(root["logging"]);
+    logging = parser::parse<log_config_map_t>(root["logging"]);
 }
 
 config_t::component_map_t
@@ -200,36 +253,6 @@ config_t::parse(const Json::Value& config) {
         };
     }
 
-    return components;
-}
-
-config_t::log_config_map_t
-config_t::parse_log_components(const Json::Value &config) {
-    log_config_map_t components;
-
-    if(config.empty()) {
-        return components;
-    }
-
-    const Json::Value::Members names(config.getMemberNames());
-    for(auto it = names.begin(); it != names.end(); ++it) {
-        const std::string& name = *it;
-        log_config_t component;
-
-        const Json::Value formatter_config = config[name]["formatter"];
-        component.formatter.type = formatter_config["type"].asString();
-        const Json::Value::Members formatter_names(formatter_config.getMemberNames());
-        for (auto fit = formatter_names.begin(); fit != formatter_names.end(); ++fit)
-            component.formatter.args[*fit] = formatter_config[*fit];
-
-        const Json::Value handler_config = config[name]["handler"];
-        component.handler.type = handler_config["type"].asString();
-        const Json::Value::Members handler_names(handler_config.getMemberNames());
-        for (auto hit = handler_names.begin(); hit != handler_names.end(); ++hit)
-            component.handler.args[*hit] = handler_config[*hit];
-
-        components[name] = component;
-    }
     return components;
 }
 

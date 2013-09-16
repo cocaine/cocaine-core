@@ -60,6 +60,10 @@ struct defaults {
 
 // Configuration
 struct formatter_config_t {
+    formatter_config_t() :
+        type("string")
+    {}
+
     std::string type;
     Json::Value args;
 };
@@ -120,10 +124,6 @@ public:
     static
     component_map_t
     parse(const Json::Value& config);
-
-    static
-    log_config_map_t
-    parse_log_components(const Json::Value& config);
 
     static
     int
