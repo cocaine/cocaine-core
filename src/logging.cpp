@@ -25,7 +25,7 @@ using namespace cocaine::logging;
 
 log_t::log_t(context_t& context, const std::string& source):
     m_logger(context.logger()),
-    m_formatter(m_logger.formatter())
+    m_formatter(context.formatter())
 {
     set_property("source", source);
 }

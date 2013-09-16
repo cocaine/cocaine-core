@@ -56,10 +56,6 @@ struct logger_concept_t {
     verbosity() const = 0;
 
     virtual
-    api::formatter_t&
-    formatter() = 0;
-
-    virtual
     void
     emit(priorities priority, const std::string& message) = 0;
 };

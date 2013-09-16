@@ -59,6 +59,15 @@ struct defaults {
 };
 
 // Configuration
+struct formatter_config_t {
+    std::string type;
+    Json::Value args;
+};
+
+struct handler_config_t {
+    std::string type;
+    Json::Value args;
+};
 
 struct config_t {
     config_t(const std::string& config_path);
@@ -96,21 +105,16 @@ struct config_t {
         component_t
     > component_map_t;
 
-    struct log_component_t {
-        struct {
-            std::string type;
-            Json::Value args;
-        } formatter;
-        struct {
-            std::string type;
-            Json::Value args;
-        } handler;
+    struct log_config_t {
+        formatter_config_t formatter;
+        handler_config_t handler;
     };
-    typedef std::map<std::string, log_component_t> log_components_t;
+
+    typedef std::map<std::string, log_config_t> log_config_map_t;
 
     component_map_t services;
     component_map_t storages;
-    log_components_t logging;
+    log_config_map_t logging;
 
 public:
     static
@@ -118,7 +122,7 @@ public:
     parse(const Json::Value& config);
 
     static
-    log_components_t
+    log_config_map_t
     parse_log_components(const Json::Value& config);
 
     static
@@ -151,6 +155,11 @@ class context_t {
             return *m_logger;
         }
 
+        api::formatter_t&
+        formatter() {
+            return *m_formatter;
+        }
+
         // Locator
 
         void
@@ -174,6 +183,7 @@ class context_t {
 
         // NOTE: As the loggers themselves are components, the repository
         // have to be initialized first without a logger, unfortunately.
+        std::unique_ptr<api::formatter_t> m_formatter;
         std::unique_ptr<logging::logger_concept_t> m_logger;
 
         // NOTE: This is the magic service locator service. Have to be started first,

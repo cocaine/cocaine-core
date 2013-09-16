@@ -1,9 +1,14 @@
+#include "cocaine/context.hpp"
+
 #include "cocaine/detail/logging/formatters/string.hpp"
 
 using namespace cocaine::logging;
 
-string_formatter_t::string_formatter_t() :
+const char DEFAULT_FORMAT[] = "[%(time)s] [%(level)s] %(source)s: %(message)s";
+
+string_formatter_t::string_formatter_t(const cocaine::formatter_config_t& config) :
     rx("%\\((\\w+)\\)"),
+    m_format(config.args.get("format", DEFAULT_FORMAT).asString()),
     m_keys(string_formatter_t::extract_keys(m_format, rx)),
     m_extracted_format(std::regex_replace(m_format, rx, "%"))
 {

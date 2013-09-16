@@ -1,5 +1,7 @@
 #pragma once
 
+#include "cocaine/repository.hpp"
+
 #include "cocaine/detail/logging/exceptions.hpp"
 #include "cocaine/detail/logging/format.hpp"
 #include "cocaine/detail/logging/property.hpp"
@@ -10,6 +12,8 @@ class formatter_t {
     static const char* level_description[];
 
 public:
+    typedef formatter_t category_type;
+
     virtual
     ~formatter_t() {}
 
@@ -41,20 +45,24 @@ protected:
     format_level(logging::priorities level) const;
 };
 
-} } // namespace cocaine::api
+template<>
+struct category_traits<formatter_t> {
+    typedef std::unique_ptr<formatter_t> ptr_type;
 
-/*!
-"logging": {
-    "core": {
-        "formatter": {
-            "type": "string",
-            "format": "[%(time)s] [%(level)s] %(source)s: %(message)s"
-        },
-        "handler": {
-            "type": "files",
-            "path": "/dev/stdout",
-            "verbosity": "info"
+    struct factory_type : public basic_factory<formatter_t> {
+        virtual
+        ptr_type
+        get(const formatter_config_t& config) = 0;
+    };
+
+    template<class T>
+    struct default_factory: public factory_type {
+        virtual
+        ptr_type
+        get(const formatter_config_t& config) {
+            return ptr_type(new T(config));
         }
-    }
-}
-*/
+    };
+};
+
+} } // namespace cocaine::api

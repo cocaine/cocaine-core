@@ -203,9 +203,9 @@ config_t::parse(const Json::Value& config) {
     return components;
 }
 
-config_t::log_components_t
+config_t::log_config_map_t
 config_t::parse_log_components(const Json::Value &config) {
-    log_components_t components;
+    log_config_map_t components;
 
     if(config.empty()) {
         return components;
@@ -214,7 +214,7 @@ config_t::parse_log_components(const Json::Value &config) {
     const Json::Value::Members names(config.getMemberNames());
     for(auto it = names.begin(); it != names.end(); ++it) {
         const std::string& name = *it;
-        log_component_t component;
+        log_config_t component;
 
         const Json::Value formatter_config = config[name]["formatter"];
         component.formatter.type = formatter_config["type"].asString();
@@ -259,7 +259,9 @@ context_t::context_t(config_t config_, const std::string& logger):
 
     // Try to initialize the logger. If this fails, there's no way to report the failure,
     // unfortunately, except printing it to the standart output.
-    m_logger = get<api::logger_t>(it->second.handler.type, config, it->second.handler.args);
+    const config_t::log_config_t log_config = it->second;
+    m_formatter = get<api::formatter_t>(log_config.formatter.type, log_config.formatter);
+    m_logger = get<api::logger_t>(log_config.handler.type, config, log_config.handler.args);
 
     bootstrap();
 }

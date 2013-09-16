@@ -23,6 +23,8 @@
 
 namespace cocaine {
     // Runtime configuration.
+    struct formatter_config_t;
+    struct handler_config_t;
     struct config_t;
 
     // Runtime context.
@@ -35,6 +37,7 @@ namespace cocaine {
         class driver_t;
         class gateway_t;
         class isolate_t;
+        class formatter_t;
         class logger_t;
         class service_t;
         class storage_t;

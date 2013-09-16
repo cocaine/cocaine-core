@@ -24,7 +24,6 @@
 #include "cocaine/common.hpp"
 #include "cocaine/logging.hpp"
 #include "cocaine/repository.hpp"
-#include "cocaine/detail/logging/formatters/string.hpp"
 
 #include "json/json.h"
 
@@ -43,14 +42,8 @@ class logger_t:
             return m_verbosity;
         }
 
-        api::formatter_t&
-        formatter() {
-            return *m_formatter;
-        }
-
     protected:
         logger_t(const config_t&, const Json::Value& args):
-            m_formatter(new logging::string_formatter_t),
             m_verbosity(resolve(args))
         { }
 
@@ -74,7 +67,6 @@ class logger_t:
         }
 
     private:
-        std::unique_ptr<api::formatter_t> m_formatter;
         const logging::priorities m_verbosity;
 };
 

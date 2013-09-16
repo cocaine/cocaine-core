@@ -22,6 +22,7 @@
 #include "cocaine/detail/drivers/time.hpp"
 #include "cocaine/detail/isolates/process.hpp"
 #include "cocaine/detail/gateways/adhoc.hpp"
+#include "cocaine/detail/logging/formatters/string.hpp"
 #include "cocaine/detail/logging/handlers/files.hpp"
 #include "cocaine/detail/logging/handlers/syslog.hpp"
 #include "cocaine/detail/services/logging.hpp"
@@ -37,6 +38,7 @@ cocaine::essentials::initialize(api::repository_t& repository) {
     repository.insert<driver::recurring_timer_t>("time");
     repository.insert<isolate::process_t>("process");
     repository.insert<gateway::adhoc_t>("adhoc");
+    repository.insert<logging::string_formatter_t>("string");
     repository.insert<logger::files_t>("files");
     repository.insert<logger::syslog_t>("syslog");
     repository.insert<service::logging_t>("logging");
