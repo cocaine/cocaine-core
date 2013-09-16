@@ -25,7 +25,7 @@
 #include <regex>
 
 #include "cocaine/common.hpp"
-#include "cocaine/detail/logging/formatter.hpp"
+#include "cocaine/api/logging/formatter.hpp"
 
 #define COCAINE_LOG(_log_, _level_, ...) \
     if(_log_->verbosity() >= _level_) \
@@ -56,7 +56,7 @@ struct logger_concept_t {
     verbosity() const = 0;
 
     virtual
-    formatter_t&
+    api::formatter_t&
     formatter() = 0;
 
     virtual
@@ -91,10 +91,10 @@ struct log_t {
 
 private:
     logger_concept_t& m_logger;
-    formatter_t& m_formatter;
+    api::formatter_t& m_formatter;
     log_property_map_t m_properties;
 };
 
-}}
+} } // namespace cocaine::logging
 
 #endif

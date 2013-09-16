@@ -123,7 +123,7 @@ locator_t::locator_t(context_t& context, io::reactor_t& reactor):
     m_reactor(reactor)
 {
     COCAINE_LOG_INFO(m_log, "this node's id is '%s'",
-        logging::make_property("uuid", m_context.config.network.uuid)
+        logging::property::make("uuid", m_context.config.network.uuid)
     );
 
     on<io::locator::resolve>("resolve", std::bind(&locator_t::resolve, this, _1));

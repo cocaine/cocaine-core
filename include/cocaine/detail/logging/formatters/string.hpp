@@ -4,11 +4,11 @@
 #include <regex>
 #include <vector>
 
-#include "cocaine/detail/logging/formatter.hpp"
+#include "cocaine/api/logging/formatter.hpp"
 
 namespace cocaine { namespace logging {
 
-class string_formatter_t : public formatter_t {
+class string_formatter_t : public api::formatter_t {
     const std::regex rx;
     const std::string m_format = "[%(time)s] [%(level)s] %(source)s: %(message)s";
     const std::vector<std::string> m_keys;

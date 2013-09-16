@@ -1,6 +1,6 @@
-#include "cocaine/detail/logging/formatter.hpp"
+#include "cocaine/api/logging/formatter.hpp"
 
-using namespace cocaine::logging;
+using namespace cocaine::api;
 
 const char* formatter_t::level_description[] = {
     nullptr,
@@ -11,7 +11,7 @@ const char* formatter_t::level_description[] = {
 };
 
 std::string
-formatter_t::format(const std::string& message, priorities level, log_property_map_t&& properties) const {
+formatter_t::format(const std::string& message, logging::priorities level, logging::log_property_map_t&& properties) const {
     properties.emplace("time", format_time(std::time(nullptr)));
     properties.emplace("level", format_level(level));
     properties.emplace("message", message);
@@ -28,7 +28,7 @@ formatter_t::format_time(const std::time_t& time) const {
 }
 
 const char*
-formatter_t::format_level(priorities level) const {
+formatter_t::format_level(logging::priorities level) const {
     return level_description[level];
 }
 

@@ -19,7 +19,7 @@ public:
 };
 
 std::string
-msgpack_formatter_t::format_message(const cocaine::logging::log_property_map_t &properties) const {
+msgpack_formatter_t::format_message(const log_property_map_t& properties) const {
     msgpack::sbuffer buffer;
     msgpack::packer<msgpack::sbuffer> packer(&buffer);
     pack_visitor<msgpack::sbuffer> visitor(&packer);
