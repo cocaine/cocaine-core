@@ -79,12 +79,6 @@ struct log_t {
         m_logger.emit(level, msg);
     }
 
-    void
-    emit(priorities level, const std::string& message) {
-        log_property_map_t properties(m_properties);
-        m_logger.emit(level, m_formatter.format(message, level, std::move(properties)));
-    }
-
 private:
     logger_concept_t& m_logger;
     api::formatter_t& m_formatter;
