@@ -28,6 +28,7 @@ log_t::log_t(context_t& context, const std::string& source):
     m_formatter(context.formatter())
 {
     set_property("source", source);
+    set_property("source_host", context.config.network.hostname);
 }
 
 void
