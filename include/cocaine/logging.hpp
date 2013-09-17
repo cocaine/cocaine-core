@@ -21,9 +21,6 @@
 #ifndef COCAINE_LOGGING_HPP
 #define COCAINE_LOGGING_HPP
 
-#include <iostream>
-#include <regex>
-
 #include "cocaine/common.hpp"
 #include "cocaine/api/logging/formatter.hpp"
 
