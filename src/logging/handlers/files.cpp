@@ -27,7 +27,7 @@
 
 #include <sys/uio.h>
 
-using namespace cocaine::logger;
+using namespace cocaine::logging::handlers;
 
 files_t::files_t(const config_t& config, const Json::Value& args):
     category_type(config, args),

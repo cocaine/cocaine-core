@@ -24,6 +24,7 @@
 #include "cocaine/detail/gateways/adhoc.hpp"
 #include "cocaine/detail/logging/formatters/string.hpp"
 #include "cocaine/detail/logging/formatters/json.hpp"
+#include "cocaine/detail/logging/formatters/msgpack.hpp"
 #include "cocaine/detail/logging/handlers/files.hpp"
 #include "cocaine/detail/logging/handlers/syslog.hpp"
 #include "cocaine/detail/logging/handlers/socket.hpp"
@@ -42,8 +43,9 @@ cocaine::essentials::initialize(api::repository_t& repository) {
     repository.insert<gateway::adhoc_t>("adhoc");
     repository.insert<logging::formatters::string_t>("string");
     repository.insert<logging::formatters::json_t>("json");
-    repository.insert<logger::files_t>("files");
-    repository.insert<logger::syslog_t>("syslog");
+    repository.insert<logging::formatters::msgpack_t>("msgpack");
+    repository.insert<logging::handlers::files_t>("files");
+    repository.insert<logging::handlers::syslog_t>("syslog");
     repository.insert<logging::handlers::socket_t>("socket");
     repository.insert<service::logging_t>("logging");
     repository.insert<service::node_t>("node");

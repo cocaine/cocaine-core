@@ -23,7 +23,7 @@
 
 #include "cocaine/api/logging/handler.hpp"
 
-namespace cocaine { namespace logger {
+namespace cocaine { namespace logging { namespace handlers {
 
 class files_t:
     public api::logger_t
@@ -42,6 +42,6 @@ class files_t:
         FILE* m_file;
 };
 
-}} // namespace cocaine::logger
+} } } // namespace cocaine::logging::handlers
 
 #endif

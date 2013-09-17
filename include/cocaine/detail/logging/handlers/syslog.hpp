@@ -23,7 +23,7 @@
 
 #include "cocaine/api/logging/handler.hpp"
 
-namespace cocaine { namespace logger {
+namespace cocaine { namespace logging { namespace handlers {
 
 class syslog_t:
     public api::logger_t
@@ -39,6 +39,6 @@ class syslog_t:
         const std::string m_identity;
 };
 
-}} // namespace cocaine::logger
+} } } // namespace cocaine::logging::handlers
 
 #endif

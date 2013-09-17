@@ -2,7 +2,7 @@
 
 #include "cocaine/detail/logging/formatters/msgpack.hpp"
 
-using namespace cocaine::logging;
+using namespace cocaine::logging::formatters;
 
 template<typename T>
 class pack_visitor : public boost::static_visitor<> {
@@ -18,8 +18,13 @@ public:
     }
 };
 
+msgpack_t::msgpack_t(const cocaine::formatter_config_t &config) :
+    category_type(config)
+{
+}
+
 std::string
-msgpack_formatter_t::format_message(const log_property_map_t& properties) const {
+msgpack_t::format_message(const log_property_map_t& properties) const {
     msgpack::sbuffer buffer;
     msgpack::packer<msgpack::sbuffer> packer(&buffer);
     pack_visitor<msgpack::sbuffer> visitor(&packer);
