@@ -11,7 +11,7 @@ string_t::string_t(const cocaine::formatter_config_t& config) :
     rx("%\\((\\w+)\\)"),
     m_format(config.args.get("format", DEFAULT_FORMAT).asString()),
     m_keys(string_t::extract_keys(m_format, rx)),
-    m_extracted_format(std::regex_replace(m_format, rx, "%"))
+    m_extracted_format(boost::regex_replace(m_format, rx, "%"))
 {
 }
 
@@ -30,12 +30,12 @@ string_t::format_message(const log_property_map_t& properties) const  {
 }
 
 std::vector<std::string>
-string_t::extract_keys(const std::string& format, const std::regex& rx) {
-    std::sregex_iterator begin(format.begin(), format.end(), rx);
-    std::sregex_iterator end;
+string_t::extract_keys(const std::string& format, const boost::regex& rx) {
+    boost::sregex_iterator begin(format.begin(), format.end(), rx);
+    boost::sregex_iterator end;
     std::vector<std::string> keys;
     keys.reserve(std::distance(begin, end));
-    for (std::sregex_iterator it = begin; it != end; ++it) {
+    for (boost::sregex_iterator it = begin; it != end; ++it) {
         keys.push_back((*it)[1].str());
     }
 

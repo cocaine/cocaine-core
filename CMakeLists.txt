@@ -115,6 +115,7 @@ TARGET_LINK_LIBRARIES(cocaine-core
     archive
     boost_system-mt
     boost_filesystem-mt
+    boost_regex-mt
     ${CRYPTO_LIBRARY}
     ev
     json
