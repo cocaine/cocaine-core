@@ -75,8 +75,8 @@ public:
     }
 };
 
-socket_t::socket_t(const cocaine::config_t& config, const Json::Value& args) :
-    category_type(config, args),
+socket_t::socket_t(const Json::Value& args) :
+    category_type(args),
     handler(socket_handler_factory::get(args.get("protocol", "udp").asString()))
 {
     if(args["port"].empty()) {

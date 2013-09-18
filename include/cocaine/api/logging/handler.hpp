@@ -43,9 +43,9 @@ class logger_t:
         }
 
     protected:
-        logger_t(const config_t&, const Json::Value& args):
+        logger_t(const Json::Value& args):
             m_verbosity(resolve(args))
-        { }
+        {}
 
     private:
         static
@@ -77,15 +77,15 @@ struct category_traits<logger_t> {
     struct factory_type: public basic_factory<logger_t> {
         virtual
         ptr_type
-        get(const config_t& config, const Json::Value& args) = 0;
+        get(const Json::Value& args) = 0;
     };
 
     template<class T>
     struct default_factory: public factory_type {
         virtual
         ptr_type
-        get(const config_t& config, const Json::Value& args) {
-            return ptr_type(new T(config, args));
+        get(const Json::Value& args) {
+            return ptr_type(new T(args));
         }
     };
 };

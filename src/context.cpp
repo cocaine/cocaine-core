@@ -284,7 +284,7 @@ context_t::context_t(config_t config_, const std::string& logger):
     // unfortunately, except printing it to the standart output.
     const config_t::log_config_t log_config = it->second;
     m_formatter = get<api::formatter_t>(log_config.formatter.type, log_config.formatter);
-    m_logger = get<api::logger_t>(log_config.handler.type, config, log_config.handler.args);
+    m_logger = get<api::logger_t>(log_config.handler.type, log_config.handler.args);
 
     bootstrap();
 }

@@ -24,8 +24,8 @@
 
 using namespace cocaine::logging::handlers;
 
-syslog_t::syslog_t(const config_t& config, const Json::Value& args):
-    category_type(config, args),
+syslog_t::syslog_t(const Json::Value& args):
+    category_type(args),
     m_identity(args["identity"].asString())
 {
     if(m_identity.empty()) {
