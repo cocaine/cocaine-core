@@ -87,10 +87,12 @@ validate_path(const fs::path& path) {
 namespace parser {
 
 template<typename T>
-T parse(const Json::Value&);
+T
+parse(const Json::Value&);
 
 template<typename T>
-T parse_log_item(const Json::Value &config, const std::string &default_type) {
+T
+parse_log_item(const Json::Value &config, const std::string &default_type) {
     T component;
     component.type = config.get("type", default_type).asString();
 
@@ -102,12 +104,14 @@ T parse_log_item(const Json::Value &config, const std::string &default_type) {
 }
 
 template<>
-formatter_config_t parse(const Json::Value& config) {
+formatter_config_t
+parse(const Json::Value& config) {
     return parse_log_item<formatter_config_t>(config, "string");
 }
 
 template<>
-handler_config_t parse(const Json::Value& config) {
+handler_config_t
+parse(const Json::Value& config) {
     return parse_log_item<handler_config_t>(config, "unspecified");
 }
 
