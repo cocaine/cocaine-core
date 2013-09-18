@@ -20,7 +20,7 @@
 
 #include "cocaine/context.hpp"
 
-#include "cocaine/api/logger.hpp"
+#include "cocaine/api/logging/handler.hpp"
 #include "cocaine/api/service.hpp"
 
 #include "cocaine/asio/reactor.hpp"
