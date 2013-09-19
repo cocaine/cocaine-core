@@ -12,8 +12,9 @@ namespace {
         std::string
         message(int condition) const COCAINE_NOEXCEPT {
             switch (static_cast<cocaine::storage_error_code>(condition)) {
-                case cocaine::storage_error_code::read_error:
-                    return "Storage read error";
+                #define X(ec, error_type, ec_str) case cocaine::storage_error_code::ec: return ec_str;
+                ERROR_CODES
+                #undef X
                 default:
                     BOOST_ASSERT_MSG(false, "Unknown storage error");
                 return "";

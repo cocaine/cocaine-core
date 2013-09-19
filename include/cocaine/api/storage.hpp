@@ -31,14 +31,18 @@
 #include <sstream>
 #include <system_error>
 
+//!@todo: may be expand such X-Macro to something more readable?
+#define ERROR_CODES \
+    X(read_error,   storage_read_error_t,   "Storage read error") \
+    X(write_error,  storage_write_error_t,  "Storage write error") \
+    X(get_error,    storage_get_error_t,    "Storage get error") \
+    X(remove_error, storage_remove_error_t, "Storage remove error")
+
 namespace cocaine {
 
-enum class storage_error_code {
-    get_error,
-    read_error,
-    write_error,
-    remove_error
-};
+#define X(ec, error_type, ec_str) ec,
+enum class storage_error_code { ERROR_CODES };
+#undef X
 
 const std::error_category& storage_category();
 std::error_code make_error_code(storage_error_code ec);
@@ -65,10 +69,9 @@ class storage_generic_error_t :
         {}
 };
 
-typedef storage_generic_error_t<storage_error_code::read_error> storage_read_error_t;
-typedef storage_generic_error_t<storage_error_code::write_error> storage_write_error_t;
-typedef storage_generic_error_t<storage_error_code::get_error> storage_get_error_t;
-typedef storage_generic_error_t<storage_error_code::remove_error> storage_remove_error_t;
+#define X(ec, error_type, ec_str) typedef storage_generic_error_t<storage_error_code::ec> error_type;
+ERROR_CODES
+#undef X
 
 DECLARE_TAG(std::string, key_t);
 DECLARE_TAG(std::string, collection_t);
