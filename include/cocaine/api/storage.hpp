@@ -29,17 +29,35 @@
 
 #include <mutex>
 #include <sstream>
+#include <system_error>
 
 namespace cocaine {
 
-struct storage_error_t:
-    public error_t
-{
-    template<typename... Args>
-    storage_error_t(const std::string& format, const Args&... args):
-        error_t(format, args...)
-    { }
+enum class storage_error_code {
+    get_error,
+    read_error,
+    write_error,
+    remove_error
 };
+
+const std::error_category& storage_category();
+std::error_code make_error_code(storage_error_code ec);
+std::error_condition make_error_condition(storage_error_code ec);
+
+class storage_error_t :
+    public error_type
+{
+    public:
+        template<typename E, typename... Args>
+        storage_error_t(E ec, const std::string& reason, Args&&... args) :
+            error_type(ec, reason, std::forward<Args>(args)...)
+        {}
+};
+
+DECLARE_TAG(std::string, key_t);
+DECLARE_TAG(std::string, collection_t);
+DECLARE_TAG(std::string, tag_t);
+DECLARE_TAG(std::string, reason_t);
 
 namespace api {
 
@@ -96,13 +114,13 @@ storage_t::get(const std::string& collection, const std::string& key) {
     try {
         msgpack::unpack(&unpacked, blob.data(), blob.size());
     } catch(const msgpack::unpack_error& e) {
-        throw storage_error_t("corrupted object");
+        throw storage_error_t(storage_error_code::get_error, "corrupted object");
     }
 
     try {
         io::type_traits<T>::unpack(unpacked.get(), result);
     } catch(const msgpack::type_error& e) {
-        throw storage_error_t("object type mismatch");
+        throw storage_error_t(storage_error_code::get_error, "object type mismatch");
     }
 
     return result;

@@ -46,6 +46,36 @@
 
 namespace cocaine {
 
+enum error_code {
+    invocation_error = 1,
+    resource_error,
+    timeout_error,
+    deadline_error
+};
+
+struct error_t:
+    public std::exception
+{
+    template<typename... Args>
+    error_t(const std::string& format, const Args&... args):
+        m_message(cocaine::format(format, args...))
+    { }
+
+    virtual
+   ~error_t() throw() {
+        // Empty.
+    }
+
+    virtual
+    const char*
+    what() const throw() {
+        return m_message.c_str();
+    }
+
+private:
+    const std::string m_message;
+};
+
 namespace type_traits {
     namespace vector {
         template<typename... Args>
@@ -157,15 +187,24 @@ namespace error_context {
     }
 } // namespace error_context
 
-class error_type : public std::system_error {
+class error_type : public error_t {
     std::string m_reason;
     std::vector<std::size_t> m_hash_index;
     std::unordered_map<std::size_t, std::shared_ptr<error_context::info_t>> m_info_map;
 
 public:
     template<typename... Args>
-    explicit error_type(std::error_code ec, const std::string& reason, Args&&... args) :
-        std::system_error(ec, reason),
+    error_type(std::error_code, const std::string& reason, Args&&... args) :
+        error_t(reason),
+        m_reason(error_context::format(reason, args...))
+    {
+        static_assert(!type_traits::has_duplicates<Args...>::value, "exception tags must not contain duplicates");
+        index(std::forward<Args>(args)...);
+    }
+
+    template<typename E, typename... Args>
+    error_type(E, const std::string& reason, Args&&... args) :
+        error_t(reason),
         m_reason(error_context::format(reason, args...))
     {
         static_assert(!type_traits::has_duplicates<Args...>::value, "exception tags must not contain duplicates");
@@ -194,6 +233,10 @@ public:
     }
 
 private:
+    inline
+    void
+    index() {}
+
     template<typename T>
     inline
     void
@@ -210,36 +253,6 @@ private:
         index(std::move(t));
         index(std::forward<Args>(args)...);
     }
-};
-
-enum error_code {
-    invocation_error = 1,
-    resource_error,
-    timeout_error,
-    deadline_error
-};
-
-struct error_t:
-    public std::exception
-{
-    template<typename... Args>
-    error_t(const std::string& format, const Args&... args):
-        m_message(cocaine::format(format, args...))
-    { }
-
-    virtual
-   ~error_t() throw() {
-        // Empty.
-    }
-
-    virtual
-    const char*
-    what() const throw() {
-        return m_message.c_str();
-    }
-
-private:
-    const std::string m_message;
 };
 
 } // namespace cocaine

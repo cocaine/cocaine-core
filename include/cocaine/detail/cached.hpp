@@ -74,7 +74,11 @@ cached<T>::cached(context_t& context, const std::string& collection, const std::
         try {
             cache->put(collection, name, object, std::vector<std::string>());
         } catch(const storage_error_t& e) {
-            throw storage_error_t("unable to cache object '%s' in '%s' - %s", name, collection, e.what());
+            throw storage_error_t(storage_error_code::write_error,
+                                  "unable to cache object '%s' in '%s' - %s",
+                                  key_t(name),
+                                  collection_t(collection),
+                                  reason_t(e.what()));
         }
 
         return;

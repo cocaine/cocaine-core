@@ -69,7 +69,10 @@ ADD_LIBRARY(json
 SET_TARGET_PROPERTIES(json PROPERTIES
     COMPILE_FLAGS "-fPIC")
 
+file(GLOB_RECURSE HEADERS . *.hpp)
+
 ADD_LIBRARY(cocaine-core SHARED
+    ${HEADERS}
     src/actor
     src/api
     src/app
@@ -97,6 +100,7 @@ ADD_LIBRARY(cocaine-core SHARED
     src/session
     src/slave
     src/slot
+    src/storage
     src/storages/files
     src/unique_id)
 
