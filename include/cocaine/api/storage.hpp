@@ -47,12 +47,28 @@ std::error_condition make_error_condition(storage_error_code ec);
 class storage_error_t :
     public error_type
 {
-    public:
+    protected:
         template<typename E, typename... Args>
         storage_error_t(E ec, const std::string& reason, Args&&... args) :
             error_type(ec, reason, std::forward<Args>(args)...)
         {}
 };
+
+template<storage_error_code ec>
+class storage_generic_error_t :
+    public storage_error_t
+{
+    public:
+        template<typename... Args>
+        storage_generic_error_t(const std::string& reason, Args&&... args) :
+            storage_error_t(ec, reason, std::forward<Args>(args)...)
+        {}
+};
+
+typedef storage_generic_error_t<storage_error_code::read_error> storage_read_error_t;
+typedef storage_generic_error_t<storage_error_code::write_error> storage_write_error_t;
+typedef storage_generic_error_t<storage_error_code::get_error> storage_get_error_t;
+typedef storage_generic_error_t<storage_error_code::remove_error> storage_remove_error_t;
 
 DECLARE_TAG(std::string, key_t);
 DECLARE_TAG(std::string, collection_t);
@@ -114,13 +130,13 @@ storage_t::get(const std::string& collection, const std::string& key) {
     try {
         msgpack::unpack(&unpacked, blob.data(), blob.size());
     } catch(const msgpack::unpack_error& e) {
-        throw storage_error_t(storage_error_code::get_error, "corrupted object");
+        throw storage_get_error_t("corrupted object");
     }
 
     try {
         io::type_traits<T>::unpack(unpacked.get(), result);
     } catch(const msgpack::type_error& e) {
-        throw storage_error_t(storage_error_code::get_error, "object type mismatch");
+        throw storage_get_error_t("object type mismatch");
     }
 
     return result;
