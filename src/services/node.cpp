@@ -93,36 +93,37 @@ node_t::on_start_app(const runlist_t& runlist) {
     Json::Value result(Json::objectValue);
 
     for(auto it = runlist.begin(); it != runlist.end(); ++it) {
-        if(m_apps.find(it->first) != m_apps.end()) {
-            result[it->first] = "the app is already running";
+        const std::string& app_name = it->first;
+        if(m_apps.find(app_name) != m_apps.end()) {
+            result[app_name] = "the app is already running";
             continue;
         }
 
-        COCAINE_LOG_INFO(m_log, "starting the '%s' app", it->first);
+        COCAINE_LOG_INFO(m_log, "starting the '%s' app", app_name);
 
         app_map_t::iterator app;
 
         try {
             std::tie(app, std::ignore) = m_apps.insert({
-                it->first,
-                std::make_shared<app_t>(m_context, it->first, it->second)
+                app_name,
+                std::make_shared<app_t>(m_context, app_name, it->second)
             });
         } catch(const cocaine::error_t& e) {
-            COCAINE_LOG_ERROR(m_log, "unable to initialize the '%s' app - %s", it->first, e.what());
-            result[it->first] = e.what();
+            COCAINE_LOG_ERROR(m_log, "unable to initialize the '%s' app - %s", app_name, e.what());
+            result[app_name] = e.what();
             continue;
         }
 
         try {
             app->second->start();
         } catch(const cocaine::error_t& e) {
-            COCAINE_LOG_ERROR(m_log, "unable to start the '%s' app - %s", it->first, e.what());
+            COCAINE_LOG_ERROR(m_log, "unable to start the '%s' app - %s", app_name, e.what());
             m_apps.erase(app);
-            result[it->first] = e.what();
+            result[app_name] = e.what();
             continue;
         }
 
-        result[it->first] = "the app has been started";
+        result[app_name] = "the app has been started";
     }
 
     return result;
