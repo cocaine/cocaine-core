@@ -88,13 +88,7 @@ files_t::write(const std::string& collection, const std::string& key, const std:
 
     const fs::path file_path(store_path / key);
 
-    COCAINE_LOG_DEBUG(
-        m_log,
-        "writing object '%s', collection: %s, path: %s",
-        key,
-        collection,
-        file_path
-    );
+    COCAINE_LOG_DEBUG(m_log, "writing object '%s', collection: %s, path: %s", key, collection, file_path);
 
     fs::ofstream stream(file_path, fs::ofstream::out | fs::ofstream::trunc | fs::ofstream::binary);
 
@@ -110,7 +104,7 @@ files_t::write(const std::string& collection, const std::string& key, const std:
         if(!fs::exists(tag_status)) {
             try {
                 fs::create_directory(tag_path);
-            } catch(const fs::filesystem_error& e) {
+            } catch(const fs::filesystem_error&) {
                 throw storage_write_error_t("unable to create tag '%s'", tag_t(tag));
             }
         } else if(!fs::is_directory(tag_status)) {
@@ -123,11 +117,8 @@ files_t::write(const std::string& collection, const std::string& key, const std:
 
         try {
             fs::create_symlink(file_path, tag_path / key);
-        } catch(const fs::filesystem_error& e) {
-            throw storage_write_error_t("unable to assign tag '%s' to object '%s' in '%s'",
-                                  tag_t(tag),
-                                  key_t(key),
-                                  collection_t(collection));
+        } catch(const fs::filesystem_error&) {
+            throw storage_write_error_t("unable to assign tag '%s' to object '%s' in '%s'", tag_t(tag), key_t(key), collection_t(collection));
         }
     }
 
@@ -143,20 +134,12 @@ files_t::remove(const std::string& collection, const std::string& key) {
     const auto file_path(store_path / key);
 
     if(fs::exists(file_path)) {
-        COCAINE_LOG_DEBUG(
-            m_log,
-            "removing object '%s', collection: %s, path: %s",
-            key,
-            collection,
-            file_path
-        );
+        COCAINE_LOG_DEBUG(m_log, "removing object '%s', collection: %s, path: %s", key, collection, file_path);
 
         try {
             fs::remove(file_path);
-        } catch(const fs::filesystem_error& e) {
-            throw storage_remove_error_t("unable to remove object '%s' from '%s'",
-                                         key_t(key),
-                                         collection_t(collection));
+        } catch(const fs::filesystem_error&) {
+            throw storage_remove_error_t("unable to remove object '%s' from '%s'", key_t(key), collection_t(collection));
         }
     }
 }
