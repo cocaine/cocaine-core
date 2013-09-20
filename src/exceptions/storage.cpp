@@ -11,10 +11,10 @@ namespace cocaine {
 
         std::string
         message(int condition) const COCAINE_NOEXCEPT {
-            switch (static_cast<cocaine::storage_error_code>(condition)) {
-            case cocaine::storage_error_code::read_error:
+            switch (static_cast<cocaine::storage_errc>(condition)) {
+            case cocaine::storage_errc::read_error:
                 return "storage read error";
-            case cocaine::storage_error_code::write_error:
+            case cocaine::storage_errc::write_error:
                 return "storage write error";
             default:
                 BOOST_ASSERT_MSG(false, "Unknown storage error");
@@ -31,11 +31,11 @@ cocaine::storage_category() {
 }
 
 std::error_code
-cocaine::make_error_code(cocaine::storage_error_code ec) {
+cocaine::make_error_code(cocaine::storage_errc ec) {
     return std::error_code(static_cast<int>(ec), cocaine::storage_category());
 }
 
 std::error_condition
-cocaine::make_error_condition(cocaine::storage_error_code ec) {
+cocaine::make_error_condition(cocaine::storage_errc ec) {
     return std::error_condition(static_cast<int>(ec), cocaine::storage_category());
 }
