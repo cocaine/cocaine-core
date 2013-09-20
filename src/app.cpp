@@ -199,12 +199,8 @@ app_t::start() {
     try {
         m_engine.reset(new engine_t(m_context, reactor, *m_manifest, *m_profile, rhs));
     } catch(const std::system_error& e) {
-        throw cocaine::error_t(
-            "unable to initialize the engine - %s - [%d] %s",
-            e.what(),
-            e.code().value(),
-            e.code().message()
-        );
+        const std::error_code& ec = e.code();
+        throw cocaine::error_t("unable to initialize the engine - %s - [%d] %s", e.what(), ec.value(), ec.message());
     }
 
     // We can safely swap the current driver set now.
