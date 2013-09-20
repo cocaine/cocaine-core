@@ -139,7 +139,7 @@ files_t::remove(const std::string& collection, const std::string& key) {
         try {
             fs::remove(file_path);
         } catch(const fs::filesystem_error&) {
-            throw storage_remove_error_t("unable to remove object '%s' from '%s'", key_t(key), collection_t(collection));
+            throw storage_write_error_t("unable to remove object '%s' from '%s'", key_t(key), collection_t(collection));
         }
     }
 }
