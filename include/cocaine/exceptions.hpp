@@ -32,6 +32,7 @@
 
 #include "cocaine/common.hpp"
 #include "cocaine/format.hpp"
+#include "cocaine/detail/noexcept.hpp"
 
 #define DECLARE_TAG(_value_type_, _class_) \
     struct tag_##_class_ {}; \
@@ -210,6 +211,8 @@ public:
         static_assert(!type_traits::has_duplicates<Args...>::value, "exception tags must not contain duplicates");
         index(std::forward<Args>(args)...);
     }
+
+    ~error_type() COCAINE_NOEXCEPT {}
 
     const char*
     what() const throw() {
