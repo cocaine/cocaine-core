@@ -20,6 +20,7 @@
 
 #include "cocaine/detail/isolates/process.hpp"
 
+#include "cocaine/api/exceptions/isolate.hpp"
 #include "cocaine/context.hpp"
 #include "cocaine/logging.hpp"
 #include "cocaine/memory.hpp"
@@ -102,7 +103,7 @@ process_t::process_t(context_t& context, const std::string& name, const Json::Va
     int rv = 0;
 
     if((rv = cgroup_init()) != 0) {
-        throw cocaine::error_t("unable to initialize the cgroups isolate - %s", cgroup_strerror(rv));
+        throw cocaine::isolate_error_t(isolate_errc::init_error, "unable to initialize the cgroups isolate - %s", reason_t(cgroup_strerror(rv));
     }
 
     m_cgroup = cgroup_new_cgroup(name.c_str());
@@ -158,7 +159,7 @@ process_t::process_t(context_t& context, const std::string& name, const Json::Va
 
     if((rv = cgroup_create_cgroup(m_cgroup, false)) != 0) {
         cgroup_free(&m_cgroup);
-        throw cocaine::error_t("unable to create the cgroup - %s", cgroup_strerror(rv));
+        throw cocaine::isolate_error_t(isolate_errc::init_error, "unable to create the cgroup - %s", reason_t(cgroup_strerror(rv)));
     }
 #endif
 }

@@ -15,4 +15,8 @@ std::error_condition make_error_condition(isolate_errc ec);
 
 typedef generic_error_t<isolate_errc> isolate_error_t;
 
+namespace tag {
+DECLARE_TAG(std::string, app_t);
+}
+
 }
