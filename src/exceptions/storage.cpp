@@ -1,7 +1,7 @@
-#include "cocaine/api/storage.hpp"
+#include "cocaine/api/exceptions/storage.hpp"
 #include "cocaine/detail/noexcept.hpp"
 
-namespace {
+namespace cocaine {
     class storage_category_impl : public std::error_category {
     public:
         const char*
@@ -22,13 +22,12 @@ namespace {
             }
         }
     };
-
-    storage_category_impl s_storage_category;
-} // namespace
+}
 
 const std::error_category&
 cocaine::storage_category() {
-    return s_storage_category;
+    static storage_category_impl category;
+    return category;
 }
 
 std::error_code

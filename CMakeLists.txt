@@ -100,6 +100,7 @@ ADD_LIBRARY(cocaine-core SHARED
     src/drivers/time
     src/engine
     src/essentials
+    src/exceptions/storage
     src/gateways/adhoc
     src/isolates/process
     src/isolates/spooler
@@ -117,7 +118,6 @@ ADD_LIBRARY(cocaine-core SHARED
     src/session
     src/slave
     src/slot
-    src/storage
     src/storages/files
     src/unique_id)
 
