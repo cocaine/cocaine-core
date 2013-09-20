@@ -35,7 +35,6 @@
 #define ERROR_CODES(apply) \
     apply(read_error,   storage_read_error_t,   "Storage read error") \
     apply(write_error,  storage_write_error_t,  "Storage write error") \
-    apply(get_error,    storage_get_error_t,    "Storage get error") \
     apply(remove_error, storage_remove_error_t, "Storage remove error")
 
 namespace cocaine {
@@ -132,14 +131,14 @@ storage_t::get(const std::string& collection, const std::string& key) {
 
     try {
         msgpack::unpack(&unpacked, blob.data(), blob.size());
-    } catch(const msgpack::unpack_error& e) {
-        throw storage_get_error_t("corrupted object");
+    } catch(const msgpack::unpack_error&) {
+        throw storage_read_error_t("corrupted object");
     }
 
     try {
         io::type_traits<T>::unpack(unpacked.get(), result);
-    } catch(const msgpack::type_error& e) {
-        throw storage_get_error_t("object type mismatch");
+    } catch(const msgpack::type_error&) {
+        throw storage_read_error_t("object type mismatch");
     }
 
     return result;

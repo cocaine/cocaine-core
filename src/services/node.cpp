@@ -61,7 +61,7 @@ node_t::node_t(context_t& context, io::reactor_t& reactor, const std::string& na
 
     try {
         runlist = storage->get<runlist_t>("runlists", runlist_id);
-    } catch(const storage_error_t& e) {
+    } catch(const storage_read_error_t& e) {
         COCAINE_LOG_WARNING(m_log, "unable to read the '%s' runlist - %s", runlist_id, e.what());
     }
 

@@ -437,7 +437,7 @@ app_t::deploy(const std::string& name, const std::string& path) {
             COCAINE_LOG_ERROR(m_log, "unable to extract the app files - %s", e.what());
             throw cocaine::error_t("the '%s' app is not available", name);
         }
-    } catch(const storage_error_t& e) {
+    } catch(const storage_read_error_t& e) {
         COCAINE_LOG_ERROR(m_log, "unable to fetch the app from the storage - %s", e.what());
         throw cocaine::error_t("the '%s' app is not available", name);
     }
