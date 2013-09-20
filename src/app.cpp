@@ -425,24 +425,20 @@ app_t::enqueue(const api::event_t& event, const std::shared_ptr<api::stream_t>& 
 
 void
 app_t::deploy(const std::string& name, const std::string& path) {
-    std::string blob;
-
     COCAINE_LOG_INFO(m_log, "deploying the app to '%s'", path);
 
-    auto storage = api::storage(m_context, "core");
-
     try {
-        blob = storage->get<std::string>("apps", name);
+        auto storage = api::storage(m_context, "core");
+        std::string blob = storage->get<std::string>("apps", name);
+        try {
+            archive_t archive(m_context, blob);
+            archive.deploy(path);
+        } catch(const archive_error_t& e) {
+            COCAINE_LOG_ERROR(m_log, "unable to extract the app files - %s", e.what());
+            throw cocaine::error_t("the '%s' app is not available", name);
+        }
     } catch(const storage_error_t& e) {
         COCAINE_LOG_ERROR(m_log, "unable to fetch the app from the storage - %s", e.what());
-        throw cocaine::error_t("the '%s' app is not available", name);
-    }
-
-    try {
-        archive_t archive(m_context, blob);
-        archive.deploy(path);
-    } catch(const archive_error_t& e) {
-        COCAINE_LOG_ERROR(m_log, "unable to extract the app files - %s", e.what());
         throw cocaine::error_t("the '%s' app is not available", name);
     }
 }
