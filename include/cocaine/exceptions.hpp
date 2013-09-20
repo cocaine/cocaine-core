@@ -56,8 +56,17 @@ enum error_code {
 struct error_t:
     public std::exception
 {
+    //!@note: For testing pusposes it's public. Will be purged, when `cocaine::error_t` will be subclass of `std::system_error`.
+    std::error_code ec;
+
     template<typename... Args>
     error_t(const std::string& format, const Args&... args):
+        m_message(cocaine::format(format, args...))
+    { }
+
+    template<typename... Args>
+    error_t(std::error_code ec, const std::string& format, const Args&... args):
+        ec(ec),
         m_message(cocaine::format(format, args...))
     { }
 
@@ -194,17 +203,8 @@ class error_type : public error_t {
 
 public:
     template<typename... Args>
-    error_type(std::error_code, const std::string& reason, Args&&... args) :
-        error_t(reason),
-        m_reason(error_context::format(reason, args...))
-    {
-        static_assert(!type_traits::has_duplicates<Args...>::value, "exception tags must not contain duplicates");
-        index(std::forward<Args>(args)...);
-    }
-
-    template<typename E, typename... Args>
-    error_type(E, const std::string& reason, Args&&... args) :
-        error_t(reason),
+    error_type(std::error_code ec, const std::string& reason, Args&&... args) :
+        error_t(ec, reason),
         m_reason(error_context::format(reason, args...))
     {
         static_assert(!type_traits::has_duplicates<Args...>::value, "exception tags must not contain duplicates");

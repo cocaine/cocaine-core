@@ -11,7 +11,7 @@ class generic_error_t :
     public:
         template<typename... Args>
         generic_error_t(E ec, const std::string& reason, Args&&... args) :
-            error_type(ec, reason, std::forward<Args>(args)...)
+            error_type(make_error_code(ec), reason, std::forward<Args>(args)...)
         {}
 };
 
