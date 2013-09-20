@@ -24,6 +24,7 @@
 #include "cocaine/logging.hpp"
 #include "cocaine/memory.hpp"
 
+#include <array>
 #include <cerrno>
 #include <csignal>
 #include <cstdlib>
@@ -31,11 +32,19 @@
 #include <system_error>
 
 #include <boost/filesystem/operations.hpp>
-#include <boost/filesystem/path.hpp>
 
+#ifdef COCAINE_FORCE_CGROUPS
+#include <boost/lexical_cast.hpp>
+#endif
+
+#include <fcntl.h>
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
+
+#ifdef COCAINE_FORCE_CGROUPS
+#include <libcgroup.h>
+#endif
 
 using namespace cocaine;
 using namespace cocaine::isolate;
@@ -47,8 +56,9 @@ namespace {
 struct process_handle_t:
     public api::handle_t
 {
-    process_handle_t(pid_t pid):
-        m_pid(pid)
+    process_handle_t(pid_t pid, int stdout):
+        m_pid(pid),
+        m_stdout(stdout)
     { }
 
     virtual
@@ -64,26 +74,109 @@ struct process_handle_t:
         if(::waitpid(m_pid, &status, WNOHANG) == 0) {
             ::kill(m_pid, SIGTERM);
         }
+
+        ::close(m_stdout);
+    }
+
+    virtual
+    int
+    stdout() const {
+        return m_stdout;
     }
 
 private:
     const pid_t m_pid;
+    const int m_stdout;
 };
 
 }
 
 process_t::process_t(context_t& context, const std::string& name, const Json::Value& args):
     category_type(context, name, args),
+    m_context(context),
     m_log(new logging::log_t(context, name)),
-#if BOOST_VERSION >= 104600
-    m_working_directory((fs::path(context.config.path.spool) / name).native())
-#else
-    m_working_directory((fs::path(context.config.path.spool) / name).string())
+    m_name(name),
+    m_working_directory(fs::path(args.get("spool", "/var/spool/cocaine").asString()) / name)
+{
+#ifdef COCAINE_FORCE_CGROUPS
+    int rv = 0;
+
+    if((rv = cgroup_init()) != 0) {
+        throw cocaine::error_t("unable to initialize the cgroups isolate - %s", cgroup_strerror(rv));
+    }
+
+    m_cgroup = cgroup_new_cgroup(name.c_str());
+
+    // TODO: Check if it changes anything.
+    cgroup_set_uid_gid(m_cgroup, getuid(), getgid(), getuid(), getgid());
+
+    Json::Value::Members controllers(args.getMemberNames());
+
+    for(auto c = controllers.begin(); c != controllers.end(); ++c) {
+        Json::Value cfg(args[*c]);
+
+        if(!cfg.isObject() || cfg.empty()) {
+            continue;
+        }
+
+        cgroup_controller * ctl = cgroup_add_controller(m_cgroup, c->c_str());
+
+        Json::Value::Members parameters(cfg.getMemberNames());
+
+        for(auto p = parameters.begin(); p != parameters.end(); ++p) {
+            switch(cfg[*p].type()) {
+            case Json::stringValue: {
+                cgroup_add_value_string(ctl, p->c_str(), cfg[*p].asCString());
+            } break;
+
+            case Json::intValue: {
+                cgroup_add_value_int64(ctl, p->c_str(), cfg[*p].asInt());
+            } break;
+
+            case Json::uintValue: {
+                cgroup_add_value_uint64(ctl, p->c_str(), cfg[*p].asUInt());
+            } break;
+
+            case Json::booleanValue: {
+                cgroup_add_value_bool(ctl, p->c_str(), cfg[*p].asBool());
+            } break;
+
+            default:
+                COCAINE_LOG_WARNING(m_log, "cgroup controller '%s' parameter '%s' type is not supported", *c, *p);
+                continue;
+            }
+
+            COCAINE_LOG_DEBUG(
+                m_log,
+                "setting cgroup controller '%s' parameter '%s' to '%s'",
+                *c,
+                *p,
+                boost::lexical_cast<std::string>(cfg[*p])
+            );
+        }
+    }
+
+    if((rv = cgroup_create_cgroup(m_cgroup, false)) != 0) {
+        cgroup_free(&m_cgroup);
+        throw cocaine::error_t("unable to create the cgroup - %s", cgroup_strerror(rv));
+    }
 #endif
-{ }
+}
 
 process_t::~process_t() {
-    // Empty.
+#ifdef COCAINE_FORCE_CGROUPS
+    int rv = 0;
+
+    if((rv = cgroup_delete_cgroup(m_cgroup, false)) != 0) {
+        COCAINE_LOG_ERROR(
+            m_log,
+            "unable to delete the cgroup - %s",
+            cgroup_strerror(rv)
+        );
+    }
+
+    cgroup_free(&m_cgroup);
+#endif
 }
 
 #ifdef __APPLE__
@@ -94,19 +187,45 @@ process_t::~process_t() {
 #endif
 
 std::unique_ptr<api::handle_t>
-process_t::spawn(const std::string& path, const api::string_map_t& args, const api::string_map_t& environment, int pipe) {
+process_t::spawn(const std::string& path, const api::string_map_t& args, const api::string_map_t& environment) {
+    std::array<int, 2> pipes;
+
+    if(::pipe(pipes.data()) != 0) {
+        throw std::system_error(errno, std::system_category(), "unable to create an output pipe");
+    }
+
+    for(auto it = pipes.begin(); it != pipes.end(); ++it) {
+        ::fcntl(*it, F_SETFD, FD_CLOEXEC);
+    }
+
     const pid_t pid = ::fork();
 
     if(pid < 0) {
+        std::for_each(pipes.begin(), pipes.end(), ::close);
         throw std::system_error(errno, std::system_category(), "unable to fork");
     }
 
+    ::close(pipes[pid > 0]);
+
     if(pid > 0) {
-        return std::make_unique<process_handle_t>(pid);
+        return std::make_unique<process_handle_t>(pid, pipes[0]);
     }
 
-    ::dup2(pipe, STDOUT_FILENO);
-    ::dup2(pipe, STDERR_FILENO);
+    // Child initialization
+
+    ::dup2(pipes[1], STDOUT_FILENO);
+    ::dup2(pipes[1], STDERR_FILENO);
+
+#ifdef COCAINE_FORCE_CGROUPS
+    // Attach to the control group
+
+    int rv = 0;
+
+    if((rv = cgroup_attach_task(m_cgroup)) != 0) {
+        std::cerr << cocaine::format("unable to attach the process to a cgroup - %s", cgroup_strerror(rv));
+        std::_Exit(EXIT_FAILURE);
+    }
+#endif
 
     // Set the correct working directory
 
@@ -119,7 +238,11 @@ process_t::spawn(const std::string& path, const api::string_map_t& args, const a
 
     // Prepare the command line and the environment
 
-    std::vector<char*> argv = { ::strdup(path.c_str()) }, envp;
+#if BOOST_VERSION >= 104600
+    std::vector<char*> argv = { ::strdup((m_working_directory / path).native().c_str()) }, envp;
+#else
+    std::vector<char*> argv = { ::strdup((m_working_directory / path).string().c_str()) }, envp;
+#endif
 
     for(auto it = args.begin(); it != args.end(); ++it) {
         argv.push_back(::strdup(it->first.c_str()));

@@ -29,9 +29,8 @@
 
 namespace cocaine {
 
-enum class sources {
-    cache,
-    storage
+struct sources {
+    enum values { cache, storage };
 };
 
 template<class T>
@@ -40,7 +39,7 @@ struct cached:
 {
     cached(context_t& context, const std::string& collection, const std::string& name);
 
-    sources
+    sources::values
     source() const {
         return m_source;
     }
@@ -50,7 +49,7 @@ private:
     download(context_t& context, const std::string& collection, const std::string& name);
 
 private:
-    sources m_source;
+    sources::values m_source;
 };
 
 template<class T>
