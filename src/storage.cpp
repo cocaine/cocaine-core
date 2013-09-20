@@ -13,7 +13,7 @@ namespace {
         message(int condition) const COCAINE_NOEXCEPT {
             switch (static_cast<cocaine::storage_error_code>(condition)) {
                 #define X(ec, error_type, ec_str) case cocaine::storage_error_code::ec: return ec_str;
-                ERROR_CODES
+                ERROR_CODES(X)
                 #undef X
                 default:
                     BOOST_ASSERT_MSG(false, "Unknown storage error");
