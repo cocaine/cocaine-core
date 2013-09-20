@@ -4,6 +4,15 @@
 
 namespace cocaine {
 
+enum class isolate_errc {
+    init_error,
+    start_error
+};
 
+const std::error_category& isolate_category();
+std::error_code make_error_code(isolate_errc ec);
+std::error_condition make_error_condition(isolate_errc ec);
+
+typedef generic_error_t<isolate_errc> isolate_error_t;
 
 }
