@@ -42,7 +42,7 @@
         std::shared_ptr<error_context::info_impl_t<tag_type, value_type>> ptr; \
         _class_(const value_type& v) : \
             ptr(new error_context::info_impl_t<tag_type, value_type>(v)) {} \
-        inline static std::size_t hash() { return typeid(tag_type).hash_code(); } \
+        inline static error_context::key_type key() { return #_class_; } \
     }
 
 namespace cocaine {
@@ -148,6 +148,8 @@ namespace type_traits {
 } // namespace type_traits
 
 namespace error_context {
+    typedef std::string key_type;
+
     struct info_t {
         virtual
         ~info_t() {}
@@ -199,8 +201,8 @@ namespace error_context {
 
 class error_type : public error_t {
     std::string m_reason;
-    std::vector<std::size_t> m_hash_index;
-    std::unordered_map<std::size_t, std::shared_ptr<error_context::info_t>> m_info_map;
+    std::vector<error_context::key_type> m_keys;
+    std::unordered_map<error_context::key_type, std::shared_ptr<error_context::info_t>> m_info_map;
 
 public:
     template<typename... Args>
@@ -215,7 +217,7 @@ public:
     ~error_type() COCAINE_NOEXCEPT {}
 
     const char*
-    what() const throw() {
+    what() const COCAINE_NOEXCEPT {
         return m_reason.c_str();
     }
 
@@ -226,7 +228,7 @@ public:
         typedef typename T::value_type value_type;
         typedef error_context::info_impl_t<tag_type, value_type> info_impl;
 
-        auto it = m_info_map.find(T::hash());
+        auto it = m_info_map.find(T::key());
         if (it == m_info_map.end()) {
             throw std::runtime_error("no such tag");
         }
@@ -244,9 +246,9 @@ private:
     inline
     void
     index(T&& t) {
-        std::size_t hash = T::hash();
-        m_hash_index.push_back(hash);
-        m_info_map.insert(std::make_pair(hash, t.ptr));
+        auto key = T::key();
+        m_keys.push_back(key);
+        m_info_map.insert(std::make_pair(key, t.ptr));
     }
 
     template<typename T, typename... Args>
