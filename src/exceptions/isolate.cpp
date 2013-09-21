@@ -1,3 +1,5 @@
+#include <boost/static_assert.hpp>
+
 #include "cocaine/api/exceptions/isolate.hpp"
 #include "cocaine/detail/noexcept.hpp"
 
@@ -17,7 +19,11 @@ namespace cocaine {
             case cocaine::isolate_errc::start_error:
                 return "isolate start error";
             default:
+#if BOOST_VERSION >= 104600
                 BOOST_ASSERT_MSG(false, "Unknown isolate error");
+#else
+                BOOST_ASSERT(false);
+#endif
                 return "";
             }
         }
