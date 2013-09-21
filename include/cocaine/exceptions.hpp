@@ -210,7 +210,7 @@ public:
         error_t(ec, reason),
         m_reason(error_context::format(reason, args...))
     {
-        static_assert(!type_traits::has_duplicates<Args...>::value, "exception tags must not contain duplicates");
+//        static_assert(!type_traits::has_duplicates<Args...>::value, "exception tags must not contain duplicates");
         index(std::forward<Args>(args)...);
     }
 
