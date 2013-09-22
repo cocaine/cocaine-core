@@ -29,6 +29,9 @@
 #include <boost/mpl/insert.hpp>
 #include <boost/mpl/set.hpp>
 #include <boost/mpl/vector.hpp>
+#include <boost/mpl/push_back.hpp>
+#include <boost/mpl/insert.hpp>
+#include <boost/mpl/size.hpp>
 
 #include "cocaine/common.hpp"
 #include "cocaine/format.hpp"
@@ -210,7 +213,7 @@ public:
         error_t(ec, reason),
         m_reason(error_context::format(reason, args...))
     {
-//        static_assert(!type_traits::has_duplicates<Args...>::value, "exception tags must not contain duplicates");
+        static_assert(!type_traits::has_duplicates<Args...>::value, "exception tags must not contain duplicates");
         index(std::forward<Args>(args)...);
     }
 
