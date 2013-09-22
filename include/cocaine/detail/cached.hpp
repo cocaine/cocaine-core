@@ -75,9 +75,9 @@ cached<T>::cached(context_t& context, const std::string& collection, const std::
         } catch(const storage_error_t& e) {
             throw storage_error_t(storage_errc::write_error,
                                   "unable to cache object '%s' in '%s' - %s",
-                                  key_t(name),
-                                  collection_t(collection),
-                                  reason_t(e.what()));
+                                  tag::key_t(name),
+                                  tag::collection_t(collection),
+                                  tag::reason_t(e.what()));
         }
 
         return;

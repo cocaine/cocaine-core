@@ -15,6 +15,8 @@ class generic_error_t :
         {}
 };
 
+namespace tag {
 DECLARE_TAG(std::string, reason_t);
+}
 
 }

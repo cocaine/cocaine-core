@@ -15,8 +15,10 @@ std::error_condition make_error_condition(storage_errc ec);
 
 typedef generic_error_t<storage_errc> storage_error_t;
 
+namespace tag {
 DECLARE_TAG(std::string, key_t);
 DECLARE_TAG(std::string, collection_t);
 DECLARE_TAG(std::string, tag_t);
+}
 
 } // namespace cocaine
