@@ -5,7 +5,7 @@
 namespace cocaine {
 
 enum class isolate_errc {
-    init_error,
+    init_error = 1,
     start_error
 };
 

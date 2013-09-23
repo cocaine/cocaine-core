@@ -5,7 +5,7 @@
 namespace cocaine {
 
 enum class driver_errc {
-    init_error
+    init_error = 1
 };
 
 const std::error_category& driver_category();

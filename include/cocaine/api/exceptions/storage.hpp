@@ -5,7 +5,7 @@
 namespace cocaine {
 
 enum class storage_errc {
-    read_error,
+    read_error = 1,
     write_error
 };
 
