@@ -9,9 +9,14 @@ enum class storage_errc {
     write_error
 };
 
-const std::error_category& storage_category();
-std::error_code make_error_code(storage_errc ec);
-std::error_condition make_error_condition(storage_errc ec);
+const std::error_category&
+storage_category();
+
+std::error_code
+make_error_code(storage_errc ec);
+
+std::error_condition
+make_error_condition(storage_errc ec);
 
 typedef generic_error_t<storage_errc> storage_error_t;
 
