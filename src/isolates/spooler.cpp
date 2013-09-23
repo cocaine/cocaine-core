@@ -42,7 +42,7 @@ process_t::spool() {
         blob = storage->get<std::string>("apps", m_name);
     } catch(const storage_error_t& e) {
         COCAINE_LOG_ERROR(m_log, "unable to fetch the app from the storage - %s", e.what());
-        throw cocaine::isolate_error_t(isolate_errc::init_error, "the '%s' app is not available", tag::app_t(m_name));
+        throw cocaine::isolate_error_t(isolate_errc::start_error, "the '%s' app is not available", tag::app_t(m_name));
     }
 
     try {
@@ -55,7 +55,7 @@ process_t::spool() {
 #endif
     } catch(const archive_error_t& e) {
         COCAINE_LOG_ERROR(m_log, "unable to extract the app files - %s", e.what());
-        throw cocaine::isolate_error_t(isolate_errc::init_error, "the '%s' app is not available", tag::app_t(m_name));
+        throw cocaine::isolate_error_t(isolate_errc::start_error, "the '%s' app is not available", tag::app_t(m_name));
     }
 }
 
