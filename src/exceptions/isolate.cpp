@@ -18,6 +18,7 @@ namespace cocaine {
                 return "isolate start error";
             default:
                 COCAINE_ASSERT(false, "Unknown error code");
+                return "";
             }
         }
     };

@@ -18,6 +18,7 @@ namespace cocaine {
                 return "storage write error";
             default:
                 COCAINE_ASSERT(false, "Unknown error code");
+                return "";
             }
         }
     };

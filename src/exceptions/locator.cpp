@@ -16,6 +16,7 @@ namespace cocaine {
                 return "the specified service is not available";
             default:
                 COCAINE_ASSERT(false, "Unknown error code");
+                return "";
             }
         }
     };

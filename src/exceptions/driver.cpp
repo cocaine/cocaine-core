@@ -16,6 +16,7 @@ namespace cocaine {
                 return "driver initialization error";
             default:
                 COCAINE_ASSERT(false, "Unknown error code");
+                return "";
             }
         }
     };
