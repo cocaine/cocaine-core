@@ -3,12 +3,11 @@
 #include "cocaine/api/exceptions/driver.hpp"
 
 namespace cocaine {
-    class driver_category_t : public std::error_category {
+    class driver_category_t : public error_category_t {
     public:
-        const char*
-        name() const COCAINE_NOEXCEPT {
-            return "driver category";
-        }
+        driver_category_t() :
+            error_category_t("driver category")
+        {}
 
         std::string
         message(int condition) const COCAINE_NOEXCEPT {

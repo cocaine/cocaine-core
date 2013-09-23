@@ -15,6 +15,19 @@ class generic_error_t :
         {}
 };
 
+class error_category_t : public std::error_category {
+    const std::string m_name;
+public:
+    error_category_t(const std::string& name) :
+        m_name(name)
+    {}
+
+    const char*
+    name() const COCAINE_NOEXCEPT {
+        return m_name.c_str();
+    }
+};
+
 namespace tag {
 DECLARE_TAG(std::string, reason_t);
 }

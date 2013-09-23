@@ -3,12 +3,11 @@
 #include "cocaine/api/exceptions/storage.hpp"
 
 namespace cocaine {
-    class storage_category_t : public std::error_category {
+    class storage_category_t : public error_category_t {
     public:
-        const char*
-        name() const COCAINE_NOEXCEPT {
-            return "storage category";
-        }
+        storage_category_t() :
+            error_category_t("storage category")
+        {}
 
         std::string
         message(int condition) const COCAINE_NOEXCEPT {

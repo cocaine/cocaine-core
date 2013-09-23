@@ -3,12 +3,11 @@
 #include "cocaine/api/exceptions/isolate.hpp"
 
 namespace cocaine {
-    class isolate_category_t : public std::error_category {
+    class isolate_category_t : public error_category_t {
     public:
-        const char*
-        name() const COCAINE_NOEXCEPT {
-            return "isolate category";
-        }
+        isolate_category_t() :
+            error_category_t("isolate category")
+        {}
 
         std::string
         message(int condition) const COCAINE_NOEXCEPT {
