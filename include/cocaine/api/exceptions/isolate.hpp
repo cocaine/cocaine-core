@@ -19,4 +19,12 @@ namespace tag {
 DECLARE_TAG(std::string, app_t);
 }
 
+} // namespace cocaine
+
+namespace std {
+    template<>
+    struct is_error_code_enum<cocaine::isolate_errc>:
+        public true_type
+    {};
 }
+

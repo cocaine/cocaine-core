@@ -22,3 +22,10 @@ DECLARE_TAG(std::string, tag_t);
 }
 
 } // namespace cocaine
+
+namespace std {
+    template<>
+    struct is_error_code_enum<cocaine::storage_errc>:
+        public true_type
+    {};
+}
