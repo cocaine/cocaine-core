@@ -1,10 +1,9 @@
 #include <boost/static_assert.hpp>
 
 #include "cocaine/api/exceptions/storage.hpp"
-#include "cocaine/detail/noexcept.hpp"
 
 namespace cocaine {
-    class storage_category_impl : public std::error_category {
+    class storage_category_t : public std::error_category {
     public:
         const char*
         name() const COCAINE_NOEXCEPT {
@@ -32,7 +31,7 @@ namespace cocaine {
 
 const std::error_category&
 cocaine::storage_category() {
-    static storage_category_impl category;
+    static storage_category_t category;
     return category;
 }
 

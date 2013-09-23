@@ -1,10 +1,9 @@
 #include <boost/static_assert.hpp>
 
 #include "cocaine/api/exceptions/isolate.hpp"
-#include "cocaine/detail/noexcept.hpp"
 
 namespace cocaine {
-    class isolate_category_impl : public std::error_category {
+    class isolate_category_t : public std::error_category {
     public:
         const char*
         name() const COCAINE_NOEXCEPT {
@@ -32,7 +31,7 @@ namespace cocaine {
 
 const std::error_category&
 cocaine::isolate_category() {
-    static isolate_category_impl category;
+    static isolate_category_t category;
     return category;
 }
 
