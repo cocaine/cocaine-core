@@ -57,36 +57,24 @@ enum error_code {
     deadline_error
 };
 
-struct error_t:
-    public std::exception
+class error_t:
+    public std::system_error
 {
-    //!@note: For testing pusposes it's public. Will be purged, when `cocaine::error_t` will be subclass of `std::system_error`.
-    std::error_code ec;
-
+public:
     template<typename... Args>
     error_t(const std::string& format, const Args&... args):
-        m_message(cocaine::format(format, args...))
+        std::system_error(std::error_code(), cocaine::format(format, args...))
     { }
 
     template<typename... Args>
     error_t(std::error_code ec, const std::string& format, const Args&... args):
-        ec(ec),
-        m_message(cocaine::format(format, args...))
+        std::system_error(ec, cocaine::format(format, args...))
     { }
 
     virtual
-   ~error_t() throw() {
+   ~error_t() COCAINE_NOEXCEPT {
         // Empty.
     }
-
-    virtual
-    const char*
-    what() const throw() {
-        return m_message.c_str();
-    }
-
-private:
-    const std::string m_message;
 };
 
 namespace type_traits {
