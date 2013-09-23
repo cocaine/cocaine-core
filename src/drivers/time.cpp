@@ -21,6 +21,7 @@
 #include "cocaine/detail/drivers/time.hpp"
 
 #include "cocaine/api/event.hpp"
+#include "cocaine/api/exceptions/driver.hpp"
 #include "cocaine/api/stream.hpp"
 
 #include "cocaine/app.hpp"
@@ -39,7 +40,7 @@ recurring_timer_t::recurring_timer_t(context_t& context, io::reactor_t& reactor,
     m_watcher(reactor.native())
 {
     if(m_interval <= 0.0f) {
-        throw cocaine::error_t("no interval has been specified");
+        throw cocaine::driver_error_t(driver_errc::init_error, "no interval has been specified");
     }
 
     m_watcher.set<recurring_timer_t, &recurring_timer_t::on_event>(this);

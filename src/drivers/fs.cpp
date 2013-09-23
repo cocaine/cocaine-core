@@ -21,6 +21,7 @@
 #include "cocaine/detail/drivers/fs.hpp"
 
 #include "cocaine/api/event.hpp"
+#include "cocaine/api/exceptions/driver.hpp"
 #include "cocaine/api/stream.hpp"
 
 #include "cocaine/app.hpp"
@@ -40,7 +41,7 @@ fs_t::fs_t(context_t& context, io::reactor_t& reactor, app_t& app, const std::st
     m_watcher(reactor.native())
 {
     if(m_path.empty()) {
-        throw cocaine::error_t("no path has been specified");
+        throw cocaine::driver_error_t(driver_errc::init_error, "no path has been specified");
     }
 
     m_watcher.set<fs_t, &fs_t::on_event>(this);
