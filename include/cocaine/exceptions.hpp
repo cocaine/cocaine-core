@@ -190,27 +190,20 @@ namespace error_context {
     }
 } // namespace error_context
 
-class error_type : public error_t {
-    std::string m_reason;
+class indexed_error_t : public error_t {
     std::vector<error_context::key_type> m_keys;
     std::unordered_map<error_context::key_type, std::shared_ptr<error_context::info_t>> m_info_map;
 
 public:
     template<typename... Args>
-    error_type(std::error_code ec, const std::string& reason, Args&&... args) :
-        error_t(ec, reason),
-        m_reason(error_context::format(reason, args...))
+    indexed_error_t(std::error_code ec, const std::string& reason, Args&&... args) :
+        error_t(ec, error_context::format(reason, args...))
     {
         static_assert(!type_traits::has_duplicates<Args...>::value, "exception tags must not contain duplicates");
         index(std::forward<Args>(args)...);
     }
 
-    ~error_type() COCAINE_NOEXCEPT {}
-
-    const char*
-    what() const COCAINE_NOEXCEPT {
-        return m_reason.c_str();
-    }
+    ~indexed_error_t() COCAINE_NOEXCEPT {}
 
     template<typename T>
     typename T::value_type const&
