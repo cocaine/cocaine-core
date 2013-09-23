@@ -71,6 +71,11 @@ public:
         std::system_error(ec, cocaine::format(format, args...))
     { }
 
+    template<typename... Args>
+    error_t(std::error_code ec):
+        std::system_error(ec)
+    { }
+
     virtual
    ~error_t() COCAINE_NOEXCEPT {
         // Empty.
@@ -201,6 +206,12 @@ public:
     {
         static_assert(!type_traits::has_duplicates<Args...>::value, "exception tags must not contain duplicates");
         index(std::forward<Args>(args)...);
+    }
+
+    template<typename... Args>
+    indexed_error_t(std::error_code ec) :
+        error_t(ec)
+    {
     }
 
     ~indexed_error_t() COCAINE_NOEXCEPT {}

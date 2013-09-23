@@ -13,6 +13,11 @@ class generic_error_t :
         generic_error_t(E ec, const std::string& reason, Args&&... args) :
             indexed_error_t(make_error_code(ec), reason, std::forward<Args>(args)...)
         {}
+
+        template<typename... Args>
+        generic_error_t(E ec) :
+            indexed_error_t(make_error_code(ec))
+        {}
 };
 
 class error_category_t : public std::error_category {

@@ -20,6 +20,7 @@
 
 #include "cocaine/detail/locator.hpp"
 
+#include "cocaine/api/exceptions/locator.hpp"
 #include "cocaine/api/gateway.hpp"
 
 #include "cocaine/asio/reactor.hpp"
@@ -306,7 +307,7 @@ locator_t::attach(const std::string& name, std::unique_ptr<actor_t>&& service) {
 auto
 locator_t::detach(const std::string& name) -> std::unique_ptr<actor_t> {
     std::unique_ptr<actor_t> service;
-    
+
     {
         std::lock_guard<std::mutex> guard(m_services_mutex);
 
@@ -369,7 +370,7 @@ locator_t::resolve(const std::string& name) const {
     if(m_gateway) {
         return m_gateway->resolve(name);
     } else {
-        throw cocaine::error_t("the specified service is not available");
+        throw cocaine::locator_error_t(locator_errc::service_not_available);
     }
 }
 
