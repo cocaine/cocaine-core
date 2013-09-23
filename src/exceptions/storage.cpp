@@ -1,6 +1,6 @@
-#include <boost/static_assert.hpp>
-
 #include "cocaine/api/exceptions/storage.hpp"
+
+#include "cocaine/detail/assert.hpp"
 
 namespace cocaine {
     class storage_category_t : public error_category_t {
@@ -17,12 +17,7 @@ namespace cocaine {
             case cocaine::storage_errc::write_error:
                 return "storage write error";
             default:
-#if BOOST_VERSION >= 104600
-                BOOST_ASSERT_MSG(false, "Unknown storage error");
-#else
-                BOOST_ASSERT(false);
-#endif
-                return "";
+                COCAINE_ASSERT(false, "Unknown error code");
             }
         }
     };

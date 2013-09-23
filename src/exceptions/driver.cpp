@@ -1,6 +1,6 @@
-#include <boost/static_assert.hpp>
-
 #include "cocaine/api/exceptions/driver.hpp"
+
+#include "cocaine/detail/assert.hpp"
 
 namespace cocaine {
     class driver_category_t : public error_category_t {
@@ -15,12 +15,7 @@ namespace cocaine {
             case cocaine::driver_errc::init_error:
                 return "driver initialization error";
             default:
-#if BOOST_VERSION >= 104600
-                BOOST_ASSERT_MSG(false, "Unknown error code");
-#else
-                BOOST_ASSERT(false);
-#endif
-                return "";
+                COCAINE_ASSERT(false, "Unknown error code");
             }
         }
     };

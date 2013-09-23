@@ -1,6 +1,6 @@
-#include <boost/static_assert.hpp>
-
 #include "cocaine/api/exceptions/locator.hpp"
+
+#include "cocaine/detail/assert.hpp"
 
 namespace cocaine {
     class locator_category_t : public error_category_t {
@@ -15,12 +15,7 @@ namespace cocaine {
             case cocaine::locator_errc::service_not_available:
                 return "the specified service is not available";
             default:
-#if BOOST_VERSION >= 104600
-                BOOST_ASSERT_MSG(false, "Unknown error");
-#else
-                BOOST_ASSERT(false);
-#endif
-                return "";
+                COCAINE_ASSERT(false, "Unknown error code");
             }
         }
     };
