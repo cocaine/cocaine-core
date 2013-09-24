@@ -102,29 +102,18 @@ node_t::on_start_app(const runlist_t& runlist) {
 
         COCAINE_LOG_INFO(m_log, "starting the '%s' app", appname);
 
-        app_map_t::iterator app;
-
         try {
-            std::tie(app, std::ignore) = m_apps.insert({
-                appname,
-                std::make_shared<app_t>(m_context, appname, it->second)
-            });
-        } catch(const cocaine::error_t& e) {
+            auto app = std::make_shared<app_t>(m_context, appname, it->second);
+            app->start();
+            m_apps[appname] = app;
+            result[appname] = "the app has been started";
+        } catch(const cocaine::detail::app_init_error_t& e) {
             COCAINE_LOG_ERROR(m_log, "unable to initialize the '%s' app - %s", appname, e.what());
             result[appname] = e.what();
-            continue;
-        }
-
-        try {
-            app->second->start();
-        } catch(const cocaine::detail::app_error_t& e) {
+        } catch(const cocaine::detail::app_start_error_t& e) {
             COCAINE_LOG_ERROR(m_log, "unable to start the '%s' app - %s", appname, e.what());
-            m_apps.erase(app);
             result[appname] = e.what();
-            continue;
         }
-
-        result[appname] = "the app has been started";
     }
 
     return result;

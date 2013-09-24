@@ -23,6 +23,7 @@
 #include "cocaine/api/driver.hpp"
 #include "cocaine/api/event.hpp"
 #include "cocaine/api/exceptions/driver.hpp"
+#include "cocaine/api/exceptions/isolate.hpp"
 #include "cocaine/api/exceptions/locator.hpp"
 #include "cocaine/api/isolate.hpp"
 
@@ -124,15 +125,19 @@ app_t::app_t(context_t& context, const std::string& name, const std::string& pro
     m_manifest(new manifest_t(context, name)),
     m_profile(new profile_t(context, profile))
 {
-    auto isolate = m_context.get<api::isolate_t>(
-        m_profile->isolate.type,
-        m_context,
-        m_manifest->name,
-        m_profile->isolate.args
-    );
+    try {
+        auto isolate = m_context.get<api::isolate_t>(
+            m_profile->isolate.type,
+            m_context,
+            m_manifest->name,
+            m_profile->isolate.args
+        );
 
-    if(m_manifest->source() != sources::cache) {
-        isolate->spool();
+        if(m_manifest->source() != sources::cache) {
+            isolate->spool();
+        }
+    } catch (const cocaine::isolate_error_t& e) {
+        throw cocaine::detail::app_init_error_t(e.what());
     }
 }
 
@@ -157,10 +162,10 @@ app_t::start() {
     try {
         m_engine.reset(new engine_t(m_context, reactor, *m_manifest, *m_profile, rhs));
     } catch(const std::system_error& e) {
-        throw cocaine::detail::app_error_t("unable to initialize the engine - %s - [%d] %s",
-                                           e.what(),
-                                           e.code().value(),
-                                           e.code().message());
+        throw cocaine::detail::app_start_error_t("unable to initialize the engine - %s - [%d] %s",
+                                                 e.what(),
+                                                 e.code().value(),
+                                                 e.code().message());
     }
 
     // We can safely swap the current driver set now.
@@ -208,9 +213,9 @@ app_t::start_driver(reactor_t& reactor,
     try {
         return m_context.get<api::driver_t>(type, m_context, reactor, *this, fullname, args);
     } catch(const cocaine::driver_error_t& e) {
-        throw cocaine::detail::app_error_t("unable to initialize the '%s' driver - %s", fullname, e.what());
+        throw cocaine::detail::app_start_error_t("unable to initialize the '%s' driver - %s", fullname, e.what());
     } catch(...) {
-        throw cocaine::detail::app_error_t("unable to initialize the '%s' driver - unknown exception", fullname);
+        throw cocaine::detail::app_start_error_t("unable to initialize the '%s' driver - unknown exception", fullname);
     }
 }
 
@@ -225,7 +230,7 @@ app_t::publish_service(const std::string& appname, context_t& context) {
             std::make_unique<app_t::service_t>(context, appname, *this)
         ));
     } catch (const cocaine::locator_error_t& e) {
-        throw cocaine::detail::app_error_t("unable to publish app service - %s", e.what());
+        throw cocaine::detail::app_start_error_t("unable to publish app service - %s", e.what());
     }
 }
 
