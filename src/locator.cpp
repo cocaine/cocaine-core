@@ -278,7 +278,7 @@ locator_t::attach(const std::string& name, std::unique_ptr<actor_t>&& service) {
 
         if(m_context.config.network.ports) {
             if(m_ports.empty()) {
-                throw cocaine::error_t("no ports left for allocation");
+                throw cocaine::locator_error_t(locator_errc::no_ports_left_for_allocation);
             }
 
             port = m_ports.top();
