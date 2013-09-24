@@ -86,13 +86,13 @@ storage_t::get(const std::string& collection, const std::string& key) {
     try {
         msgpack::unpack(&unpacked, blob.data(), blob.size());
     } catch(const msgpack::unpack_error&) {
-        throw storage_error_t(storage_errc::read_error, "corrupted object");
+        throw storage_error_t(storage_errc::corrupted_object);
     }
 
     try {
         io::type_traits<T>::unpack(unpacked.get(), result);
     } catch(const msgpack::type_error&) {
-        throw storage_error_t(storage_errc::read_error, "object type mismatch");
+        throw storage_error_t(storage_errc::object_type_mismatch);
     }
 
     return result;

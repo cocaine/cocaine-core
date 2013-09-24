@@ -11,11 +11,31 @@ namespace cocaine {
 
         std::string
         message(int condition) const COCAINE_NOEXCEPT {
-            switch (static_cast<cocaine::storage_errc>(condition)) {
-            case cocaine::storage_errc::read_error:
-                return "storage read error";
-            case cocaine::storage_errc::write_error:
-                return "storage write error";
+            storage_errc ec = static_cast<storage_errc>(condition);
+
+            switch (ec) {
+            case storage_errc::corrupted_object:
+                return "corrupted object";
+            case storage_errc::object_type_mismatch:
+                return "object type mismatch";
+            case storage_errc::object_has_not_found:
+                return "object has not been found";
+            case storage_errc::could_not_access_to_object:
+                return "unable to access object";
+            case storage_errc::unable_cache_object:
+                return "unable to cache object";
+            case storage_errc::unable_to_create_collection:
+                return "unable to create collection";
+            case storage_errc::unable_to_create_tag:
+                return "unbale to create tag";
+            case storage_errc::collection_is_corrupted:
+                return "collection is corrupted";
+            case storage_errc::tag_is_corrupted:
+                return "tag is corrupted";
+            case storage_errc::unable_to_assign_tag_to_object:
+                return "unable to assign tag to object in collection";
+            case storage_errc::unable_to_remove_object:
+                return "unable to remove object";
             default:
                 COCAINE_ASSERT(false, "Unknown error code");
                 return "";

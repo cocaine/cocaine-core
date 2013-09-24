@@ -5,6 +5,23 @@
 namespace cocaine {
 
 enum class storage_errc {
+    // read
+    corrupted_object,
+    object_type_mismatch,
+    object_has_not_found,
+    // access
+    could_not_access_to_object,
+    // write
+    unable_cache_object,
+    unable_to_create_collection,
+    unable_to_create_tag,
+    collection_is_corrupted,
+    tag_is_corrupted,
+    unable_to_assign_tag_to_object,
+    unable_to_remove_object
+};
+
+enum class storage_errcat {
     read_error = 1,
     write_error
 };

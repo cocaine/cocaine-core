@@ -50,7 +50,7 @@ files_t::read(const std::string& collection, const std::string& key) {
     const fs::path file_path(m_storage_path / collection / key);
 
     if(!fs::exists(file_path)) {
-        throw storage_error_t(storage_errc::read_error,
+        throw storage_error_t(storage_errc::object_has_not_found,
                               "object '%s' has not been found in '%s'",
                               tag::key_t(key),
                               tag::collection_t(collection));
@@ -61,7 +61,7 @@ files_t::read(const std::string& collection, const std::string& key) {
     fs::ifstream stream(file_path, fs::ifstream::in | fs::ifstream::binary);
 
     if(!stream) {
-        throw storage_error_t(storage_errc::read_error,
+        throw storage_error_t(storage_errc::could_not_access_to_object,
                               "unable to access object '%s' in '%s'",
                               tag::key_t(key),
                               tag::collection_t(collection));
@@ -86,10 +86,13 @@ files_t::write(const std::string& collection, const std::string& key, const std:
         try {
             fs::create_directories(store_path);
         } catch(const fs::filesystem_error& e) {
-            throw storage_error_t(storage_errc::write_error, "unable to create collection '%s'", tag::collection_t(collection));
+            throw storage_error_t(storage_errc::unable_to_create_collection,
+                                  "%s - %s",
+                                  tag::collection_t(collection),
+                                  tag::reason_t(e.what()));
         }
     } else if(!fs::is_directory(store_status)) {
-        throw storage_error_t(storage_errc::write_error, "collection '%s' is corrupted", tag::collection_t(collection));
+        throw storage_error_t(storage_errc::collection_is_corrupted, "%s", tag::collection_t(collection));
     }
 
     const fs::path file_path(store_path / key);
@@ -99,7 +102,7 @@ files_t::write(const std::string& collection, const std::string& key, const std:
     fs::ofstream stream(file_path, fs::ofstream::out | fs::ofstream::trunc | fs::ofstream::binary);
 
     if(!stream) {
-        throw storage_error_t(storage_errc::write_error,
+        throw storage_error_t(storage_errc::could_not_access_to_object,
                               "unable to access object '%s' in '%s'",
                               tag::key_t(key),
                               tag::collection_t(collection));
@@ -114,10 +117,10 @@ files_t::write(const std::string& collection, const std::string& key, const std:
             try {
                 fs::create_directory(tag_path);
             } catch(const fs::filesystem_error&) {
-                throw storage_error_t(storage_errc::write_error, "unable to create tag '%s'", tag::tag_t(tag));
+                throw storage_error_t(storage_errc::unable_to_create_tag, "%s", tag::tag_t(tag));
             }
         } else if(!fs::is_directory(tag_status)) {
-            throw storage_error_t(storage_errc::write_error, "tag '%s' is corrupted", tag::tag_t(tag));
+            throw storage_error_t(storage_errc::tag_is_corrupted, "%s", tag::tag_t(tag));
         }
 
         if(fs::is_symlink(tag_path / key)) {
@@ -127,7 +130,7 @@ files_t::write(const std::string& collection, const std::string& key, const std:
         try {
             fs::create_symlink(file_path, tag_path / key);
         } catch(const fs::filesystem_error&) {
-            throw storage_error_t(storage_errc::write_error,
+            throw storage_error_t(storage_errc::unable_to_assign_tag_to_object,
                                   "unable to assign tag '%s' to object '%s' in '%s'",
                                   tag::tag_t(tag),
                                   tag::key_t(key),
@@ -152,7 +155,7 @@ files_t::remove(const std::string& collection, const std::string& key) {
         try {
             fs::remove(file_path);
         } catch(const fs::filesystem_error&) {
-            throw storage_error_t(storage_errc::write_error,
+            throw storage_error_t(storage_errc::unable_to_remove_object,
                                   "unable to remove object '%s' from '%s'",
                                   tag::key_t(key),
                                   tag::collection_t(collection));
