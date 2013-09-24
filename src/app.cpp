@@ -214,6 +214,8 @@ app_t::start_driver(reactor_t& reactor,
         return m_context.get<api::driver_t>(type, m_context, reactor, *this, fullname, args);
     } catch(const cocaine::driver_error_t& e) {
         throw cocaine::detail::app_start_error_t("unable to initialize the '%s' driver - %s", fullname, e.what());
+    } catch(const std::exception& e) {
+        throw cocaine::detail::app_start_error_t("unable to initialize the '%s' driver - %s", fullname, e.what());
     } catch(...) {
         throw cocaine::detail::app_start_error_t("unable to initialize the '%s' driver - unknown exception", fullname);
     }
