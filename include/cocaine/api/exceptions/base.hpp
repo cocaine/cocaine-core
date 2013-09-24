@@ -9,6 +9,8 @@ class generic_error_t :
     public indexed_error_t
 {
     public:
+        typedef E errc_type;
+
         template<typename... Args>
         generic_error_t(E ec, const std::string& reason, Args&&... args) :
             indexed_error_t(make_error_code(ec), reason, std::forward<Args>(args)...)
