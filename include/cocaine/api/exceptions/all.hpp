@@ -14,6 +14,8 @@ throw_exception(int code, const std::string& message) {
     throw T(static_cast<typename T::errc_type>(code), message);
 }
 
+//! @note: Looks like shit, but I can't figure out how to transfer error through network and
+//! to rebuild it without hardcoding mapping from `error_category` to actual exception type.
 inline
 void
 throw_exception(int category, int code, const std::string& message) {
