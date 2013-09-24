@@ -71,7 +71,6 @@ public:
         std::system_error(ec, cocaine::format(format, args...))
     { }
 
-    template<typename... Args>
     error_t(std::error_code ec):
         std::system_error(ec)
     { }
@@ -208,7 +207,6 @@ public:
         index(std::forward<Args>(args)...);
     }
 
-    template<typename... Args>
     indexed_error_t(std::error_code ec) :
         error_t(ec)
     {

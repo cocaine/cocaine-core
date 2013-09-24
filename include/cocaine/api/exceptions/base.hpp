@@ -14,7 +14,6 @@ class generic_error_t :
             indexed_error_t(make_error_code(ec), reason, std::forward<Args>(args)...)
         {}
 
-        template<typename... Args>
         generic_error_t(E ec) :
             indexed_error_t(make_error_code(ec))
         {}
