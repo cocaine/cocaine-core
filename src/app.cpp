@@ -22,6 +22,8 @@
 
 #include "cocaine/api/driver.hpp"
 #include "cocaine/api/event.hpp"
+#include "cocaine/api/exceptions/driver.hpp"
+#include "cocaine/api/exceptions/locator.hpp"
 #include "cocaine/api/isolate.hpp"
 
 #include "cocaine/asio/acceptor.hpp"
@@ -33,6 +35,7 @@
 
 #include "cocaine/detail/actor.hpp"
 #include "cocaine/detail/engine.hpp"
+#include "cocaine/detail/exceptions/app.hpp"
 #include "cocaine/detail/manifest.hpp"
 #include "cocaine/detail/profile.hpp"
 
@@ -142,49 +145,10 @@ app_t::start() {
     COCAINE_LOG_INFO(m_log, "starting the engine");
 
     auto reactor = std::make_shared<reactor_t>();
-    auto drivers = driver_map_t();
-
-    if(!m_manifest->drivers.empty()) {
-        COCAINE_LOG_DEBUG(
-            m_log,
-            "starting %llu %s",
-            m_manifest->drivers.size(),
-            m_manifest->drivers.size() == 1 ? "driver" : "drivers"
-        );
-
-        api::category_traits<api::driver_t>::ptr_type driver;
-
-        for(auto it = m_manifest->drivers.begin(); it != m_manifest->drivers.end(); ++it) {
-            const std::string name = cocaine::format(
-                "%s/%s",
-                m_manifest->name,
-                it->first
-            );
-
-            COCAINE_LOG_DEBUG(m_log, "starting driver '%s', type: %s", it->first, it->second.type);
-
-            try {
-                driver = m_context.get<api::driver_t>(
-                    it->second.type,
-                    m_context,
-                    *reactor,
-                    *this,
-                    name,
-                    it->second.args
-                );
-            } catch(const cocaine::error_t& e) {
-                throw cocaine::error_t("unable to initialize the '%s' driver - %s", name, e.what());
-            } catch(...) {
-                throw cocaine::error_t("unable to initialize the '%s' driver - unknown exception", name);
-            }
-
-            drivers[it->first] = std::move(driver);
-        }
-    }
-
-    std::shared_ptr<io::socket<local>> lhs, rhs;
+    auto drivers = start_drivers(m_manifest->name, m_manifest->drivers);
 
     // Create the engine control sockets.
+    std::shared_ptr<io::socket<local>> lhs, rhs;
     std::tie(lhs, rhs) = io::link<local>();
 
     m_reactor = std::make_unique<reactor_t>();
@@ -193,12 +157,10 @@ app_t::start() {
     try {
         m_engine.reset(new engine_t(m_context, reactor, *m_manifest, *m_profile, rhs));
     } catch(const std::system_error& e) {
-        throw cocaine::error_t(
-            "unable to initialize the engine - %s - [%d] %s",
-            e.what(),
-            e.code().value(),
-            e.code().message()
-        );
+        throw cocaine::detail::app_error_t("unable to initialize the engine - %s - [%d] %s",
+                                           e.what(),
+                                           e.code().value(),
+                                           e.code().message());
     }
 
     // We can safely swap the current driver set now.
@@ -207,16 +169,64 @@ app_t::start() {
     // Start the engine thread.
     m_thread.reset(new std::thread(std::bind(&engine_t::run, m_engine)));
 
+    // Publish app service
+    publish_service(m_manifest->name, m_context);
+    COCAINE_LOG_INFO(m_log, "the engine has started");
+}
+
+app_t::driver_map_t
+app_t::start_drivers(const std::string& appname, const config_t::component_map_t& drivers) {
+    if(drivers.empty()) {
+        return app_t::driver_map_t();
+    }
+
+    COCAINE_LOG_DEBUG(m_log, "starting %llu %s",
+                      m_manifest->drivers.size(),
+                      m_manifest->drivers.size() == 1 ? "driver" : "drivers");
+
+    driver_map_t started;
+    for(auto it = drivers.begin(); it != drivers.end(); ++it) {
+        const std::string& name = it->first;
+        const config_t::component_t& component = it->second;
+        auto driver = start_driver(*m_reactor, appname, name, component.type, component.args);
+        started[name] = std::move(driver);
+    }
+
+    return started;
+}
+
+std::shared_ptr<api::driver_t>
+app_t::start_driver(reactor_t& reactor,
+                    const std::string& appname,
+                    const std::string& name,
+                    const std::string& type,
+                    const Json::Value& args) {
+    COCAINE_LOG_DEBUG(m_log, "starting driver '%s', type: %s", name, type);
+
+    const std::string fullname = cocaine::format("%s/%s", appname, name);
+
+    try {
+        return m_context.get<api::driver_t>(type, m_context, reactor, *this, fullname, args);
+    } catch(const cocaine::driver_error_t& e) {
+        throw cocaine::detail::app_error_t("unable to initialize the '%s' driver - %s", fullname, e.what());
+    } catch(...) {
+        throw cocaine::detail::app_error_t("unable to initialize the '%s' driver - unknown exception", fullname);
+    }
+}
+
+void
+app_t::publish_service(const std::string& appname, context_t& context) {
     COCAINE_LOG_DEBUG(m_log, "starting the invocation service");
 
-    // Publish the app service.
-    m_context.attach(m_manifest->name, std::make_unique<actor_t>(
-        m_context,
-        std::make_shared<reactor_t>(),
-        std::make_unique<app_t::service_t>(m_context, m_manifest->name, *this)
-    ));
-
-    COCAINE_LOG_INFO(m_log, "the engine has started");
+    try {
+        context.attach(appname, std::make_unique<actor_t>(
+            context,
+            std::make_shared<reactor_t>(),
+            std::make_unique<app_t::service_t>(context, appname, *this)
+        ));
+    } catch (const cocaine::locator_error_t& e) {
+        throw cocaine::detail::app_error_t("unable to publish app service - %s", e.what());
+    }
 }
 
 namespace {

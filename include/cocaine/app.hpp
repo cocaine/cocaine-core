@@ -22,6 +22,7 @@
 #define COCAINE_APP_HPP
 
 #include "cocaine/common.hpp"
+#include "cocaine/context.hpp"
 
 #include "json/json.h"
 
@@ -84,6 +85,21 @@ class app_t {
         // App service
 
         struct service_t;
+
+    private:
+        driver_map_t
+        start_drivers(const std::string& name, const config_t::component_map_t& drivers);
+
+        std::shared_ptr<api::driver_t>
+        start_driver(io::reactor_t& reactor,
+                     const std::string& appname,
+                     const std::string& name,
+                     const std::string& type,
+                     const Json::Value& args);
+
+        void
+        publish_service(const std::string& appname, context_t& context);
+
 };
 
 } // namespace cocaine

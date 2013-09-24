@@ -18,12 +18,13 @@
     along with this program. If not, see <http://www.gnu.org/licenses/>.
 */
 
-#include "cocaine/detail/services/node.hpp"
-
 #include "cocaine/api/storage.hpp"
-
 #include "cocaine/app.hpp"
 #include "cocaine/context.hpp"
+
+#include "cocaine/detail/services/node.hpp"
+#include "cocaine/detail/exceptions/app.hpp"
+
 #include "cocaine/logging.hpp"
 #include "cocaine/messages.hpp"
 
@@ -93,37 +94,37 @@ node_t::on_start_app(const runlist_t& runlist) {
     Json::Value result(Json::objectValue);
 
     for(auto it = runlist.begin(); it != runlist.end(); ++it) {
-        const std::string& app_name = it->first;
-        if(m_apps.find(app_name) != m_apps.end()) {
-            result[app_name] = "the app is already running";
+        const std::string& appname = it->first;
+        if(m_apps.find(appname) != m_apps.end()) {
+            result[appname] = "the app is already running";
             continue;
         }
 
-        COCAINE_LOG_INFO(m_log, "starting the '%s' app", app_name);
+        COCAINE_LOG_INFO(m_log, "starting the '%s' app", appname);
 
         app_map_t::iterator app;
 
         try {
             std::tie(app, std::ignore) = m_apps.insert({
-                app_name,
-                std::make_shared<app_t>(m_context, app_name, it->second)
+                appname,
+                std::make_shared<app_t>(m_context, appname, it->second)
             });
         } catch(const cocaine::error_t& e) {
-            COCAINE_LOG_ERROR(m_log, "unable to initialize the '%s' app - %s", app_name, e.what());
-            result[app_name] = e.what();
+            COCAINE_LOG_ERROR(m_log, "unable to initialize the '%s' app - %s", appname, e.what());
+            result[appname] = e.what();
             continue;
         }
 
         try {
             app->second->start();
-        } catch(const cocaine::error_t& e) {
-            COCAINE_LOG_ERROR(m_log, "unable to start the '%s' app - %s", app_name, e.what());
+        } catch(const cocaine::detail::app_error_t& e) {
+            COCAINE_LOG_ERROR(m_log, "unable to start the '%s' app - %s", appname, e.what());
             m_apps.erase(app);
-            result[app_name] = e.what();
+            result[appname] = e.what();
             continue;
         }
 
-        result[app_name] = "the app has been started";
+        result[appname] = "the app has been started";
     }
 
     return result;
