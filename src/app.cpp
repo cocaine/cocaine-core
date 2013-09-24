@@ -44,6 +44,7 @@
 #include "cocaine/logging.hpp"
 #include "cocaine/memory.hpp"
 #include "cocaine/messages.hpp"
+#include "cocaine/repository.hpp"
 
 #include "cocaine/rpc/channel.hpp"
 
@@ -213,7 +214,7 @@ app_t::start_driver(reactor_t& reactor,
     try {
         return m_context.get<api::driver_t>(type, m_context, reactor, *this, fullname, args);
     } catch(const cocaine::driver_error_t& e) {
-        throw cocaine::detail::app_start_error_t("unable to initialize the '%s' driver - %s", fullname, e.what());
+        throw cocaine::detail::app_start_error_t("unable to initialize the '%s' driver - [%d] %s", fullname, e.code().value(), e.what());
     } catch(const std::exception& e) {
         throw cocaine::detail::app_start_error_t("unable to initialize the '%s' driver - %s", fullname, e.what());
     } catch(...) {

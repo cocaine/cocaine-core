@@ -29,7 +29,7 @@ storage(context_t& context, const std::string& name) {
     const auto it = context.config.storages.find(name);
 
     if(it == context.config.storages.end()) {
-        throw repository_error_t("the '%s' storage is not configured", name);
+        throw cocaine::detail::repository_error_t("the '%s' storage is not configured", name);
     }
 
     return context.get<storage_t>(

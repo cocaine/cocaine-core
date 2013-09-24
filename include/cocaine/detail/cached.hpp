@@ -58,7 +58,7 @@ cached<T>::cached(context_t& context, const std::string& collection, const std::
 
     try {
         cache = api::storage(context, "cache");
-    } catch(const api::repository_error_t&) {
+    } catch(const cocaine::detail::repository_error_t&) {
         download(context, collection, name);
         return;
     }

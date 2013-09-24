@@ -31,7 +31,7 @@ namespace fs = boost::filesystem;
 
 repository_t::repository_t() {
     if(lt_dlinit() != 0) {
-        throw repository_error_t("unable to initialize the dynamic loader");
+        throw detail::repository_error_t("unable to initialize the dynamic loader");
     }
 }
 
@@ -122,7 +122,7 @@ repository_t::open(const std::string& target) {
     lt_dladvise_destroy(&advice);
 
     if(!plugin) {
-        throw repository_error_t("unable to load '%s' - %s", target, lt_dlerror());
+        throw detail::repository_error_t("unable to load '%s' - %s", target, lt_dlerror());
     }
 
     // According to the standard, it is neither defined nor undefined to access
@@ -139,7 +139,7 @@ repository_t::open(const std::string& target) {
         const auto preconditions = validation.call();
 
         if(preconditions.version > COCAINE_VERSION) {
-            throw repository_error_t("'%s' version requirements are not met", target);
+            throw detail::repository_error_t("'%s' version requirements are not met", target);
         }
     }
 
@@ -147,12 +147,12 @@ repository_t::open(const std::string& target) {
         try {
             initialize.call(*this);
         } catch(const std::exception& e) {
-            throw repository_error_t("unable to initialize '%s' - %s", target, e.what());
+            throw detail::repository_error_t("unable to initialize '%s' - %s", target, e.what());
         } catch(...) {
-            throw repository_error_t("unable to initialize '%s' - unexpected exception", target);
+            throw detail::repository_error_t("unable to initialize '%s' - unexpected exception", target);
         }
     } else {
-        throw repository_error_t("unable to initialize '%s' - initialize() is missing", target);
+        throw detail::repository_error_t("unable to initialize '%s' - initialize() is missing", target);
     }
 
     m_plugins.emplace_back(plugin.release());
