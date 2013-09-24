@@ -41,6 +41,30 @@ namespace cocaine {
                 return "";
             }
         }
+
+        std::error_condition
+        default_error_condition(int ev) const COCAINE_NOEXCEPT {
+            storage_errc ec = static_cast<storage_errc>(ev);
+
+            switch (ec) {
+            case storage_errc::corrupted_object:
+            case storage_errc::object_type_mismatch:
+            case storage_errc::object_has_not_found:
+                return storage_errcond::read_error;
+            case storage_errc::could_not_access_to_object:
+                return storage_errcond::access_error;
+            case storage_errc::unable_cache_object:
+            case storage_errc::unable_to_create_collection:
+            case storage_errc::unable_to_create_tag:
+            case storage_errc::collection_is_corrupted:
+            case storage_errc::tag_is_corrupted:
+            case storage_errc::unable_to_assign_tag_to_object:
+            case storage_errc::unable_to_remove_object:
+                return storage_errcond::write_error;
+            default:
+                return std::error_condition(ev, *this);
+            }
+        }
     };
 }
 
@@ -56,6 +80,6 @@ cocaine::make_error_code(cocaine::storage_errc ec) {
 }
 
 std::error_condition
-cocaine::make_error_condition(cocaine::storage_errc ec) {
+cocaine::make_error_condition(cocaine::storage_errcond ec) {
     return std::error_condition(static_cast<int>(ec), cocaine::storage_category());
 }
