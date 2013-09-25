@@ -1,4 +1,5 @@
-#pragma once
+#ifndef COCAINE_EXCEPTIONS_LOCATOR_HPP
+#define COCAINE_EXCEPTIONS_LOCATOR_HPP
 
 #include "cocaine/api/exceptions/base.hpp"
 
@@ -31,3 +32,5 @@ namespace std {
         public true_type
     {};
 }
+
+#endif

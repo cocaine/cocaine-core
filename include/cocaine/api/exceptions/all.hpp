@@ -1,4 +1,5 @@
-#pragma once
+#ifndef COCAINE_EXCEPTIONS_ALL_HPP
+#define COCAINE_EXCEPTIONS_ALL_HPP
 
 #include "cocaine/api/exceptions/driver.hpp"
 #include "cocaine/api/exceptions/isolate.hpp"
@@ -34,3 +35,5 @@ throw_exception(int category, int code, const std::string& message) {
 }
 
 }
+
+#endif

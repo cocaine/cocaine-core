@@ -1,17 +1,18 @@
-#pragma once
+#ifndef COCAINE_EXCEPTIONS_STORAGE_HPP
+#define COCAINE_EXCEPTIONS_STORAGE_HPP
 
 #include "cocaine/api/exceptions/base.hpp"
 
 namespace cocaine {
 
 enum class storage_errc {
-    // read
+    //!@note: Read error codes
     corrupted_object,
     object_type_mismatch,
     object_has_not_found,
-    // access
+    //!@note: Access error codes
     could_not_access_to_object,
-    // write
+    //!@note: Write error codes
     unable_cache_object,
     unable_to_create_collection,
     unable_to_create_tag,
@@ -59,3 +60,5 @@ namespace std {
         public true_type
     {};
 }
+
+#endif

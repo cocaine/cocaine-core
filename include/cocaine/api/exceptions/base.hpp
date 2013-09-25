@@ -1,4 +1,5 @@
-#pragma once
+#ifndef COCAINE_EXCEPTIONS_BASE_HPP
+#define COCAINE_EXCEPTIONS_BASE_HPP
 
 #include "cocaine/exceptions.hpp"
 
@@ -39,3 +40,5 @@ DECLARE_TAG(std::string, reason_t);
 }
 
 }
+
+#endif

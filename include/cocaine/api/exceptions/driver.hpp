@@ -1,4 +1,5 @@
-#pragma once
+#ifndef COCAINE_EXCEPTIONS_DRIVER_HPP
+#define COCAINE_EXCEPTIONS_DRIVER_HPP
 
 #include "cocaine/api/exceptions/base.hpp"
 
@@ -28,3 +29,4 @@ namespace std {
     {};
 }
 
+#endif

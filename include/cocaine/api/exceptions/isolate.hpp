@@ -1,4 +1,5 @@
-#pragma once
+#ifndef COCAINE_EXCEPTIONS_ISOLATE_HPP
+#define COCAINE_EXCEPTIONS_ISOLATE_HPP
 
 #include "cocaine/api/exceptions/base.hpp"
 
@@ -33,3 +34,4 @@ namespace std {
     {};
 }
 
+#endif
