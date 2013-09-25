@@ -203,6 +203,12 @@ public:
     }
 
     template<typename T>
+    bool
+    has() const COCAINE_NOEXCEPT {
+        return m_info_map.find(T::key()) != m_info_map.end();
+    }
+
+    template<typename T>
     typename T::value_type const&
     get() const {
         typedef typename T::tag_type tag_type;
