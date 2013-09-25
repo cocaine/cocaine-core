@@ -34,10 +34,12 @@ public:
     std::string
     message(int condition) const COCAINE_NOEXCEPT {
         switch (static_cast<cocaine::locator_errc>(condition)) {
-        case cocaine::locator_errc::service_not_available:
-            return "the specified service is not available";
         case cocaine::locator_errc::no_ports_left_for_allocation:
             return "no ports left for allocation";
+        case cocaine::locator_errc::service_not_available:
+            return "the specified service is not available";
+        case cocaine::locator_errc::wrong_protocol_version:
+            return "wrong protocol version";
         default:
             COCAINE_ASSERT(false, "Unknown error code");
             return "";

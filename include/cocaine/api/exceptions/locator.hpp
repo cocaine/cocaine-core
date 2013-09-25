@@ -26,8 +26,9 @@
 namespace cocaine {
 
 enum class locator_errc {
-    service_not_available = 1,
-    no_ports_left_for_allocation
+    no_ports_left_for_allocation = 1,
+    service_not_available,
+    wrong_protocol_version
 };
 
 const std::error_category&
