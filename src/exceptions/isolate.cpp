@@ -3,26 +3,29 @@
 #include "cocaine/detail/assert.hpp"
 
 namespace cocaine {
-    class isolate_category_t : public error_category_t {
-    public:
-        isolate_category_t() :
-            error_category_t("isolate category")
-        {}
 
-        std::string
-        message(int condition) const COCAINE_NOEXCEPT {
-            switch (static_cast<cocaine::isolate_errc>(condition)) {
-            case cocaine::isolate_errc::init_error:
-                return "isolate initialization error";
-            case cocaine::isolate_errc::start_error:
-                return "isolate start error";
-            default:
-                COCAINE_ASSERT(false, "Unknown error code");
-                return "";
-            }
+class isolate_category_t :
+    public error_category_t {
+public:
+    isolate_category_t() :
+        error_category_t("isolate category")
+    { }
+
+    std::string
+    message(int condition) const COCAINE_NOEXCEPT {
+        switch (static_cast<cocaine::isolate_errc>(condition)) {
+        case cocaine::isolate_errc::init_error:
+            return "isolate initialization error";
+        case cocaine::isolate_errc::start_error:
+            return "isolate start error";
+        default:
+            COCAINE_ASSERT(false, "Unknown error code");
+            return "";
         }
-    };
-}
+    }
+};
+
+} // namespace cocaine
 
 const std::error_category&
 cocaine::isolate_category() {

@@ -1,4 +1,5 @@
-#pragma once
+#ifndef COCAINE_EXCEPTIONS_DETAIL_REPOSITORY_HPP
+#define COCAINE_EXCEPTIONS_DETAIL_REPOSITORY_HPP
 
 namespace cocaine { namespace detail {
 
@@ -12,3 +13,5 @@ struct repository_error_t:
 };
 
 } } // namespace cocaine::detail
+
+#endif

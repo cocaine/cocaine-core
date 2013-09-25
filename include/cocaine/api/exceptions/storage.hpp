@@ -22,7 +22,7 @@ enum class storage_errc {
     unable_to_remove_object
 };
 
-enum class storage_errcond {
+enum class storage_error_condition {
     read_error = 1,
     access_error,
     write_error
@@ -35,7 +35,7 @@ std::error_code
 make_error_code(storage_errc ec);
 
 std::error_condition
-make_error_condition(storage_errcond ec);
+make_error_condition(storage_error_condition ec);
 
 typedef generic_error_t<storage_errc> storage_error_t;
 
@@ -56,7 +56,7 @@ namespace std {
 
 namespace std {
     template<>
-    struct is_error_condition_enum<cocaine::storage_errcond>:
+    struct is_error_condition_enum<cocaine::storage_error_condition>:
         public true_type
     {};
 }

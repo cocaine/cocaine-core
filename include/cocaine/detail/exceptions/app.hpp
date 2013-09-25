@@ -1,4 +1,5 @@
-#pragma once
+#ifndef COCAINE_EXCEPTIONS_DETAIL_APP_HPP
+#define COCAINE_EXCEPTIONS_DETAIL_APP_HPP
 
 #include <stdexcept>
 
@@ -41,3 +42,5 @@ public:
 };
 
 } } // namespace cocaine::detail
+
+#endif

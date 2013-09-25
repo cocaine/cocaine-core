@@ -194,10 +194,9 @@ namespace error_context {
     }
 } // namespace error_context
 
-class indexed_error_t : public error_t {
-    std::vector<error_context::key_type> m_keys;
-    std::unordered_map<error_context::key_type, std::shared_ptr<error_context::info_t>> m_info_map;
-
+class indexed_error_t :
+    public error_t
+{
 public:
     template<typename... Args>
     indexed_error_t(std::error_code ec, const std::string& reason, Args&&... args) :
@@ -212,7 +211,8 @@ public:
     {
     }
 
-    ~indexed_error_t() COCAINE_NOEXCEPT {}
+    ~indexed_error_t() COCAINE_NOEXCEPT {
+    }
 
     template<typename T>
     typename T::value_type const&
@@ -251,6 +251,10 @@ private:
         index(std::move(t));
         index(std::forward<Args>(args)...);
     }
+
+private:
+    std::vector<error_context::key_type> m_keys;
+    std::unordered_map<error_context::key_type, std::shared_ptr<error_context::info_t>> m_info_map;
 };
 
 } // namespace cocaine
