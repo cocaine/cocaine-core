@@ -276,6 +276,6 @@ public:
 } // namespace cocaine
 
 #define DECLARE_TAG(_value_type_, T) \
-    typedef cocaine::error_info<struct tag_##T, _value_type_> T;
+    typedef cocaine::error_info<struct tag_##T, _value_type_> T
 
 #endif
