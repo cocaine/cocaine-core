@@ -37,16 +37,7 @@
 #include "cocaine/format.hpp"
 #include "cocaine/detail/noexcept.hpp"
 
-#define DECLARE_TAG(_value_type_, _class_) \
-    struct tag_##_class_ {}; \
-    struct _class_ { \
-        typedef tag_##_class_ tag_type; \
-        typedef _value_type_ value_type; \
-        std::shared_ptr<error_context::info_impl_t<tag_type, value_type>> ptr; \
-        _class_(const value_type& v) : \
-            ptr(new error_context::info_impl_t<tag_type, value_type>(v)) {} \
-        inline static error_context::key_type key() { return #_class_; } \
-    }
+#define STRING_REPR(T) #T
 
 namespace cocaine {
 
@@ -254,6 +245,30 @@ private:
     std::unordered_map<error_context::key_type, std::shared_ptr<error_context::info_t>> m_info_map;
 };
 
+template <class Tag, typename T>
+class error_info {
+public:
+    typedef Tag tag_type;
+    typedef T value_type;
+
+    std::shared_ptr<error_context::info_impl_t<Tag, T>> ptr;
+
+    error_info(const T& value ) :
+        ptr(new error_context::info_impl_t<Tag, T>(value))
+    {}
+
+   ~error_info() COCAINE_NOEXCEPT {
+    }
+
+    static inline
+    error_context::key_type key() {
+        return STRING_REPR(Tag);
+    }
+};
+
 } // namespace cocaine
+
+#define DECLARE_TAG(_value_type_, T) \
+    typedef cocaine::error_info<struct tag_##T, _value_type_> T;
 
 #endif
