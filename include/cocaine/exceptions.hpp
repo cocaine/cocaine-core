@@ -156,10 +156,7 @@ namespace error_context {
 
     template<typename Tag, typename T>
     struct info_impl_t : public info_t {
-        typedef Tag tag_type;
-        typedef T value_type;
-
-        value_type value;
+        T value;
 
         info_impl_t(const T& value) :
             value(value)
