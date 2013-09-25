@@ -255,9 +255,10 @@ public:
 
     error_info(const T& value ) :
         ptr(new error_context::info_impl_t<Tag, T>(value))
-    {}
+    { }
 
    ~error_info() COCAINE_NOEXCEPT {
+        // Empty.
     }
 
     static inline
