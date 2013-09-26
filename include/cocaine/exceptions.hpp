@@ -199,7 +199,9 @@ public:
     {
     }
 
-    ~indexed_error_t() COCAINE_NOEXCEPT {
+    virtual
+   ~indexed_error_t() COCAINE_NOEXCEPT {
+        // Empty.
     }
 
     template<typename T>
@@ -216,7 +218,7 @@ public:
         typedef error_context::info_impl_t<tag_type, value_type> info_impl;
 
         auto it = m_info_map.find(T::key());
-        if (it == m_info_map.end()) {
+        if(it == m_info_map.end()) {
             throw std::runtime_error("no such tag");
         }
         const std::shared_ptr<error_context::info_t>& t = it->second;
