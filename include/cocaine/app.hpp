@@ -90,7 +90,7 @@ class app_t {
         driver_map_t
         start_drivers(const std::string& name, const config_t::component_map_t& drivers);
 
-        std::shared_ptr<api::driver_t>
+        std::unique_ptr<api::driver_t>
         start_driver(io::reactor_t& reactor,
                      const std::string& appname,
                      const std::string& name,

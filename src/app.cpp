@@ -201,7 +201,7 @@ app_t::start_drivers(const std::string& appname, const config_t::component_map_t
     return started;
 }
 
-std::shared_ptr<api::driver_t>
+std::unique_ptr<api::driver_t>
 app_t::start_driver(reactor_t& reactor,
                     const std::string& appname,
                     const std::string& name,
