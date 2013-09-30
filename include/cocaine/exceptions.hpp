@@ -160,26 +160,35 @@ namespace error_context {
     };
 
     namespace detail {
+        template<typename Getter>
         static inline
         std::string
         substitute(boost::format&& message) {
             return message.str();
         }
 
-        template<typename T, typename... Args>
+        template<typename Getter, typename T, typename... Args>
         static inline
         std::string
         substitute(boost::format&& message, const T& arg, const Args&... args) {
-            return substitute(std::move(message % arg.ptr->value), args...);
+            return substitute<Getter>(std::move(message % Getter::get(arg)), args...);
         }
     } // namespace detail
 
-    template<typename... Args>
+    template<typename Getter, typename... Args>
     std::string
     format(const std::string& fmt, const Args&... args) {
         boost::format formatted(fmt);
-        return detail::substitute(std::move(formatted), args...);
+        return detail::substitute<Getter>(std::move(formatted), args...);
     }
+
+    struct PtrGetter {
+        template<typename T>
+        static inline
+        auto get(const T& t) -> decltype(t.ptr->value) {
+            return t.ptr->value;
+        }
+    };
 } // namespace error_context
 
 class indexed_error_t :
@@ -188,7 +197,7 @@ class indexed_error_t :
 public:
     template<typename... Args>
     indexed_error_t(std::error_code ec, const std::string& reason, Args&&... args) :
-        error_t(ec, error_context::format(reason, args...))
+        error_t(ec, error_context::format<error_context::PtrGetter>(reason, args...))
     {
         static_assert(!type_traits::has_duplicates<Args...>::value, "exception tags must not contain duplicates");
         index(std::forward<Args>(args)...);
