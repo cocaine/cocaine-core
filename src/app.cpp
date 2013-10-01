@@ -52,7 +52,6 @@
 
 #include <tuple>
 
-#include <boost/bind.hpp>
 #include <boost/filesystem/operations.hpp>
 #include <boost/filesystem/path.hpp>
 
@@ -61,6 +60,8 @@ using namespace cocaine::engine;
 using namespace cocaine::io;
 
 namespace fs = boost::filesystem;
+
+using namespace std::placeholders;
 
 struct app_t::service_t:
     public dispatch_t
@@ -77,7 +78,7 @@ struct app_t::service_t:
         void
         operator()(const msgpack::object& unpacked, const api::stream_ptr_t& upstream) {
             io::detail::invoke<event_traits<app::enqueue>::tuple_type>::apply(
-                boost::bind(&service_t::enqueue, &m_self, upstream, _1, _2, _3),
+                std::bind(&service_t::enqueue, &m_self, upstream, _1, _2, _3),
                 unpacked
             );
         }
