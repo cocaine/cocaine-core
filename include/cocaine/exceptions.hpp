@@ -136,6 +136,22 @@ namespace type_traits {
 namespace error_context {
     typedef std::string key_type;
 
+    struct DefaultGetter {
+        template<typename T>
+        static inline
+        T get(const T& t) {
+            return t;
+        }
+    };
+
+    struct PtrGetter {
+        template<typename T>
+        static inline
+        auto get(const T& t) -> decltype(t.ptr->value) {
+            return t.ptr->value;
+        }
+    };
+
     struct info_t {
         virtual
         ~info_t() {}
@@ -160,14 +176,14 @@ namespace error_context {
     };
 
     namespace detail {
-        template<typename Getter>
+        template<typename Getter = DefaultGetter>
         static inline
         std::string
         substitute(boost::format&& message) {
             return message.str();
         }
 
-        template<typename Getter, typename T, typename... Args>
+        template<typename Getter = DefaultGetter, typename T, typename... Args>
         static inline
         std::string
         substitute(boost::format&& message, const T& arg, const Args&... args) {
@@ -175,20 +191,12 @@ namespace error_context {
         }
     } // namespace detail
 
-    template<typename Getter, typename... Args>
+    template<typename Getter = DefaultGetter, typename... Args>
     std::string
     format(const std::string& fmt, const Args&... args) {
         boost::format formatted(fmt);
         return detail::substitute<Getter>(std::move(formatted), args...);
     }
-
-    struct PtrGetter {
-        template<typename T>
-        static inline
-        auto get(const T& t) -> decltype(t.ptr->value) {
-            return t.ptr->value;
-        }
-    };
 } // namespace error_context
 
 class indexed_error_t :
