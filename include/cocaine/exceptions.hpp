@@ -175,6 +175,28 @@ namespace error_context {
         }
     };
 
+    template <class Tag, typename T>
+    class error_info {
+    public:
+        typedef Tag tag_type;
+        typedef T value_type;
+
+        std::shared_ptr<error_context::info_impl_t<Tag, T>> ptr;
+
+        error_info(const T& value ) :
+            ptr(new error_context::info_impl_t<Tag, T>(value))
+        { }
+
+       ~error_info() COCAINE_NOEXCEPT {
+            // Empty.
+        }
+
+        static inline
+        error_context::key_type key() {
+            return STRING_REPR(Tag);
+        }
+    };
+
     namespace detail {
         template<typename Getter = DefaultGetter>
         static inline
@@ -270,31 +292,9 @@ private:
     std::unordered_map<error_context::key_type, std::shared_ptr<error_context::info_t>> m_info_map;
 };
 
-template <class Tag, typename T>
-class error_info {
-public:
-    typedef Tag tag_type;
-    typedef T value_type;
-
-    std::shared_ptr<error_context::info_impl_t<Tag, T>> ptr;
-
-    error_info(const T& value ) :
-        ptr(new error_context::info_impl_t<Tag, T>(value))
-    { }
-
-   ~error_info() COCAINE_NOEXCEPT {
-        // Empty.
-    }
-
-    static inline
-    error_context::key_type key() {
-        return STRING_REPR(Tag);
-    }
-};
-
 } // namespace cocaine
 
 #define DECLARE_TAG(_value_type_, T) \
-    typedef cocaine::error_info<struct tag_##T, _value_type_> T
+    typedef cocaine::error_context::error_info<struct tag_##T, _value_type_> T
 
 #endif
