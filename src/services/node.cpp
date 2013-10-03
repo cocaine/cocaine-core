@@ -100,10 +100,11 @@ node_t::on_start_app(const runlist_t& runlist) {
             continue;
         }
 
-        COCAINE_LOG_INFO(m_log, "starting the '%s' app", appname);
-
         try {
+            COCAINE_LOG_INFO(m_log, "initializing the '%s' app", appname);
             auto app = std::make_shared<app_t>(m_context, appname, it->second);
+
+            COCAINE_LOG_INFO(m_log, "starting the '%s' app", appname);
             app->start();
             m_apps[appname] = app;
             result[appname] = "the app has been started";
@@ -111,6 +112,9 @@ node_t::on_start_app(const runlist_t& runlist) {
             COCAINE_LOG_ERROR(m_log, "unable to initialize the '%s' app - %s", appname, e.what());
             result[appname] = e.what();
         } catch(const cocaine::detail::app_start_error_t& e) {
+            COCAINE_LOG_ERROR(m_log, "unable to start the '%s' app - %s", appname, e.what());
+            result[appname] = e.what();
+        } catch(const std::exception& e) {
             COCAINE_LOG_ERROR(m_log, "unable to start the '%s' app - %s", appname, e.what());
             result[appname] = e.what();
         }
