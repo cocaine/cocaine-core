@@ -28,19 +28,19 @@
 
 namespace thrower {
 
-template<typename T>
-inline
-void
-throw_exception(int code, const std::string& message) {
-    throw T(static_cast<typename T::errc_type>(code), message);
-}
-
 enum class error_category {
     driver_category,
     isolate_category,
     locator_category,
     storage_category
 };
+
+template<typename T>
+inline
+void
+throw_exception(int code, const std::string& message) {
+    throw T(static_cast<typename T::errc_type>(code), message);
+}
 
 inline
 void
@@ -59,6 +59,6 @@ throw_exception(int category, int code, const std::string& message) {
     }
 }
 
-}
+} // namespace thrower
 
 #endif
