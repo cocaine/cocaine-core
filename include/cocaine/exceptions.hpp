@@ -22,6 +22,7 @@
 #define COCAINE_EXCEPTIONS_HPP
 
 #include <exception>
+#include <ostream>
 #include <system_error>
 #include <unordered_map>
 
@@ -136,22 +137,6 @@ namespace type_traits {
 namespace error_context {
     typedef std::string key_type;
 
-    struct DefaultGetter {
-        template<typename T>
-        static inline
-        T get(const T& t) {
-            return t;
-        }
-    };
-
-    struct PtrGetter {
-        template<typename T>
-        static inline
-        auto get(const T& t) -> decltype(t.ptr->value) {
-            return t.ptr->value;
-        }
-    };
-
     struct info_t {
         virtual
         ~info_t() {}
@@ -195,30 +180,14 @@ namespace error_context {
         error_context::key_type key() {
             return STRING_REPR(Tag);
         }
+
+        friend
+        std::ostream&
+        operator <<(std::ostream& os, const error_info& info) {
+            os << info.ptr->value;
+            return os;
+        }
     };
-
-    namespace detail {
-        template<typename Getter = DefaultGetter>
-        static inline
-        std::string
-        substitute(boost::format&& message) {
-            return message.str();
-        }
-
-        template<typename Getter = DefaultGetter, typename T, typename... Args>
-        static inline
-        std::string
-        substitute(boost::format&& message, const T& arg, const Args&... args) {
-            return substitute<Getter>(std::move(message % Getter::get(arg)), args...);
-        }
-    } // namespace detail
-
-    template<typename Getter = DefaultGetter, typename... Args>
-    std::string
-    format(const std::string& fmt, const Args&... args) {
-        boost::format formatted(fmt);
-        return detail::substitute<Getter>(std::move(formatted), args...);
-    }
 } // namespace error_context
 
 class indexed_error_t :
@@ -227,8 +196,9 @@ class indexed_error_t :
 public:
     template<typename... Args>
     indexed_error_t(std::error_code ec, const std::string& reason, Args&&... args) :
-        error_t(ec, error_context::format<error_context::PtrGetter>(reason, args...))
+        error_t(ec, cocaine::format(reason, args...))
     {
+        //!@todo: Allow to pass non-tag objects, filter them.
         static_assert(!type_traits::has_duplicates<Args...>::value, "exception tags must not contain duplicates");
         index(std::forward<Args>(args)...);
     }
