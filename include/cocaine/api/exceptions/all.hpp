@@ -35,19 +35,24 @@ throw_exception(int code, const std::string& message) {
     throw T(static_cast<typename T::errc_type>(code), message);
 }
 
-//! @note: Looks like shit, but I can't figure out how to transfer error through network and
-//! to rebuild it without hardcoding mapping from `error_category` to actual exception type.
+enum class error_category {
+    driver_category,
+    isolate_category,
+    locator_category,
+    storage_category
+};
+
 inline
 void
 throw_exception(int category, int code, const std::string& message) {
-    switch (category) {
-    case 0:
+    switch (static_cast<error_category>(category)) {
+    case error_category::driver_category:
         throw_exception<cocaine::driver_error_t>(code, message);
-    case 1:
+    case error_category::isolate_category:
         throw_exception<cocaine::isolate_error_t>(code, message);
-    case 2:
+    case error_category::locator_category:
         throw_exception<cocaine::locator_error_t>(code, message);
-    case 3:
+    case error_category::storage_category:
         throw_exception<cocaine::storage_error_t>(code, message);
     default:
         throw std::system_error(std::error_code(code, std::system_category()), message);
