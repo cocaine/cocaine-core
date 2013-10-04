@@ -27,18 +27,13 @@
 #include <unordered_map>
 
 #include <boost/lexical_cast.hpp>
-#include <boost/mpl/insert.hpp>
-#include <boost/mpl/set.hpp>
-#include <boost/mpl/vector.hpp>
-#include <boost/mpl/push_back.hpp>
-#include <boost/mpl/insert.hpp>
+#include <boost/mpl/set/set0.hpp>
 #include <boost/mpl/size.hpp>
 
 #include "cocaine/common.hpp"
-#include "cocaine/format.hpp"
 #include "cocaine/detail/noexcept.hpp"
-
-#define STRING_REPR(T) #T
+#include "cocaine/format.hpp"
+#include "cocaine/traits/common.hpp"
 
 namespace cocaine {
 
@@ -73,81 +68,25 @@ public:
     }
 };
 
-namespace type_traits {
-    namespace vector {
-        template<typename... Args>
-        struct from_variadic;
-
-        template<typename T, typename... Args>
-        struct from_variadic<T, Args...> {
-            typedef typename boost::mpl::push_back<
-                typename from_variadic<Args...>::type,
-                T
-            >::type type;
-        };
-
-        template<typename T>
-        struct from_variadic<T> {
-            typedef boost::mpl::vector<T> type;
-        };
-
-        template<>
-        struct from_variadic<> {
-            typedef boost::mpl::vector<> type;
-        };
-    }
-
-    namespace set {
-        template<typename... Args>
-        struct from_variadic;
-
-        template<typename T, typename... Args>
-        struct from_variadic<T, Args...> {
-            typedef typename boost::mpl::insert<
-                typename from_variadic<Args...>::type,
-                T
-            >::type type;
-        };
-
-        template<typename T>
-        struct from_variadic<T> {
-            typedef boost::mpl::set<T> type;
-        };
-
-        template<>
-        struct from_variadic<> {
-            typedef boost::mpl::set<> type;
-        };
-    }
-
-    template<typename... Args>
-    struct has_duplicates {
-        typedef typename boost::mpl::size<
-            typename vector::from_variadic<Args...>::type
-        > vector_size;
-
-        typedef typename boost::mpl::size<
-            typename set::from_variadic<Args...>::type
-        > set_size;
-
-        static const bool value = vector_size::value != set_size::value;
-    };
-} // namespace type_traits
-
 namespace error_context {
     typedef std::string key_type;
 
-    struct info_t {
+    class info_t {
+    public:
         virtual
         ~info_t() {}
 
         virtual
         std::string
         str() const = 0;
+
+    protected:
+        info_t(){}
     };
 
     template<typename Tag, typename T>
-    struct info_impl_t : public info_t {
+    class info_impl_t : public info_t {
+    public:
         T value;
 
         info_impl_t(const T& value) :
@@ -160,8 +99,10 @@ namespace error_context {
         }
     };
 
+    class error_info_base {};
+
     template <class Tag, typename T>
-    class error_info {
+    class error_info : public error_info_base {
     public:
         typedef Tag tag_type;
         typedef T value_type;
@@ -178,9 +119,10 @@ namespace error_context {
 
         static inline
         error_context::key_type key() {
-            return STRING_REPR(Tag);
+            return typeid(Tag).name();
         }
 
+        //!@note: Make `boost::format` happy.
         friend
         std::ostream&
         operator <<(std::ostream& os, const error_info& info) {
@@ -190,23 +132,47 @@ namespace error_context {
     };
 } // namespace error_context
 
+namespace type_traits {
+    namespace filters {
+        template<typename T>
+        struct is_error_info : boost::mpl::bool_<
+            std::is_base_of<
+                error_context::error_info_base,
+                T
+            >::value
+        > {};
+    } // namespace filters
+
+    template<typename... Args>
+    struct has_duplicates {
+        typedef typename type_traits::filter<
+            filters::is_error_info,
+            Args...
+        >::type args_vector;
+
+        typedef typename type_traits::vector::to_set<
+            args_vector
+        >::type args_set;
+
+        static const bool value = boost::mpl::size<args_vector>::value != boost::mpl::size<args_set>::value;
+    };
+} // namespace type_traits
+
 class indexed_error_t :
     public error_t
 {
 public:
     template<typename... Args>
-    indexed_error_t(std::error_code ec, const std::string& reason, Args&&... args) :
+    indexed_error_t(std::error_code ec, const std::string& reason, const Args&... args) :
         error_t(ec, cocaine::format(reason, args...))
     {
-        //!@todo: Allow to pass non-tag objects, filter them.
         static_assert(!type_traits::has_duplicates<Args...>::value, "exception tags must not contain duplicates");
-        index(std::forward<Args>(args)...);
+        index(args...);
     }
 
     indexed_error_t(std::error_code ec) :
         error_t(ec)
-    {
-    }
+    { }
 
     virtual
    ~indexed_error_t() COCAINE_NOEXCEPT {
@@ -227,9 +193,7 @@ public:
         typedef error_context::info_impl_t<tag_type, value_type> info_impl;
 
         auto it = m_info_map.find(T::key());
-        if(it == m_info_map.end()) {
-            throw std::runtime_error("no such tag");
-        }
+        BOOST_ASSERT(it != m_info_map.end());
         const std::shared_ptr<error_context::info_t>& t = it->second;
         info_impl* info = static_cast<info_impl*>(t.get());
         return info->value;
@@ -238,13 +202,20 @@ public:
 private:
     inline
     void
-    index() {}
+    index() { }
 
     template<typename T>
     inline
     void
-    index(T&& t) {
-        auto key = T::key();
+    index(const T&) {
+        //!@note: Eat non `error_info` arguments.
+    }
+
+    template<typename Tag, typename T>
+    inline
+    void
+    index(const error_context::error_info<Tag, T>& t) {
+        error_context::key_type key = error_context::error_info<Tag, T>::key();
         m_keys.push_back(key);
         m_info_map.insert(std::make_pair(key, t.ptr));
     }
@@ -252,9 +223,9 @@ private:
     template<typename T, typename... Args>
     inline
     void
-    index(T&& t, Args&&... args) {
-        index(std::move(t));
-        index(std::forward<Args>(args)...);
+    index(const T& t, const Args&... args) {
+        index(t);
+        index(args...);
     }
 
 private:
@@ -265,6 +236,7 @@ private:
 } // namespace cocaine
 
 #define DECLARE_TAG(_value_type_, T) \
-    typedef cocaine::error_context::error_info<struct tag_##T, _value_type_> T
+    struct tag_##T {}; \
+    typedef cocaine::error_context::error_info<tag_##T, _value_type_> T
 
 #endif
