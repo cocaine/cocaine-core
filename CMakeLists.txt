@@ -170,3 +170,5 @@ INSTALL(
         foreign/jsoncpp-0.6.0-rc2/include/
     DESTINATION include
     COMPONENT development)
+
+ADD_SUBDIRECTORY(tests)
