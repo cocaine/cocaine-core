@@ -27,7 +27,7 @@ namespace cocaine {
 
 enum class storage_errc {
     //!@note: Read error codes
-    corrupted_object,
+    corrupted_object = 1,
     object_type_mismatch,
     object_has_not_found,
     //!@note: Access error codes
