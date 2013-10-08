@@ -43,9 +43,10 @@ adhoc_t::~adhoc_t() {
     // Empty.
 }
 
-resolve_result_type
-adhoc_t::resolve(const std::string& name) const {
-    remote_service_map_t::const_iterator it, end;
+auto
+adhoc_t::resolve(const std::string& name) const -> metadata_t {
+    auto it  = m_remote_services.cend(),
+         end = it;
 
     std::tie(it, end) = m_remote_services.equal_range(name);
 
@@ -61,7 +62,7 @@ adhoc_t::resolve(const std::string& name) const {
 
     std::advance(it, distribution(m_random_generator));
 
-    const auto endpoint = std::get<0>(it->second.info);
+    const auto endpoint = std::get<0>(it->second.meta);
 
     COCAINE_LOG_DEBUG(
         m_log,
@@ -72,32 +73,26 @@ adhoc_t::resolve(const std::string& name) const {
         std::get<1>(endpoint)
     );
 
-    return it->second.info;
+    return it->second.meta;
 }
 
 void
-adhoc_t::consume(const std::string& uuid, synchronize_result_type dump) {
-    // Clear the old remote node services.
-    prune(uuid);
+adhoc_t::consume(const std::string& uuid, const std::string& name, const metadata_t& meta) {
+    COCAINE_LOG_DEBUG(m_log, "consumed node '%s' service '%s'", uuid, name);
 
-    COCAINE_LOG_DEBUG(m_log, "updating node '%s' services", uuid);
-
-    for(auto it = dump.cbegin(); it != dump.cend(); ++it) {
-        remote_service_t service = {
-            uuid,
-            it->second
-        };
-
-        m_remote_services.insert(std::make_pair(it->first, service));
-    }
+    m_remote_services.insert({
+        name,
+        remote_service_t { uuid, meta }
+    });
 }
 
 void
-adhoc_t::prune(const std::string& uuid) {
-    auto it  = m_remote_services.begin(),
-         end = m_remote_services.end();
+adhoc_t::cleanup(const std::string& uuid, const std::string& name) {
+    COCAINE_LOG_DEBUG(m_log, "removing node '%s' service '%s'", uuid, name);
 
-    COCAINE_LOG_DEBUG(m_log, "pruning node '%s' services", uuid);
+    remote_service_map_t::iterator it, end;
+
+    std::tie(it, end) = m_remote_services.equal_range(name);
 
     while(it != end) {
         if(it->second.uuid == uuid) {

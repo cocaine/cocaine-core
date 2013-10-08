@@ -1,5 +1,6 @@
 /*
     Copyright (c) 2011-2013 Andrey Sibiryov <me@kobology.ru>
+    Copyright (c) 2013 Andrey Goryachev <andrey.goryachev@gmail.com>
     Copyright (c) 2011-2013 Other contributors as noted in the AUTHORS file.
 
     This file is part of Cocaine.
@@ -38,13 +39,15 @@ namespace cocaine {
 
 class actor_t;
 
-typedef io::event_traits<io::locator::resolve>::result_type resolve_result_type;
-typedef io::event_traits<io::locator::synchronize>::result_type synchronize_result_type;
-
 class locator_t:
     public dispatch_t
 {
     typedef std::tuple<std::string, std::string, uint16_t> key_type;
+
+    typedef io::event_traits<io::locator::resolve>::result_type resolve_result_type;
+    typedef io::event_traits<io::locator::synchronize>::result_type synchronize_result_type;
+    typedef io::event_traits<io::locator::reports>::result_type reports_result_type;
+    typedef io::event_traits<io::locator::refresh>::result_type refresh_result_type;
 
     public:
         locator_t(context_t& context, io::reactor_t& reactor);
@@ -66,13 +69,16 @@ class locator_t:
 
     private:
         resolve_result_type
-        query(const std::unique_ptr<actor_t>& service) const;
-
-        resolve_result_type
         resolve(const std::string& name) const;
 
         synchronize_result_type
         dump() const;
+
+        reports_result_type
+        reports() const;
+
+        refresh_result_type
+        refresh(const std::string& name);
 
         // Cluster I/O
 
@@ -93,6 +99,7 @@ class locator_t:
 
     private:
         context_t& m_context;
+
         const std::unique_ptr<logging::log_t> m_log;
 
         // For future cluster locator interconnections.
@@ -137,6 +144,11 @@ class locator_t:
 
         // Synchronizing slot.
         std::shared_ptr<synchronize_slot_t> m_synchronizer;
+
+        class router_t;
+
+        // Used to resolve service names against service groups based on weights and other metrics.
+        std::unique_ptr<router_t> m_router;
 };
 
 } // namespace cocaine

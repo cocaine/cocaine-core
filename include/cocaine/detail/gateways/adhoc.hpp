@@ -37,16 +37,16 @@ class adhoc_t:
        ~adhoc_t();
 
         virtual
-        api::resolve_result_type
+        metadata_t
         resolve(const std::string& name) const;
 
         virtual
         void
-        consume(const std::string& uuid, api::synchronize_result_type dump);
+        consume(const std::string& uuid, const std::string& name, const metadata_t& info);
 
         virtual
         void
-        prune(const std::string& uuid);
+        cleanup(const std::string& uuid, const std::string& name);
 
     private:
         const std::unique_ptr<logging::log_t> m_log;
@@ -59,10 +59,13 @@ class adhoc_t:
 
         struct remote_service_t {
             std::string uuid;
-            api::resolve_result_type info;
+            metadata_t  meta;
         };
 
-        typedef std::multimap<std::string, remote_service_t> remote_service_map_t;
+        typedef std::multimap<
+            std::string,
+            remote_service_t
+        > remote_service_map_t;
 
         remote_service_map_t m_remote_services;
 };

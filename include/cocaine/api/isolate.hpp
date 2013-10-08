@@ -39,6 +39,10 @@ struct handle_t {
     virtual
     void
     terminate() = 0;
+
+    virtual
+    int
+    stdout() const = 0;
 };
 
 typedef std::map<std::string, std::string> string_map_t;
@@ -54,8 +58,12 @@ class isolate_t {
         }
 
         virtual
+        void
+        spool() = 0;
+
+        virtual
         std::unique_ptr<handle_t>
-        spawn(const std::string& path, const string_map_t& args, const string_map_t& environment, int pipe) = 0;
+        spawn(const std::string& path, const string_map_t& args, const string_map_t& environment) = 0;
 
     protected:
         isolate_t(context_t&, const std::string& /* name */, const Json::Value& /* args */) {

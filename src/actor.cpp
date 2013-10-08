@@ -28,6 +28,7 @@
 #include "cocaine/asio/socket.hpp"
 #include "cocaine/asio/tcp.hpp"
 
+#include "cocaine/context.hpp"
 #include "cocaine/dispatch.hpp"
 #include "cocaine/logging.hpp"
 #include "cocaine/memory.hpp"
@@ -46,10 +47,10 @@ using namespace cocaine::io;
 
 using namespace std::placeholders;
 
-struct actor_t::lockable_type {
+struct actor_t::lockable_t {
     friend class actor_t;
 
-    lockable_type(std::unique_ptr<io::channel<io::socket<io::tcp>>>&& ptr_):
+    lockable_t(std::unique_ptr<io::channel<io::socket<io::tcp>>>&& ptr_):
         ptr(std::move(ptr_))
     { }
 
@@ -70,7 +71,7 @@ private:
 struct actor_t::upstream_t:
     public api::stream_t
 {
-    upstream_t(const std::shared_ptr<lockable_type>& channel, uint64_t tag):
+    upstream_t(const std::shared_ptr<lockable_t>& channel, uint64_t tag):
         m_state(state::open),
         m_channel(channel),
         m_tag(tag)
@@ -118,11 +119,12 @@ private:
     // Upstream state.
     state::value m_state;
 
-    const std::shared_ptr<lockable_type> m_channel;
+    const std::shared_ptr<lockable_t> m_channel;
     const uint64_t m_tag;
 };
 
 actor_t::actor_t(context_t& context, std::shared_ptr<reactor_t> reactor, std::unique_ptr<dispatch_t>&& dispatch):
+    m_context(context),
     m_log(new logging::log_t(context, dispatch->name())),
     m_reactor(reactor),
     m_dispatch(std::move(dispatch))
@@ -190,8 +192,8 @@ actor_t::terminate() {
     m_connectors.clear();
 }
 
-auto
-actor_t::endpoints() const -> std::vector<tcp::endpoint> {
+std::vector<tcp::endpoint>
+actor_t::location() const {
     BOOST_ASSERT(!m_connectors.empty());
 
     std::vector<tcp::endpoint> endpoints;
@@ -203,9 +205,39 @@ actor_t::endpoints() const -> std::vector<tcp::endpoint> {
     return endpoints;
 }
 
-auto
-actor_t::dispatch() -> dispatch_t& {
+dispatch_t&
+actor_t::dispatch() {
     return *m_dispatch;
+}
+
+auto
+actor_t::metadata() const -> metadata_t {
+    const auto port = location().front().port();
+    const auto endpoint = locator::endpoint_tuple_type(m_context.config.network.hostname, port);
+
+    return metadata_t(
+        endpoint,
+        m_dispatch->version(),
+        m_dispatch->map()
+    );
+}
+
+auto
+actor_t::counters() const -> counters_t {
+    counters_t result;
+
+    result.channels = m_channels.size();
+
+    for(auto it = m_channels.begin(); it != m_channels.end(); ++it) {
+        std::lock_guard<std::mutex> guard(it->second->mutex);
+
+        result.footprints.insert({
+            it->second->ptr->remote_endpoint(),
+            it->second->ptr->footprint()
+        });
+    }
+
+    return result;
 }
 
 void
@@ -227,7 +259,7 @@ actor_t::on_connection(const std::shared_ptr<io::socket<tcp>>& socket_) {
         std::bind(&actor_t::on_failure, this, fd, _1)
     );
 
-    m_channels[fd] = std::make_shared<lockable_type>(std::move(ptr));
+    m_channels[fd] = std::make_shared<lockable_t>(std::move(ptr));
 }
 
 void

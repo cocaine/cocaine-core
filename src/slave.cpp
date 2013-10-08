@@ -23,6 +23,8 @@
 #include "cocaine/api/event.hpp"
 #include "cocaine/api/stream.hpp"
 
+#include "cocaine/asio/reactor.hpp"
+
 #include "cocaine/context.hpp"
 
 #include "cocaine/detail/engine.hpp"
@@ -38,7 +40,6 @@
 #include "cocaine/traits/enum.hpp"
 #include "cocaine/traits/literal.hpp"
 
-#include <array>
 #include <sstream>
 
 #include <boost/lexical_cast.hpp>
@@ -59,10 +60,6 @@ struct slave_t::pipe_t {
         m_pipe(endpoint)
     {
         ::fcntl(m_pipe, F_SETFL, O_NONBLOCK);
-    }
-
-   ~pipe_t() {
-        ::close(m_pipe);
     }
 
     int
@@ -96,12 +93,7 @@ struct ignore {
 
 }
 
-slave_t::slave_t(context_t& context,
-                 reactor_t& reactor,
-                 const manifest_t& manifest,
-                 const profile_t& profile,
-                 const std::string& id,
-                 engine_t& engine):
+slave_t::slave_t(context_t& context, reactor_t& reactor, const manifest_t& manifest, const profile_t& profile, const std::string& id, engine_t& engine):
     m_context(context),
     m_log(new logging::log_t(context, cocaine::format("app/%s", manifest.name))),
     m_reactor(reactor),
@@ -115,8 +107,8 @@ slave_t::slave_t(context_t& context,
 #else
     m_birthstamp(std::chrono::monotonic_clock::now()),
 #endif
-    m_heartbeat_timer(reactor.native()),
-    m_idle_timer(reactor.native()),
+    m_heartbeat_timer(new ev::timer(reactor.native())),
+    m_idle_timer(new ev::timer(reactor.native())),
     m_output_ring(profile.crashlog_limit)
 {
     reactor.update();
@@ -129,11 +121,11 @@ slave_t::slave_t(context_t& context,
     );
 
     // NOTE: Initialization heartbeat can be different.
-    m_heartbeat_timer.set<slave_t, &slave_t::on_timeout>(this);
-    m_heartbeat_timer.start(m_profile.startup_timeout);
+    m_heartbeat_timer->set<slave_t, &slave_t::on_timeout>(this);
+    m_heartbeat_timer->start(m_profile.startup_timeout);
 
     // NOTE: Idle timer will be started on the first heartbeat.
-    m_idle_timer.set<slave_t, &slave_t::on_idle>(this);
+    m_idle_timer->set<slave_t, &slave_t::on_idle>(this);
 
     auto isolate = m_context.get<api::isolate_t>(
         m_profile.isolate.type,
@@ -148,32 +140,13 @@ slave_t::slave_t(context_t& context,
 
     args["--app"] = m_manifest.name;
     args["--endpoint"] = m_manifest.endpoint;
-    args["--locator"] = boost::lexical_cast<std::string>(m_context.config.network.locator);
+    args["--locator"] = cocaine::format("%s:%d", m_context.config.network.hostname, m_context.config.network.locator);
     args["--uuid"] = m_id;
 
-    // Standard output capture
+    m_handle = isolate->spawn(m_manifest.executable, args, m_manifest.environment);
 
-    std::array<int, 2> pipes;
-
-    if(::pipe(pipes.data()) != 0) {
-        throw std::system_error(errno, std::system_category(), "unable to create an output pipe");
-    }
-
-    for(auto it = pipes.begin(); it != pipes.end(); ++it) {
-        ::fcntl(*it, F_SETFD, FD_CLOEXEC);
-    }
-
-    try {
-        m_handle = isolate->spawn(m_manifest.executable, args, m_manifest.environment, pipes[1]);
-    } catch(...) {
-        std::for_each(pipes.begin(), pipes.end(), ::close);
-        throw;
-    }
-
-    // This end of the pipe is already cloned by the isolate, so we can safely close it.
-    ::close(pipes[1]);
-
-    m_output_pipe.reset(new readable_stream<pipe_t>(reactor, pipes[0]));
+    // Start reading the standard outputs of the slave.
+    m_output_pipe.reset(new readable_stream<pipe_t>(reactor, m_handle->stdout()));
 
     m_output_pipe->bind(
         std::bind(&slave_t::on_output, this, _1, _2),
@@ -185,8 +158,8 @@ slave_t::~slave_t() {
     BOOST_ASSERT(m_state == states::inactive);
     BOOST_ASSERT(m_sessions.empty() && m_queue.empty());
 
-    m_heartbeat_timer.stop();
-    m_idle_timer.stop();
+    m_heartbeat_timer->stop();
+    m_idle_timer->stop();
 
     // Closes our end of the socket.
     m_channel.reset();
@@ -240,7 +213,7 @@ slave_t::assign(const std::shared_ptr<session_t>& session) {
 
     BOOST_ASSERT(m_state == states::active);
 
-    m_idle_timer.stop();
+    m_idle_timer->stop();
 
     m_sessions.insert(std::make_pair(session->id, session));
 
@@ -345,8 +318,8 @@ slave_t::on_ping() {
         m_profile.heartbeat_timeout
     );
 
-    m_heartbeat_timer.stop();
-    m_heartbeat_timer.start(m_profile.heartbeat_timeout);
+    m_heartbeat_timer->stop();
+    m_heartbeat_timer->start(m_profile.heartbeat_timeout);
 
     m_channel->wr->write<rpc::heartbeat>(0UL);
 
@@ -372,7 +345,7 @@ slave_t::on_ping() {
 
         if(m_profile.idle_timeout) {
             // Start the idle timer, which will kill the slave when it's not used.
-            m_idle_timer.start(m_profile.idle_timeout);
+            m_idle_timer->start(m_profile.idle_timeout);
         }
 
         pump();
@@ -566,7 +539,7 @@ slave_t::pump() {
     }
 
     if(m_sessions.empty() && m_profile.idle_timeout) {
-        m_idle_timer.start(m_profile.idle_timeout);
+        m_idle_timer->start(m_profile.idle_timeout);
     }
 
     m_engine.wake();
