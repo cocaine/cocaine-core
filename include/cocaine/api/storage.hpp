@@ -21,6 +21,7 @@
 #ifndef COCAINE_STORAGE_API_HPP
 #define COCAINE_STORAGE_API_HPP
 
+#include "cocaine/api/exceptions/storage.hpp"
 #include "cocaine/common.hpp"
 #include "cocaine/repository.hpp"
 #include "cocaine/traits.hpp"
@@ -30,18 +31,7 @@
 #include <mutex>
 #include <sstream>
 
-namespace cocaine {
-
-struct storage_error_t:
-    public error_t
-{
-    template<typename... Args>
-    storage_error_t(const std::string& format, const Args&... args):
-        error_t(format, args...)
-    { }
-};
-
-namespace api {
+namespace cocaine { namespace api {
 
 class storage_t {
     public:
@@ -95,14 +85,14 @@ storage_t::get(const std::string& collection, const std::string& key) {
 
     try {
         msgpack::unpack(&unpacked, blob.data(), blob.size());
-    } catch(const msgpack::unpack_error& e) {
-        throw storage_error_t("corrupted object");
+    } catch(const msgpack::unpack_error&) {
+        throw storage_error_t(storage_errc::corrupted_object);
     }
 
     try {
         io::type_traits<T>::unpack(unpacked.get(), result);
-    } catch(const msgpack::type_error& e) {
-        throw storage_error_t("object type mismatch");
+    } catch(const msgpack::type_error&) {
+        throw storage_error_t(storage_errc::object_type_mismatch);
     }
 
     return result;

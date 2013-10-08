@@ -21,6 +21,7 @@
 
 #include "cocaine/detail/locator.hpp"
 
+#include "cocaine/api/exceptions/locator.hpp"
 #include "cocaine/api/gateway.hpp"
 
 #include "cocaine/asio/reactor.hpp"
@@ -402,7 +403,7 @@ locator_t::attach(const std::string& name, std::unique_ptr<actor_t>&& service) {
 
         if(m_context.config.network.ports) {
             if(m_ports.empty()) {
-                throw cocaine::error_t("no ports left for allocation");
+                throw cocaine::locator_error_t(locator_errc::no_ports_left_for_allocation);
             }
 
             port = m_ports.top();
@@ -433,7 +434,7 @@ locator_t::attach(const std::string& name, std::unique_ptr<actor_t>&& service) {
 auto
 locator_t::detach(const std::string& name) -> std::unique_ptr<actor_t> {
     std::unique_ptr<actor_t> service;
-    
+
     {
         std::lock_guard<std::mutex> guard(m_services_mutex);
 
@@ -491,7 +492,7 @@ locator_t::resolve(const std::string& name) const -> resolve_result_type {
     if(m_gateway) {
         return m_gateway->resolve(target);
     } else {
-        throw cocaine::error_t("the specified service is not available");
+        throw cocaine::locator_error_t(locator_errc::service_not_available);
     }
 }
 

@@ -18,12 +18,13 @@
     along with this program. If not, see <http://www.gnu.org/licenses/>.
 */
 
-#include "cocaine/detail/services/node.hpp"
-
 #include "cocaine/api/storage.hpp"
-
 #include "cocaine/app.hpp"
 #include "cocaine/context.hpp"
+
+#include "cocaine/detail/services/node.hpp"
+#include "cocaine/detail/exceptions/app.hpp"
+
 #include "cocaine/logging.hpp"
 #include "cocaine/messages.hpp"
 
@@ -93,36 +94,30 @@ node_t::on_start_app(const runlist_t& runlist) {
     Json::Value result(Json::objectValue);
 
     for(auto it = runlist.begin(); it != runlist.end(); ++it) {
-        if(m_apps.find(it->first) != m_apps.end()) {
-            result[it->first] = "the app is already running";
-            continue;
-        }
-
-        COCAINE_LOG_INFO(m_log, "starting the '%s' app", it->first);
-
-        app_map_t::iterator app;
-
-        try {
-            std::tie(app, std::ignore) = m_apps.insert({
-                it->first,
-                std::make_shared<app_t>(m_context, it->first, it->second)
-            });
-        } catch(const cocaine::error_t& e) {
-            COCAINE_LOG_ERROR(m_log, "unable to initialize the '%s' app - %s", it->first, e.what());
-            result[it->first] = e.what();
+        const std::string& appname = it->first;
+        if(m_apps.find(appname) != m_apps.end()) {
+            result[appname] = "the app is already running";
             continue;
         }
 
         try {
-            app->second->start();
-        } catch(const cocaine::error_t& e) {
-            COCAINE_LOG_ERROR(m_log, "unable to start the '%s' app - %s", it->first, e.what());
-            m_apps.erase(app);
-            result[it->first] = e.what();
-            continue;
-        }
+            COCAINE_LOG_INFO(m_log, "initializing the '%s' app", appname);
+            auto app = std::make_shared<app_t>(m_context, appname, it->second);
 
-        result[it->first] = "the app has been started";
+            COCAINE_LOG_INFO(m_log, "starting the '%s' app", appname);
+            app->start();
+            m_apps[appname] = app;
+            result[appname] = "the app has been started";
+        } catch(const cocaine::detail::app_init_error_t& e) {
+            COCAINE_LOG_ERROR(m_log, "unable to initialize the '%s' app - %s", appname, e.what());
+            result[appname] = e.what();
+        } catch(const cocaine::detail::app_start_error_t& e) {
+            COCAINE_LOG_ERROR(m_log, "unable to start the '%s' app - %s", appname, e.what());
+            result[appname] = e.what();
+        } catch(const std::exception& e) {
+            COCAINE_LOG_ERROR(m_log, "unable to start the '%s' app - %s", appname, e.what());
+            result[appname] = e.what();
+        }
     }
 
     return result;

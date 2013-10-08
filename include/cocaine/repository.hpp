@@ -22,6 +22,7 @@
 #define COCAINE_REPOSITORY_HPP
 
 #include "cocaine/common.hpp"
+#include "cocaine/detail/exceptions/repository.hpp"
 
 #include <typeinfo>
 #include <type_traits>
@@ -63,17 +64,7 @@ struct plugin_traits {
     typedef typename traits::template default_factory<T> factory_type;
 };
 
-// Component repository
-
-struct repository_error_t:
-    public cocaine::error_t
-{
-    template<typename... Args>
-    repository_error_t(const std::string& format, const Args&... args):
-        cocaine::error_t(format, args...)
-    { }
-};
-
+//! Component repository
 class repository_t {
     COCAINE_DECLARE_NONCOPYABLE(repository_t)
 
@@ -116,7 +107,7 @@ repository_t::get(const std::string& type, Args&&... args) {
     factory_map_t::const_iterator it = factories.find(type);
 
     if(it == factories.end()) {
-        throw repository_error_t("the '%s' component is not available", type);
+        throw cocaine::detail::repository_error_t("the '%s' component is not available", type);
     }
 
     // TEST: Ensure that the plugin is of the actually specified category.
@@ -147,7 +138,7 @@ repository_t::insert(const std::string& type) {
     factory_map_t& factories = m_categories[id];
 
     if(factories.find(type) != factories.end()) {
-        throw repository_error_t("the '%s' component is a duplicate", type);
+        throw cocaine::detail::repository_error_t("the '%s' component is a duplicate", type);
     }
 
     factories[type] = std::make_shared<factory_type>();

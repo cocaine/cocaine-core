@@ -50,21 +50,21 @@ files_t::read(const std::string& collection, const std::string& key) {
     const fs::path file_path(m_storage_path / collection / key);
 
     if(!fs::exists(file_path)) {
-        throw storage_error_t("object '%s' has not been found in '%s'", key, collection);
+        throw storage_error_t(storage_errc::object_has_not_found,
+                              "object '%s' has not been found in '%s'",
+                              tag::key_t(key),
+                              tag::collection_t(collection));
     }
 
-    COCAINE_LOG_DEBUG(
-        m_log,
-        "reading object '%s', collection: %s, path: %s",
-        key,
-        collection,
-        file_path
-    );
+    COCAINE_LOG_DEBUG(m_log, "reading object '%s', collection: %s, path: %s", key, collection, file_path);
 
     fs::ifstream stream(file_path, fs::ifstream::in | fs::ifstream::binary);
 
     if(!stream) {
-        throw storage_error_t("unable to access object '%s' in '%s'", key, collection);
+        throw storage_error_t(storage_errc::could_not_access_to_object,
+                              "unable to access object '%s' in '%s'",
+                              tag::key_t(key),
+                              tag::collection_t(collection));
     }
 
     return std::string(
@@ -86,40 +86,41 @@ files_t::write(const std::string& collection, const std::string& key, const std:
         try {
             fs::create_directories(store_path);
         } catch(const fs::filesystem_error& e) {
-            throw storage_error_t("unable to create collection '%s'", collection);
+            throw storage_error_t(storage_errc::unable_to_create_collection,
+                                  "%s - %s",
+                                  tag::collection_t(collection),
+                                  tag::reason_t(e.what()));
         }
     } else if(!fs::is_directory(store_status)) {
-        throw storage_error_t("collection '%s' is corrupted", collection);
+        throw storage_error_t(storage_errc::collection_is_corrupted, "%s", tag::collection_t(collection));
     }
 
     const fs::path file_path(store_path / key);
 
-    COCAINE_LOG_DEBUG(
-        m_log,
-        "writing object '%s', collection: %s, path: %s",
-        key,
-        collection,
-        file_path
-    );
+    COCAINE_LOG_DEBUG(m_log, "writing object '%s', collection: %s, path: %s", key, collection, file_path);
 
     fs::ofstream stream(file_path, fs::ofstream::out | fs::ofstream::trunc | fs::ofstream::binary);
 
     if(!stream) {
-        throw storage_error_t("unable to access object '%s' in '%s'", key, collection);
+        throw storage_error_t(storage_errc::could_not_access_to_object,
+                              "unable to access object '%s' in '%s'",
+                              tag::key_t(key),
+                              tag::collection_t(collection));
     }
 
     for(auto it = tags.begin(); it != tags.end(); ++it) {
-        const auto tag_path = store_path / *it;
+        const std::string& tag = *it;
+        const auto tag_path = store_path / tag;
         const auto tag_status = fs::status(tag_path);
 
         if(!fs::exists(tag_status)) {
             try {
                 fs::create_directory(tag_path);
-            } catch(const fs::filesystem_error& e) {
-                throw storage_error_t("unable to create tag '%s'", *it);
+            } catch(const fs::filesystem_error&) {
+                throw storage_error_t(storage_errc::unable_to_create_tag, "%s", tag::tag_t(tag));
             }
         } else if(!fs::is_directory(tag_status)) {
-            throw storage_error_t("tag '%s' is corrupted", *it);
+            throw storage_error_t(storage_errc::tag_is_corrupted, "%s", tag::tag_t(tag));
         }
 
         if(fs::is_symlink(tag_path / key)) {
@@ -128,8 +129,12 @@ files_t::write(const std::string& collection, const std::string& key, const std:
 
         try {
             fs::create_symlink(file_path, tag_path / key);
-        } catch(const fs::filesystem_error& e) {
-            throw storage_error_t("unable to assign tag '%s' to object '%s' in '%s'", *it, key, collection);
+        } catch(const fs::filesystem_error&) {
+            throw storage_error_t(storage_errc::unable_to_assign_tag_to_object,
+                                  "unable to assign tag '%s' to object '%s' in '%s'",
+                                  tag::tag_t(tag),
+                                  tag::key_t(key),
+                                  tag::collection_t(collection));
         }
     }
 
@@ -145,18 +150,15 @@ files_t::remove(const std::string& collection, const std::string& key) {
     const auto file_path(store_path / key);
 
     if(fs::exists(file_path)) {
-        COCAINE_LOG_DEBUG(
-            m_log,
-            "removing object '%s', collection: %s, path: %s",
-            key,
-            collection,
-            file_path
-        );
+        COCAINE_LOG_DEBUG(m_log, "removing object '%s', collection: %s, path: %s", key, collection, file_path);
 
         try {
             fs::remove(file_path);
-        } catch(const fs::filesystem_error& e) {
-            throw storage_error_t("unable to remove object '%s' from '%s'", key, collection);
+        } catch(const fs::filesystem_error&) {
+            throw storage_error_t(storage_errc::unable_to_remove_object,
+                                  "unable to remove object '%s' from '%s'",
+                                  tag::key_t(key),
+                                  tag::collection_t(collection));
         }
     }
 }

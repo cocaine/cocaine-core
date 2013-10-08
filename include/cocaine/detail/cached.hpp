@@ -58,7 +58,7 @@ cached<T>::cached(context_t& context, const std::string& collection, const std::
 
     try {
         cache = api::storage(context, "cache");
-    } catch(const api::repository_error_t& e) {
+    } catch(const cocaine::detail::repository_error_t&) {
         download(context, collection, name);
         return;
     }
@@ -67,13 +67,17 @@ cached<T>::cached(context_t& context, const std::string& collection, const std::
 
     try {
         object = cache->get<T>(collection, name);
-    } catch(const storage_error_t& e) {
+    } catch(const storage_error_t&) {
         download(context, collection, name);
 
         try {
             cache->put(collection, name, object, std::vector<std::string>());
         } catch(const storage_error_t& e) {
-            throw storage_error_t("unable to cache object '%s' in '%s' - %s", name, collection, e.what());
+            throw storage_error_t(storage_errc::unable_cache_object,
+                                  "unable to cache object '%s' in '%s' - %s",
+                                  tag::key_t(name),
+                                  tag::collection_t(collection),
+                                  tag::reason_t(e.what()));
         }
 
         return;

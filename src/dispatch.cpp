@@ -63,16 +63,16 @@ dispatch_t::invoke(const io::message_t& message, const api::stream_ptr_t& upstre
 
     try {
         (*slot)(message.args(), upstream);
-    } catch(const std::exception& e) {
+    } catch (const std::system_error& e) {
         COCAINE_LOG_ERROR(
             m_log,
-            "unable to process type %d message using slot '%s' - %s",
+            "unable to process type %d message using slot '%s' - [%d] %s",
             message.id(),
             slot->name(),
+            e.code().value(),
             e.what()
         );
-
-        upstream->error(invocation_error, e.what());
+        upstream->error(e.code().value(), e.what());
         upstream->close();
     }
 }
