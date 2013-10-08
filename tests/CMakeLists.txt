@@ -17,8 +17,6 @@ SET(SOURCES
 SET(Boost_USE_MULTITHREADED ON)
 
 SET(BOOST_COMPONENTS
-    system
-    regex
 )
 
 SET(GOOGLE_LIBRARIES
@@ -38,7 +36,6 @@ TARGET_LINK_LIBRARIES(${PROJECT}
     ${Boost_LIBRARIES}
     ${GOOGLE_LIBRARIES}
     cocaine-core
-    ev
 )
 
 ADD_DEFINITIONS(-std=c++11)
