@@ -1,5 +1,6 @@
 /*
     Copyright (c) 2011-2013 Andrey Sibiryov <me@kobology.ru>
+    Copyright (c) 2013 Andrey Goryachev <andrey.goryachev@gmail.com>
     Copyright (c) 2011-2013 Other contributors as noted in the AUTHORS file.
 
     This file is part of Cocaine.
@@ -33,12 +34,15 @@
 #include "cocaine/context.hpp"
 
 #include "cocaine/detail/actor.hpp"
+#include "cocaine/detail/group.hpp"
 
 #include "cocaine/logging.hpp"
 
 #include "cocaine/rpc/channel.hpp"
 
 #include "cocaine/traits/tuple.hpp"
+
+#include <random>
 
 using namespace cocaine;
 
@@ -47,66 +51,25 @@ using namespace std::placeholders;
 struct locator_t::synchronize_slot_t:
     public slot_concept_t
 {
-    synchronize_slot_t(locator_t& self):
-        slot_concept_t("synchronize"),
-        m_packer(m_buffer),
-        m_self(self)
-    { }
+    synchronize_slot_t(locator_t& self);
 
     virtual
     void
-    operator()(const msgpack::object& unpacked, const api::stream_ptr_t& upstream) {
-        io::detail::invoke<io::event_traits<io::locator::synchronize>::tuple_type>::apply(
-            std::bind(&synchronize_slot_t::dump, this, upstream),
-            unpacked
-        );
-
-        // Save this upstream for the future notifications.
-        m_upstreams.push_back(upstream);
-    }
+    operator()(const msgpack::object& unpacked, const api::stream_ptr_t& upstream);
 
     void
-    update() {
-        auto disconnected = std::partition(
-            m_upstreams.begin(),
-            m_upstreams.end(),
-            std::bind(&synchronize_slot_t::dump, this, _1)
-        );
-
-        m_upstreams.erase(disconnected, m_upstreams.end());
-    }
+    update();
 
     void
-    shutdown() {
-        std::for_each(
-            m_upstreams.begin(),
-            m_upstreams.end(),
-            std::bind(&synchronize_slot_t::close, _1)
-        );
-
-        m_upstreams.clear();
-    }
+    shutdown();
 
 private:
     bool
-    dump(const api::stream_ptr_t& upstream) {
-        m_buffer.clear();
-
-        io::type_traits<synchronize_result_type>::pack(
-            m_packer,
-            m_self.dump()
-        );
-
-        upstream->write(m_buffer.data(), m_buffer.size());
-
-        return true;
-    }
+    dump(const api::stream_ptr_t& upstream);
 
     static
     void
-    close(const api::stream_ptr_t& upstream) {
-        upstream->close();
-    }
+    close(const api::stream_ptr_t& upstream);
 
 private:
     msgpack::sbuffer m_buffer;
@@ -117,16 +80,177 @@ private:
     std::vector<api::stream_ptr_t> m_upstreams;
 };
 
+namespace {
+
+#if defined(__clang__) || defined(HAVE_GCC46)
+typedef std::default_random_engine random_generator_t;
+typedef std::uniform_int_distribution<unsigned int> uniform_uint;
+#else
+typedef std::minstd_rand0 random_generator_t;
+typedef std::uniform_int<unsigned int> uniform_uint;
+#endif
+
+struct group_index_t {
+    group_index_t();
+    group_index_t(const std::map<std::string, unsigned int>& group);
+
+    void
+    add(size_t service_index);
+
+    void
+    remove(size_t service_index);
+
+    const std::vector<std::string>&
+    services() const {
+        return m_services;
+    }
+
+    const std::vector<unsigned int>&
+    weights() const {
+        return m_weights;
+    }
+
+    const std::vector<unsigned int>&
+    used_weights() const {
+        return m_used_weights;
+    }
+
+    unsigned int
+    sum() const {
+        return m_sum;
+    }
+
+private:
+    std::vector<std::string> m_services;
+    std::vector<unsigned int> m_weights;
+    std::vector<unsigned int> m_used_weights; // = original weight or 0 if there is no such service in the Locator
+    unsigned int m_sum;
+};
+
+} // namespace
+
+class locator_t::router_t {
+    public:
+        typedef std::vector<
+            std::pair<std::string, locator_t::resolve_result_type>
+        > services_vector_t;
+
+    public:
+        router_t(logging::log_t& log);
+
+        void
+        add_local(const std::string& name);
+
+        void
+        remove_local(const std::string& name);
+
+        std::pair<services_vector_t, services_vector_t> // added, removed
+        update_remote(const std::string& uuid, const synchronize_result_type& dump);
+
+        std::map<std::string, resolve_result_type> // services of the removed node
+        remove_remote(const std::string& uuid);
+
+        bool
+        has(const std::string& name) const;
+
+        void
+        add_group(const std::string& name, const std::map<std::string, unsigned int>& group);
+
+        void
+        remove_group(const std::string& name);
+
+        std::string
+        select_service(const std::string& name) const;
+
+    private:
+        void
+        add(const std::string& uuid, const std::string& name, const resolve_result_type& info);
+
+        void
+        remove(const std::string& uuid, const std::string& name);
+
+    private:
+        typedef std::map<
+            std::string,
+            std::map<std::string, resolve_result_type>
+        > inverted_index_t;
+
+        // Service -> UUIDs of the remote nodes that have this service.
+        std::map<std::string, std::set<std::string>> m_services;
+
+        // Inverse index: UUID -> {(service, info)}.
+        inverted_index_t m_inverted;
+
+        struct groups_t {
+            groups_t(logging::log_t& log, const locator_t::router_t& router);
+
+            void
+            add_group(const std::string& name, const std::map<std::string, unsigned int>& group);
+
+            void
+            remove_group(const std::string& name);
+
+            void
+            add_service(const std::string& name);
+
+            void
+            remove_service(const std::string& name);
+
+            std::string
+            select_service(const std::string& group_name) const;
+
+        private:
+            // Maps group name to services.
+            std::map<std::string, group_index_t> m_groups;
+
+            typedef std::map<
+                std::string,
+                std::map<std::string, size_t>
+            > inverted_index_t;
+
+            // Inverse index: {service: {group: index in services vector}}.
+            inverted_index_t m_inverted;
+
+            logging::log_t& m_log;
+            const locator_t::router_t& m_router;
+
+            mutable random_generator_t m_generator;
+        };
+
+        groups_t m_groups;
+
+        // Router interlocking.
+        mutable std::mutex m_mutex;
+};
+
+#include "synchronization.inl"
+#include "routing.inl"
+
 locator_t::locator_t(context_t& context, io::reactor_t& reactor):
     dispatch_t(context, "service/locator"),
     m_context(context),
     m_log(new logging::log_t(context, "service/locator")),
-    m_reactor(reactor)
+    m_reactor(reactor),
+    m_router(new router_t(*m_log.get()))
 {
     COCAINE_LOG_INFO(m_log, "this node's id is '%s'", m_context.config.network.uuid);
 
+    try {
+        auto groups = api::storage(context, "core")->find("groups", std::vector<std::string>({
+            "group",
+            "active"
+        }));
+
+        for(auto it = groups.begin(); it != groups.end(); ++it) {
+            m_router->add_group(*it, group_t(context, *it).to_map());
+        }
+    } catch(const storage_error_t& e) {
+        COCAINE_LOG_INFO(m_log, "unable to read routing groups from the storage: %s", e.what());
+    }
+
     on<io::locator::resolve>("resolve", std::bind(&locator_t::resolve, this, _1));
     on<io::locator::reports>("reports", std::bind(&locator_t::reports, this));
+    on<io::locator::refresh>("refresh", std::bind(&locator_t::refresh, this, _1));
 
     if(m_context.config.network.ports) {
         uint16_t min, max;
@@ -300,6 +424,8 @@ locator_t::attach(const std::string& name, std::unique_ptr<actor_t>&& service) {
         m_services.emplace_back(name, std::move(service));
     }
 
+    m_router->add_local(name);
+
     if(m_synchronizer) {
         m_synchronizer->update();
     }
@@ -334,6 +460,8 @@ locator_t::detach(const std::string& name) -> std::unique_ptr<actor_t> {
         m_services.erase(it);
     }
 
+    m_router->remove_local(name);
+
     if(m_synchronizer) {
         m_synchronizer->update();
     }
@@ -342,24 +470,14 @@ locator_t::detach(const std::string& name) -> std::unique_ptr<actor_t> {
 }
 
 auto
-locator_t::query(const std::unique_ptr<actor_t>& service) const -> resolve_result_type {
-    const auto port = service->location().front().port();
-    const auto endpoint = io::locator::endpoint_tuple_type(m_context.config.network.hostname, port);
-
-    return resolve_result_type(
-        endpoint,
-        service->dispatch().version(),
-        service->dispatch().map()
-    );
-}
-
-auto
 locator_t::resolve(const std::string& name) const -> resolve_result_type {
+    std::string target = m_router->select_service(name);
+
     {
         std::lock_guard<std::mutex> guard(m_services_mutex);
 
         auto local = std::find_if(m_services.begin(), m_services.end(), match {
-            name
+            target
         });
 
         if(local != m_services.end()) {
@@ -367,12 +485,12 @@ locator_t::resolve(const std::string& name) const -> resolve_result_type {
 
             // TODO: Might be a good idea to return an endpoint suitable for the interface
             // which the client used to connect to the Locator.
-            return query(local->second);
+            return local->second->metadata();
         }
     }
 
     if(m_gateway) {
-        return m_gateway->resolve(name);
+        return m_gateway->resolve(target);
     } else {
         throw cocaine::locator_error_t(locator_errc::service_not_available);
     }
@@ -385,7 +503,7 @@ locator_t::dump() const -> synchronize_result_type {
     synchronize_result_type result;
 
     for(auto it = m_services.begin(); it != m_services.end(); ++it) {
-        result[it->first] = query(it->second);
+        result[it->first] = it->second->metadata();
     }
 
     return result;
@@ -417,6 +535,18 @@ locator_t::reports() const -> reports_result_type {
     }
 
     return result;
+}
+
+void
+locator_t::refresh(const std::string& name) {
+    try {
+        m_router->add_group(name, group_t(m_context, name).to_map());
+    } catch(const storage_error_t& e) {
+        COCAINE_LOG_INFO(m_log, "unable to read routing group '%s' from the storage - %s", name, e.what());
+
+        // Assume that the group was deleted.
+        m_router->remove_group(name);
+    }
 }
 
 void
@@ -575,17 +705,27 @@ locator_t::on_message(const key_type& key, const io::message_t& message) {
         msgpack::unpacked unpacked;
         msgpack::unpack(&unpacked, chunk.data(), chunk.size());
 
-        m_gateway->consume(
-            uuid,
-            unpacked.get().as<synchronize_result_type>()
-        );
+        auto dump = unpacked.get().as<synchronize_result_type>();
+        auto diff = m_router->update_remote(uuid, dump);
+
+        for(auto it = diff.second.begin(); it != diff.second.end(); ++it) {
+            m_gateway->cleanup(uuid, it->first);
+        }
+
+        for(auto it = diff.first.begin(); it != diff.first.end(); ++it) {
+            m_gateway->consume(uuid, it->first, it->second);
+        }
     } break;
 
     case io::event_traits<io::rpc::error>::id:
     case io::event_traits<io::rpc::choke>::id: {
         COCAINE_LOG_INFO(m_log, "node '%s' has been shut down", uuid);
 
-        m_gateway->cleanup(uuid);
+        auto removed = m_router->remove_remote(uuid);
+
+        for(auto it = removed.begin(); it != removed.end(); ++it) {
+            m_gateway->cleanup(uuid, it->first);
+        }
 
         // NOTE: It is dangerous to remove the channel while the message is still being
         // processed, so we defer it via reactor_t::post().
@@ -612,7 +752,11 @@ locator_t::on_failure(const key_type& key, const std::error_code& ec) {
         COCAINE_LOG_WARNING(m_log, "node '%s' has unexpectedly disconnected", uuid);
     }
 
-    m_gateway->cleanup(uuid);
+    auto removed = m_router->remove_remote(uuid);
+
+    for(auto it = removed.begin(); it != removed.end(); ++it) {
+        m_gateway->cleanup(uuid, it->first);
+    }
 
     // NOTE: Safe to do since errors are queued up.
     m_remotes.erase(key);
@@ -626,7 +770,11 @@ locator_t::on_timeout(const key_type& key) {
 
     COCAINE_LOG_WARNING(m_log, "node '%s' has timed out", uuid);
 
-    m_gateway->cleanup(uuid);
+    auto removed = m_router->remove_remote(uuid);
+
+    for(auto it = removed.begin(); it != removed.end(); ++it) {
+        m_gateway->cleanup(uuid, it->first);
+    }
 
     // NOTE: Safe to do since timeouts are not related to I/O.
     m_remotes.erase(key);

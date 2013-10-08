@@ -105,6 +105,7 @@ ADD_LIBRARY(cocaine-core SHARED
     src/exceptions/locator
     src/exceptions/storage
     src/gateways/adhoc
+    src/group
     src/isolates/process
     src/isolates/spooler
     src/locator
