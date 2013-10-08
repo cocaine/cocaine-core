@@ -29,7 +29,8 @@ TEST(Stuff, CanFormatMessage) {
 
 TEST(Stuff, DoNowThrowsExceptionWhenFormatIsMalformed) {
     cocaine::storage_error_t error(cocaine::storage_errc::corrupted_object, "format message [%s]");
-    (void)error;
+    EXPECT_STREQ("<unable to format the message - boost::too_few_args: format-string referred to "
+                 "more arguments than were passed>: corrupted object", error.what());
 }
 
 TEST(Stuff, IndexTags) {
