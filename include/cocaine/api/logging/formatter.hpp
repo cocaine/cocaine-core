@@ -38,7 +38,7 @@ public:
 
     template<typename... Args>
     std::string
-    format(const std::string& message, logging::priorities level, logging::log_property_map_t&& properties, const Args&... args) const {
+    format(const std::string& message, logging::priorities level, logging::log_property_map_t properties, const Args&... args) const {
         logging::property::extract(&properties, args...);
         const std::string& formatted_message = cocaine::format(message, args...);
         return format(formatted_message, level, std::move(properties));

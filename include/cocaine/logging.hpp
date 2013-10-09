@@ -71,8 +71,7 @@ struct log_t {
     template<typename... Args>
     void
     emit(priorities level, const std::string& format, const Args&... args) {
-        log_property_map_t properties(m_properties);
-        std::string msg = m_formatter.format(format, level, std::move(properties), args...);
+        std::string msg = m_formatter.format(format, level, m_properties, args...);
         m_logger.emit(level, msg);
     }
 
