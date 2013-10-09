@@ -66,7 +66,7 @@ struct log_t {
     }
 
     void
-    set_property(const std::string& name, const log_property_t& property);
+    set_property(const std::string& name, const log_property_value_t& property);
 
     template<typename... Args>
     void

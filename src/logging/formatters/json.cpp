@@ -48,7 +48,7 @@ json_t::format_message(const log_property_map_t& properties) const {
     json_visitor visitor(root);
     for (auto it = properties.begin(); it != properties.end(); ++it) {
         boost::variant<std::string> name = it->first;
-        const log_property_t& property = it->second;
+        const log_property_value_t& property = it->second;
         boost::apply_visitor(visitor, name, property);
     }
 

@@ -28,16 +28,16 @@
 
 namespace cocaine { namespace logging {
 
-typedef boost::variant<int, std::string> log_property_t;
-typedef std::pair<std::string, log_property_t> log_property_tuple_t;
-typedef std::unordered_map<std::string, log_property_t> log_property_map_t;
+typedef boost::variant<int, std::string> log_property_value_t;
+typedef std::pair<std::string, log_property_value_t> log_property_t;
+typedef std::unordered_map<std::string, log_property_value_t> log_property_map_t;
 
 namespace property {
 
 inline
-logging::log_property_tuple_t
-make(const std::string& name, const logging::log_property_t& property) {
-    return std::make_tuple(name, property);
+logging::log_property_t
+make(const std::string& name, const logging::log_property_value_t& property) {
+    return std::make_pair(name, property);
 }
 
 template<typename... Args>
@@ -48,7 +48,7 @@ extract(log_property_map_t*) {
 
 template<typename... Args>
 void
-extract(log_property_map_t* properties, const log_property_tuple_t& property, const Args&... args) {
+extract(log_property_map_t* properties, const log_property_t& property, const Args&... args) {
     properties->insert(property);
     extract(properties, args...);
 }
