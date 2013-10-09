@@ -41,189 +41,11 @@
 
 #include "cocaine/traits/tuple.hpp"
 
-#include <random>
-
 using namespace cocaine;
-
 using namespace std::placeholders;
 
-struct locator_t::synchronize_slot_t:
-    public slot_concept_t
-{
-    synchronize_slot_t(locator_t& self);
-
-    virtual
-    void
-    operator()(const msgpack::object& unpacked, const api::stream_ptr_t& upstream);
-
-    void
-    update();
-
-    void
-    shutdown();
-
-private:
-    bool
-    dump(const api::stream_ptr_t& upstream);
-
-    static
-    void
-    close(const api::stream_ptr_t& upstream);
-
-private:
-    msgpack::sbuffer m_buffer;
-    msgpack::packer<msgpack::sbuffer> m_packer;
-
-    locator_t& m_self;
-
-    std::vector<api::stream_ptr_t> m_upstreams;
-};
-
-namespace {
-
-#if defined(__clang__) || defined(HAVE_GCC46)
-typedef std::default_random_engine random_generator_t;
-typedef std::uniform_int_distribution<unsigned int> uniform_uint;
-#else
-typedef std::minstd_rand0 random_generator_t;
-typedef std::uniform_int<unsigned int> uniform_uint;
-#endif
-
-struct group_index_t {
-    group_index_t();
-    group_index_t(const std::map<std::string, unsigned int>& group);
-
-    void
-    add(size_t service_index);
-
-    void
-    remove(size_t service_index);
-
-    const std::vector<std::string>&
-    services() const {
-        return m_services;
-    }
-
-    const std::vector<unsigned int>&
-    weights() const {
-        return m_weights;
-    }
-
-    const std::vector<unsigned int>&
-    used_weights() const {
-        return m_used_weights;
-    }
-
-    unsigned int
-    sum() const {
-        return m_sum;
-    }
-
-private:
-    std::vector<std::string> m_services;
-    std::vector<unsigned int> m_weights;
-    std::vector<unsigned int> m_used_weights; // = original weight or 0 if there is no such service in the Locator
-    unsigned int m_sum;
-};
-
-} // namespace
-
-class locator_t::router_t {
-    public:
-        typedef std::vector<
-            std::pair<std::string, locator_t::resolve_result_type>
-        > services_vector_t;
-
-    public:
-        router_t(logging::log_t& log);
-
-        void
-        add_local(const std::string& name);
-
-        void
-        remove_local(const std::string& name);
-
-        std::pair<services_vector_t, services_vector_t> // added, removed
-        update_remote(const std::string& uuid, const synchronize_result_type& dump);
-
-        std::map<std::string, resolve_result_type> // services of the removed node
-        remove_remote(const std::string& uuid);
-
-        bool
-        has(const std::string& name) const;
-
-        void
-        add_group(const std::string& name, const std::map<std::string, unsigned int>& group);
-
-        void
-        remove_group(const std::string& name);
-
-        std::string
-        select_service(const std::string& name) const;
-
-    private:
-        void
-        add(const std::string& uuid, const std::string& name, const resolve_result_type& info);
-
-        void
-        remove(const std::string& uuid, const std::string& name);
-
-    private:
-        typedef std::map<
-            std::string,
-            std::map<std::string, resolve_result_type>
-        > inverted_index_t;
-
-        // Service -> UUIDs of the remote nodes that have this service.
-        std::map<std::string, std::set<std::string>> m_services;
-
-        // Inverse index: UUID -> {(service, info)}.
-        inverted_index_t m_inverted;
-
-        struct groups_t {
-            groups_t(logging::log_t& log, const locator_t::router_t& router);
-
-            void
-            add_group(const std::string& name, const std::map<std::string, unsigned int>& group);
-
-            void
-            remove_group(const std::string& name);
-
-            void
-            add_service(const std::string& name);
-
-            void
-            remove_service(const std::string& name);
-
-            std::string
-            select_service(const std::string& group_name) const;
-
-        private:
-            // Maps group name to services.
-            std::map<std::string, group_index_t> m_groups;
-
-            typedef std::map<
-                std::string,
-                std::map<std::string, size_t>
-            > inverted_index_t;
-
-            // Inverse index: {service: {group: index in services vector}}.
-            inverted_index_t m_inverted;
-
-            logging::log_t& m_log;
-            const locator_t::router_t& m_router;
-
-            mutable random_generator_t m_generator;
-        };
-
-        groups_t m_groups;
-
-        // Router interlocking.
-        mutable std::mutex m_mutex;
-};
-
-#include "synchronization.inl"
 #include "routing.inl"
+#include "synchronization.inl"
 
 locator_t::locator_t(context_t& context, io::reactor_t& reactor):
     dispatch_t(context, "service/locator"),
@@ -244,23 +66,25 @@ locator_t::locator_t(context_t& context, io::reactor_t& reactor):
             m_router->add_group(*it, group_t(context, *it).to_map());
         }
     } catch(const storage_error_t& e) {
-        COCAINE_LOG_INFO(m_log, "unable to read routing groups from the storage: %s", e.what());
+        throw cocaine::error_t("unable to initialize the routing groups - %s", e.what());
     }
 
     on<io::locator::resolve>("resolve", std::bind(&locator_t::resolve, this, _1));
     on<io::locator::reports>("reports", std::bind(&locator_t::reports, this));
     on<io::locator::refresh>("refresh", std::bind(&locator_t::refresh, this, _1));
 
-    if(m_context.config.network.ports) {
-        uint16_t min, max;
+    if(!m_context.config.network.ports) {
+        return;
+    }
 
-        std::tie(min, max) = m_context.config.network.ports.get();
+    uint16_t min, max;
 
-        COCAINE_LOG_INFO(m_log, "%u locator ports available, %u through %u", max - min, min, max);
+    std::tie(min, max) = m_context.config.network.ports.get();
 
-        while(min != max) {
-            m_ports.push(--max);
-        }
+    COCAINE_LOG_INFO(m_log, "%u locator ports available, %u through %u", max - min, min, max);
+
+    while(min != max) {
+        m_ports.push(--max);
     }
 }
 
@@ -538,12 +362,24 @@ locator_t::reports() const -> reports_result_type {
 
 void
 locator_t::refresh(const std::string& name) {
-    try {
-        m_router->add_group(name, group_t(m_context, name).to_map());
-    } catch(const storage_error_t& e) {
-        COCAINE_LOG_INFO(m_log, "unable to read routing group '%s' from the storage - %s", name, e.what());
+    std::vector<std::string> groups;
 
-        // Assume that the group was deleted.
+    try {
+        groups = api::storage(m_context, "core")->find("groups", std::vector<std::string>({
+            "group",
+            "active"
+        }));
+    } catch(const storage_error_t& e) {
+        throw cocaine::error_t("unable to read the routing group list - %s", e.what());
+    }
+
+    if(std::find(groups.begin(), groups.end(), name) != groups.end()) {
+        try {
+            m_router->add_group(name, group_t(m_context, name).to_map());
+        } catch(const storage_error_t& e) {
+            throw cocaine::error_t("unable to read routing group '%s' - %s", name, e.what());
+        }
+    } else {
         m_router->remove_group(name);
     }
 }
