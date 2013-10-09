@@ -3,7 +3,6 @@
 #include "cocaine/repository.hpp"
 
 #include "cocaine/detail/logging/exceptions.hpp"
-#include "cocaine/detail/logging/format.hpp"
 #include "cocaine/detail/logging/property.hpp"
 
 namespace cocaine { namespace api {
@@ -21,7 +20,7 @@ public:
     std::string
     format(const std::string& message, logging::priorities level, logging::log_property_map_t&& properties, const Args&... args) const {
         logging::property::extract(&properties, args...);
-        const std::string& formatted_message = logging::format(message, args...);
+        const std::string& formatted_message = cocaine::format(message, args...);
         return format(formatted_message, level, std::move(properties));
     }
 
