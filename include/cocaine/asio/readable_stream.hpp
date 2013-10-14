@@ -25,6 +25,9 @@
 
 #include <cstring>
 
+#define BOOST_BIND_NO_PLACEHOLDERS
+#include <boost/bind.hpp>
+
 namespace cocaine { namespace io {
 
 template<class Socket>
@@ -131,7 +134,7 @@ private:
                 m_socket_watcher.stop();
 
                 // NOTE: This means that the remote peer has closed the connection.
-                m_reactor.post(std::bind(m_handle_error, ec));
+                m_reactor.post(boost::bind(m_handle_error, ec));
             }
 
             return;

@@ -27,6 +27,8 @@
 
 #include <thread>
 
+#include "cocaine/detail/engine/control.hpp"
+
 namespace cocaine {
 
 class app_t {
@@ -64,9 +66,7 @@ class app_t {
         std::unique_ptr<const engine::profile_t> m_profile;
 
         // Control
-
-        std::unique_ptr<io::reactor_t> m_reactor;
-        std::unique_ptr<io::channel<io::socket<io::local>>> m_engine_control;
+        std::unique_ptr<detail::engine::control_t> m_control;
 
         // Engine
 

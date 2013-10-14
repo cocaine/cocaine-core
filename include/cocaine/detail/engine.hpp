@@ -26,6 +26,7 @@
 #include "cocaine/api/isolate.hpp"
 
 #include "cocaine/detail/atomic.hpp"
+#include "cocaine/detail/engine/control.hpp"
 #include "cocaine/detail/queue.hpp"
 
 #include "json/json.h"
@@ -40,39 +41,6 @@ namespace ev {
 }
 
 namespace cocaine {
-
-namespace io {
-
-struct control_tag;
-
-namespace control {
-    struct report {
-        typedef control_tag tag;
-    };
-
-    struct info {
-        typedef control_tag tag;
-
-        typedef boost::mpl::list<
-            /* info */ Json::Value
-        > tuple_type;
-    };
-
-    struct terminate {
-        typedef control_tag tag;
-    };
-}
-
-template<>
-struct protocol<control_tag> {
-    typedef boost::mpl::list<
-        control::report,
-        control::info,
-        control::terminate
-    >::type type;
-};
-
-} // namespace io
 
 namespace engine {
 
