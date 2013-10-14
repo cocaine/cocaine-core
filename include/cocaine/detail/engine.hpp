@@ -65,6 +65,15 @@ class engine_t {
 
        ~engine_t();
 
+        typedef std::map<
+            std::string,
+            std::shared_ptr<slave_t>
+        > pool_map_t;
+
+        pool_map_t::iterator find(const std::string& id);
+        Json::Value collect();
+        void migrate_to_stopping();
+
         void
         run();
 
@@ -87,18 +96,6 @@ class engine_t {
 
     private:
         void
-        on_connection(const std::shared_ptr<io::socket<io::local>>& socket);
-
-        void
-        on_handshake(int fd, const io::message_t& message);
-
-        void
-        on_disconnect(int fd, const std::error_code& ec);
-
-        void
-        on_control(const io::message_t& message);
-
-        void
         on_notification(ev::async&, int);
 
         void
@@ -119,7 +116,7 @@ class engine_t {
     private:
         context_t& m_context;
 
-        const std::unique_ptr<logging::log_t> m_log;
+        const std::shared_ptr<logging::log_t> m_log;
 
         // Configuration
 
@@ -137,11 +134,6 @@ class engine_t {
         std::unique_ptr<ev::async> m_notification;
         std::unique_ptr<ev::timer> m_termination_timer;
 
-        // I/O
-
-        std::unique_ptr<io::connector<io::acceptor<io::local>>> m_connector;
-        std::unique_ptr<io::channel<io::socket<io::local>>> m_channel;
-
         // Session tagging
 
         std::atomic<uint64_t> m_next_id;
@@ -150,24 +142,10 @@ class engine_t {
 
         session_queue_t m_queue;
 
-        // Slave pool
-
-        typedef std::map<
-            int,
-            std::shared_ptr<io::channel<io::socket<io::local>>>
-        > backlog_t;
-
-        backlog_t m_backlog;
-
-        typedef std::map<
-            std::string,
-            std::shared_ptr<slave_t>
-        > pool_map_t;
-
         pool_map_t m_pool;
 
         // Spawning mutex.
-        std::mutex m_pool_mutex;
+        mutable std::mutex m_pool_mutex;
 
         // NOTE: A strong isolate reference, keeping it here
         // avoids isolate destruction, as the factory stores

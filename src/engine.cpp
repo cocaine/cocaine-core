@@ -36,6 +36,7 @@
 #include "cocaine/detail/session.hpp"
 #include "cocaine/detail/slave.hpp"
 #include "cocaine/detail/unique_id.hpp"
+#include "cocaine/detail/isolates/manager.hpp"
 
 #include "cocaine/logging.hpp"
 #include "cocaine/memory.hpp"
@@ -60,11 +61,47 @@ using namespace std::placeholders;
 
 namespace {
 
-struct ignore {
-    void
-    operator()(const std::error_code& /* ec */) const {
-        // Do nothing.
+const char* describe[] = {
+    "running",
+    "broken",
+    "stopping",
+    "stopped"
+};
+
+struct collector_t {
+    template<class>
+    struct result {
+        typedef bool type;
+    };
+
+    template<class T>
+    bool
+    operator()(const T& slave) {
+        const size_t load = slave.second->load();
+
+        m_accumulator(load);
+
+        return slave.second->active() && load;
     }
+
+    size_t
+    median() const {
+        return boost::accumulators::median(m_accumulator);
+    }
+
+    size_t
+    sum() const {
+        return boost::accumulators::sum(m_accumulator);
+    }
+
+private:
+    boost::accumulators::accumulator_set<
+        size_t,
+        boost::accumulators::features<
+            boost::accumulators::tag::median,
+            boost::accumulators::tag::sum
+        >
+    > m_accumulator;
 };
 
 }
@@ -87,40 +124,60 @@ engine_t::engine_t(context_t& context,
     m_notification->set<engine_t, &engine_t::on_notification>(this);
     m_notification->start();
 
-    const auto endpoint = local::endpoint(m_manifest.endpoint);
-
-    m_connector.reset(new connector<acceptor<local>>(
-        *m_reactor,
-        std::make_unique<acceptor<local>>(endpoint)
-    ));
-
-    m_connector->bind(
-        std::bind(&engine_t::on_connection, this, _1)
-    );
-
-    m_channel.reset(new channel<io::socket<local>>(
-        *m_reactor,
-        control
-    ));
-
-    m_channel->rd->bind(
-        std::bind(&engine_t::on_control, this, _1),
-        ignore()
-    );
-
-    m_channel->wr->bind(ignore());
-
+    api::isolate_connector_t *connector = new api::isolate_connector_t(this, *m_reactor, m_log);
+    connector->init(m_manifest, control);
     m_isolate = m_context.get<api::isolate_t>(
         m_profile.isolate.type,
         m_context,
         m_manifest.name,
         m_profile.isolate.args
     );
+    m_isolate->connector = connector;
 }
 
 engine_t::~engine_t() {
     BOOST_ASSERT(m_state == states::stopped);
     boost::filesystem::remove(m_manifest.endpoint);
+}
+
+engine_t::pool_map_t::iterator engine_t::find(const std::string& id)
+{
+    pool_map_t::iterator it;
+    std::lock_guard<std::mutex> lock(m_pool_mutex);
+
+    it = m_pool.find(id);
+    if(it == m_pool.end()) {
+        throw cocaine::error_t("omg");
+    }
+    return it;
+}
+
+Json::Value engine_t::collect() {
+    std::lock_guard<std::mutex> lock(m_pool_mutex);
+    Json::Value info(Json::objectValue);
+    collector_t collector;
+
+    size_t active = std::count_if(
+        m_pool.cbegin(),
+        m_pool.cend(),
+        std::bind<bool>(std::ref(collector), _1)
+    );
+
+    info["load-median"] = static_cast<Json::LargestUInt>(collector.median());
+    info["queue"]["capacity"] = static_cast<Json::LargestUInt>(m_profile.queue_limit);
+    info["queue"]["depth"] = static_cast<Json::LargestUInt>(m_queue.size());
+    info["sessions"]["pending"] = static_cast<Json::LargestUInt>(collector.sum());
+    info["slaves"]["active"] = static_cast<Json::LargestUInt>(active);
+    info["slaves"]["capacity"] = static_cast<Json::LargestUInt>(m_profile.pool_limit);
+    info["slaves"]["idle"] = static_cast<Json::LargestUInt>(m_pool.size() - active);
+    info["state"] = describe[static_cast<int>(m_state)];
+    return info;
+}
+
+void engine_t::migrate_to_stopping()
+{
+    std::lock_guard<std::mutex> lock(m_pool_mutex);
+    migrate(states::stopping);
 }
 
 void
@@ -216,160 +273,6 @@ engine_t::erase(const std::string& id, int code, const std::string& reason) {
 void
 engine_t::wake() {
     m_notification->send();
-}
-
-void
-engine_t::on_connection(const std::shared_ptr<io::socket<local>>& socket_) {
-    const int fd = socket_->fd();
-
-    COCAINE_LOG_DEBUG(m_log, "initiating a slave handshake on fd %d", fd);
-
-    auto channel_ = std::make_shared<channel<io::socket<local>>>(*m_reactor, socket_);
-
-    channel_->rd->bind(
-        std::bind(&engine_t::on_handshake,  this, fd, _1),
-        std::bind(&engine_t::on_disconnect, this, fd, _1)
-    );
-
-    channel_->wr->bind(
-        std::bind(&engine_t::on_disconnect, this, fd, _1)
-    );
-
-    m_backlog[fd] = channel_;
-}
-
-void
-engine_t::on_handshake(int fd, const message_t& message) {
-    std::string id;
-    backlog_t::mapped_type channel_ = m_backlog[fd];
-
-    // Pop the channel.
-    m_backlog.erase(fd);
-
-    try {
-        message.as<rpc::handshake>(id);
-    } catch(const std::system_error& e) {
-        COCAINE_LOG_WARNING(m_log, "disconnecting an incompatible slave on fd %d", fd);
-        return;
-    }
-
-    pool_map_t::iterator it;
-
-    {
-        std::lock_guard<std::mutex> pool_guard(m_pool_mutex);
-
-        it = m_pool.find(id);
-
-        if(it == m_pool.end()) {
-            COCAINE_LOG_WARNING(m_log, "disconnecting an unknown slave %s on fd %d", id, fd);
-            return;
-        }
-    }
-
-    COCAINE_LOG_DEBUG(m_log, "slave %s connected on fd %d", id, fd);
-
-    it->second->bind(channel_);
-}
-
-void
-engine_t::on_disconnect(int fd, const std::error_code& ec) {
-    COCAINE_LOG_INFO(
-        m_log,
-        "slave has disconnected during the handshake on fd %d - [%d] %s",
-        fd,
-        ec.value(),
-        ec.message()
-    );
-
-    m_backlog.erase(fd);
-}
-
-namespace {
-
-const char* describe[] = {
-    "running",
-    "broken",
-    "stopping",
-    "stopped"
-};
-
-struct collector_t {
-    template<class>
-    struct result {
-        typedef bool type;
-    };
-
-    template<class T>
-    bool
-    operator()(const T& slave) {
-        const size_t load = slave.second->load();
-
-        m_accumulator(load);
-
-        return slave.second->active() && load;
-    }
-
-    size_t
-    median() const {
-        return boost::accumulators::median(m_accumulator);
-    }
-
-    size_t
-    sum() const {
-        return boost::accumulators::sum(m_accumulator);
-    }
-
-private:
-    boost::accumulators::accumulator_set<
-        size_t,
-        boost::accumulators::features<
-            boost::accumulators::tag::median,
-            boost::accumulators::tag::sum
-        >
-    > m_accumulator;
-};
-
-}
-
-void
-engine_t::on_control(const message_t& message) {
-    std::lock_guard<std::mutex> pool_guard(m_pool_mutex);
-
-    switch(message.id()) {
-    case event_traits<control::report>::id: {
-        collector_t collector;
-        Json::Value info(Json::objectValue);
-
-        size_t active = std::count_if(
-            m_pool.cbegin(),
-            m_pool.cend(),
-            std::bind<bool>(std::ref(collector), _1)
-        );
-
-        info["load-median"] = static_cast<Json::LargestUInt>(collector.median());
-        info["queue"]["capacity"] = static_cast<Json::LargestUInt>(m_profile.queue_limit);
-        info["queue"]["depth"] = static_cast<Json::LargestUInt>(m_queue.size());
-        info["sessions"]["pending"] = static_cast<Json::LargestUInt>(collector.sum());
-        info["slaves"]["active"] = static_cast<Json::LargestUInt>(active);
-        info["slaves"]["capacity"] = static_cast<Json::LargestUInt>(m_profile.pool_limit);
-        info["slaves"]["idle"] = static_cast<Json::LargestUInt>(m_pool.size() - active);
-        info["state"] = describe[static_cast<int>(m_state)];
-
-        m_channel->wr->write<control::info>(0UL, info);
-    } break;
-
-    case event_traits<control::terminate>::id: {
-        // Prepare for the shutdown.
-        migrate(states::stopping);
-
-        // NOTE: This message is needed to wake up the app's event loop, which is blocked
-        // in order to allow the stream to flush the message queue.
-        m_channel->wr->write<control::terminate>(0UL);
-    } break;
-
-    default:
-        COCAINE_LOG_ERROR(m_log, "dropping unknown type %d control message", message.id());
-    }
 }
 
 void

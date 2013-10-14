@@ -257,7 +257,7 @@ locator_t::attach(const std::string& name, std::unique_ptr<actor_t>&& service) {
 auto
 locator_t::detach(const std::string& name) -> std::unique_ptr<actor_t> {
     std::unique_ptr<actor_t> service;
-    
+
     {
         std::lock_guard<std::mutex> guard(m_services_mutex);
 

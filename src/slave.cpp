@@ -31,6 +31,7 @@
 #include "cocaine/detail/manifest.hpp"
 #include "cocaine/detail/profile.hpp"
 #include "cocaine/detail/session.hpp"
+#include "cocaine/detail/ignore.hpp"
 
 #include "cocaine/logging.hpp"
 #include "cocaine/messages.hpp"
@@ -81,17 +82,6 @@ struct slave_t::pipe_t {
 private:
     const endpoint_type m_pipe;
 };
-
-namespace {
-
-struct ignore {
-    void
-    operator()(const std::error_code& /* ec */) {
-        // Do nothing.
-    }
-};
-
-}
 
 slave_t::slave_t(context_t& context, reactor_t& reactor, const manifest_t& manifest, const profile_t& profile, const std::string& id, engine_t& engine):
     m_context(context),

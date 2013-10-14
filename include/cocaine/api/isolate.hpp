@@ -47,10 +47,12 @@ struct handle_t {
 
 typedef std::map<std::string, std::string> string_map_t;
 
+class isolate_connector_t;
 class isolate_t {
     public:
         typedef isolate_t category_type;
 
+        isolate_connector_t* connector;
     public:
         virtual
        ~isolate_t() {

@@ -50,6 +50,7 @@ namespace cocaine {
 
         // App engine.
         class engine_t;
+        class slave_t;
     }
 
     namespace io {
