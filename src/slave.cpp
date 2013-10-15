@@ -160,22 +160,22 @@ slave_t::~slave_t() {
     COCAINE_LOG_DEBUG(m_log, "slave %s has been terminated", m_id);
 }
 
-//void
-//slave_t::bind(const std::shared_ptr<channel<io::socket<local>>>& channel_) {
-//    BOOST_ASSERT(m_state == states::unknown);
-//    BOOST_ASSERT(!m_channel);
+void
+slave_t::bind(const std::shared_ptr<channel<io::socket<local>>>& channel_) {
+    BOOST_ASSERT(m_state == states::unknown);
+    BOOST_ASSERT(!m_channel);
 
-//    m_channel = channel_;
+    m_channel = channel_;
 
-//    m_channel->rd->bind(
-//        std::bind(&slave_t::on_message, this, _1),
-//        std::bind(&slave_t::on_failure, this, _1)
-//    );
+    m_channel->rd->bind(
+        std::bind(&slave_t::on_message, this, _1),
+        std::bind(&slave_t::on_failure, this, _1)
+    );
 
-//    m_channel->wr->bind(
-//        std::bind(&slave_t::on_failure, this, _1)
-//    );
-//}
+    m_channel->wr->bind(
+        std::bind(&slave_t::on_failure, this, _1)
+    );
+}
 
 void
 slave_t::assign(const std::shared_ptr<session_t>& session) {
