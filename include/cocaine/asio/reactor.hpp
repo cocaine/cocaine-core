@@ -77,6 +77,11 @@ struct reactor_t {
     }
 
     void
+    run(float timeout) {
+        run_with_timeout(timeout);
+    }
+
+    void
     run_with_timeout(float timeout) {
         update();
 
