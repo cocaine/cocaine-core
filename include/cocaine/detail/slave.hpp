@@ -61,8 +61,21 @@ class slave_t {
 
         // I/O
 
+        template<class Socket>
         void
-        bind(const std::shared_ptr<io::channel<io::socket<io::local>>>& channel);
+        bind(const std::shared_ptr<io::channel<Socket>>& channel) {
+            BOOST_ASSERT(m_state == states::unknown);
+            BOOST_ASSERT(!m_channel);
+
+            channel->rd->bind(
+                std::bind(&slave_t::on_message, this, std::placeholders::_1),
+                std::bind(&slave_t::on_failure, this, std::placeholders::_1)
+            );
+            channel->wr->bind(
+                std::bind(&slave_t::on_failure, this, std::placeholders::_1)
+            );
+            m_channel = channel;
+        }
 
         // Session scheduling
 
