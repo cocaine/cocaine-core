@@ -181,41 +181,52 @@ class control_t {
     COCAINE_DECLARE_NONCOPYABLE(control_t)
 
     std::unique_ptr<io::reactor_t> m_reactor;
-    std::shared_ptr<io::socket<io::local>> lhs, rhs;
+    std::shared_ptr<io::socket<io::local>> control_socket;
+    std::shared_ptr<io::socket<io::local>> engine_socket;
     std::unique_ptr<io::channel<io::socket<io::local>>> m_channel;
 
 public:
     control_t() :
         m_reactor(new io::reactor_t)
     {
-        std::tie(lhs, rhs) = io::link<io::local>();
-        m_channel = std::make_unique<io::channel<io::socket<io::local>>>(*m_reactor, lhs);
+        std::tie(control_socket, engine_socket) = io::link<io::local>();
+        m_channel = std::make_unique<io::channel<io::socket<io::local>>>(*m_reactor, control_socket);
     }
 
-    template<typename Expect, typename Control, typename... Args>
-    void
-    handle(Args&&... args) {
-        auto callback = expect<Expect>(*m_reactor, std::forward<Args>(args)...);
+    template<typename Expect, typename Control>
+    struct request {
+        io::reactor_t& reactor;
+        io::channel<io::socket<io::local>>& channel;
+        float timeout;
 
-        m_channel->rd->bind(std::ref(callback), std::ref(callback));
-        m_channel->wr->write<Control>(0UL);
-        m_reactor->run();
+        request(io::reactor_t& reactor, io::channel<io::socket<io::local>>& channel, float timeout) :
+            reactor(reactor),
+            channel(channel),
+            timeout(timeout)
+        {}
+
+        template<typename... Args>
+        void invoke(Args&&... args) {
+            auto callback = expect<Expect>(reactor, std::forward<Args>(args)...);
+
+            channel.rd->bind(std::ref(callback), std::ref(callback));
+            channel.wr->write<Control>(0UL);
+            if (timeout > 0) {
+                reactor.run(timeout);
+            } else {
+                reactor.run();
+            }
+        }
+    };
+
+    template<typename Expect, typename Control>
+    std::unique_ptr<request<Expect, Control> > make_request(float timeout = 0.0f) {
+        return std::make_unique<request<Expect, Control>>(*m_reactor, *m_channel, timeout);
     }
 
-    template<typename Expect, typename Control, typename... Args>
-    void
-    handle(float timeout, Args&&... args) {
-        auto callback = expect<Expect>(*m_reactor, std::forward<Args>(args)...);
-
-        m_channel->rd->bind(std::ref(callback), std::ref(callback));
-        m_channel->wr->write<Control>(0UL);
-        m_reactor->run(timeout);
-    }
-
-    virtual
     std::shared_ptr<io::socket<io::local> >
-    get_socket() const {
-        return rhs;
+    get_engine_socket() const {
+        return engine_socket;
     }
 };
 

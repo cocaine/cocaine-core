@@ -186,7 +186,8 @@ app_t::start() {
 
     try {
         m_engine_control = std::make_unique<engine::control_t>();
-        m_engine.reset(new engine_t(m_context, reactor, m_engine_control->get_socket(), *m_manifest, *m_profile));
+        auto engine_socket = m_engine_control->get_engine_socket();
+        m_engine.reset(new engine_t(m_context, reactor, engine_socket, *m_manifest, *m_profile));
     } catch(const std::system_error& e) {
         throw cocaine::error_t(
             "unable to initialize the engine - %s - [%d] %s",
@@ -222,7 +223,7 @@ app_t::stop() {
         // Stop the app service.
         m_context.detach(m_manifest->name);
     }
-    m_engine_control->handle<io::control::terminate, io::control::terminate>();
+    m_engine_control->make_request<io::control::terminate, io::control::terminate>()->invoke();
     m_engine_thread.join();
 
     // NOTE: Stop the drivers, so that there won't be any open
@@ -247,7 +248,7 @@ app_t::info() const {
 
     try {
         // Blocks until either the response or timeout happens.
-        m_engine_control->handle<io::control::info, io::control::report>(defaults::control_timeout, info);
+        m_engine_control->make_request<io::control::info, io::control::report>(defaults::control_timeout)->invoke(info);
     } catch(const cocaine::error_t&) {
         info["error"] = "the engine is unresponsive";
         return info;

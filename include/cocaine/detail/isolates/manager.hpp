@@ -15,7 +15,7 @@ class gateway_t {
     engine::engine_t& m_engine;
 
     std::unique_ptr<io::connector<io::acceptor<medium_type>>> m_connector;
-    std::unique_ptr<io::channel<T>> m_channel;
+    std::unique_ptr<io::channel<io::socket<io::local>>> m_channel;
     logging::log_t m_log;
 
     typedef std::map<int, std::shared_ptr<io::channel<T>>> backlog_t;
@@ -24,7 +24,7 @@ public:
     gateway_t(engine::engine_t& engine,
               io::reactor_t& reactor,
               const std::string& endpoint,
-              std::shared_ptr<T> socket,
+              std::shared_ptr<io::socket<io::local>> engine_socket,
               logging::log_t&& log);
 
 protected:

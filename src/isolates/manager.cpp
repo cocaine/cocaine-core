@@ -12,11 +12,11 @@ using namespace cocaine::isolate;
 gateway_t::gateway_t(engine_t& engine,
                      io::reactor_t& reactor,
                      const std::string& endpoint,
-                     std::shared_ptr<T> socket,
+                     std::shared_ptr<io::socket<io::local>> engine_socket,
                      logging::log_t&& log) :
     m_engine(engine),
     m_connector(new io::connector<io::acceptor<medium_type>>(reactor, endpoint)),
-    m_channel(new io::channel<T>(reactor, socket)),
+    m_channel(new io::channel<io::socket<io::local>>(reactor, engine_socket)),
     m_log(std::move(log))
 {
     m_connector->bind(std::bind(&gateway_t::on_connection, this, std::ref(reactor), _1));
