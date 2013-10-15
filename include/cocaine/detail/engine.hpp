@@ -56,11 +56,10 @@ class engine_t {
         stopped
     };
 
-    typedef detail::engine::control_t control_type;
-
     public:
         engine_t(context_t& context,
                  const std::shared_ptr<io::reactor_t>& reactor,
+                 const std::shared_ptr<io::socket<io::local>> control,
                  const manifest_t& manifest,
                  const profile_t& profile);
 
@@ -78,13 +77,7 @@ class engine_t {
         info(Json::Value& info);
 
         void
-        send_info(Json::Value& info, float timeout);
-
-        void
         terminate();
-
-        void
-        send_terminate();
 
         void
         run();
@@ -138,9 +131,6 @@ class engine_t {
         // Engine state
 
         states m_state;
-
-        // Control
-        std::shared_ptr<detail::engine::control_t> m_control;
 
         // Event loop
 

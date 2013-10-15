@@ -64,9 +64,9 @@ class app_t {
         std::unique_ptr<const engine::profile_t> m_profile;
 
         // Engine
-
         std::unique_ptr<engine::engine_t> m_engine;
         std::thread m_engine_thread;
+        std::unique_ptr<engine::control_t> m_engine_control;
 
         // Drivers
 

@@ -175,7 +175,7 @@ struct protocol<control_tag> {
 
 } } // namespace cocaine::io
 
-namespace cocaine { namespace detail { namespace engine {
+namespace cocaine { namespace engine {
 
 class control_t {
     COCAINE_DECLARE_NONCOPYABLE(control_t)
@@ -219,4 +219,4 @@ public:
     }
 };
 
-} } }
+} }

@@ -50,6 +50,7 @@ namespace cocaine {
 
         // App engine.
         class engine_t;
+        class control_t;
         class slave_t;
     }
 
@@ -96,12 +97,6 @@ namespace cocaine {
 
         template<class>
         struct channel;
-    }
-
-    namespace detail {
-        namespace engine {
-            class control_t;
-        }
     }
 
     namespace logging {

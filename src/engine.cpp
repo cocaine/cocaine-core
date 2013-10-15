@@ -102,6 +102,7 @@ private:
 
 engine_t::engine_t(context_t& context,
                    const std::shared_ptr<reactor_t>& reactor,
+                   const std::shared_ptr<io::socket<io::local>> control,
                    const manifest_t& manifest,
                    const profile_t& profile):
     m_context(context),
@@ -109,7 +110,6 @@ engine_t::engine_t(context_t& context,
     m_manifest(manifest),
     m_profile(profile),
     m_state(states::stopped),
-    m_control(std::make_shared<detail::engine::control_t>()),
     m_reactor(reactor),
     m_notification(new ev::async(m_reactor->native())),
     m_termination_timer(new ev::timer(m_reactor->native())),
@@ -123,7 +123,7 @@ engine_t::engine_t(context_t& context,
         *this,
         *m_reactor,
         manifest.endpoint,
-        m_control->get_socket(),
+        control,
         std::move(log)
     ));
     m_isolate = m_context.get<api::isolate_t>(
@@ -172,17 +172,9 @@ void engine_t::info(Json::Value& info) {
     info["state"] = describe[static_cast<int>(m_state)];
 }
 
-void engine_t::send_info(Json::Value& info, float timeout) {
-    m_control->handle<io::control::info, io::control::report>(timeout, info);
-}
-
 void engine_t::terminate() {
     std::lock_guard<std::mutex> lock(m_pool_mutex);
     migrate(states::stopping);
-}
-
-void engine_t::send_terminate() {
-    m_control->handle<io::control::terminate, io::control::terminate>();
 }
 
 void
