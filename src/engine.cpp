@@ -118,9 +118,9 @@ engine_t::engine_t(context_t& context,
     m_notification->set<engine_t, &engine_t::on_notification>(this);
     m_notification->start();
 
-    logging::log_t log(context, cocaine::format("app/%s/control", manifest.name));
-    std::unique_ptr<isolate::connection_manager_t> manager(new isolate::connection_manager_t(
-        this,
+    logging::log_t log(context, cocaine::format("app/%s/gateway", manifest.name));
+    std::unique_ptr<isolate::gateway_t> gateway(new isolate::gateway_t(
+        *this,
         *m_reactor,
         manifest.endpoint,
         m_control->get_socket(),
@@ -132,7 +132,7 @@ engine_t::engine_t(context_t& context,
         m_manifest.name,
         m_profile.isolate.args
     );
-    m_isolate->manager = std::move(manager);
+    m_isolate->gateway = std::move(gateway);
 }
 
 engine_t::~engine_t() {
@@ -140,8 +140,7 @@ engine_t::~engine_t() {
     boost::filesystem::remove(m_manifest.endpoint);
 }
 
-bool engine_t::bind_slave(const std::string &id, std::shared_ptr<io::channel<io::socket<local>>> channel)
-{
+bool engine_t::handshake(const std::string& id, std::shared_ptr<io::channel<io::socket<local>>> channel) {
     std::lock_guard<std::mutex> lock(m_pool_mutex);
 
     pool_map_t::iterator it = m_pool.find(id);
@@ -153,9 +152,8 @@ bool engine_t::bind_slave(const std::string &id, std::shared_ptr<io::channel<io:
     return false;
 }
 
-Json::Value engine_t::collect() {
+void engine_t::info(Json::Value& info) {
     std::lock_guard<std::mutex> lock(m_pool_mutex);
-    Json::Value info(Json::objectValue);
     collector_t collector;
 
     size_t active = std::count_if(
@@ -172,13 +170,20 @@ Json::Value engine_t::collect() {
     info["slaves"]["capacity"] = static_cast<Json::LargestUInt>(m_profile.pool_limit);
     info["slaves"]["idle"] = static_cast<Json::LargestUInt>(m_pool.size() - active);
     info["state"] = describe[static_cast<int>(m_state)];
-    return info;
+}
+
+void engine_t::info(Json::Value &info, float timeout) {
+    m_control->info(info, timeout);
 }
 
 void engine_t::terminate()
 {
     std::lock_guard<std::mutex> lock(m_pool_mutex);
     migrate(states::stopping);
+}
+
+void engine_t::stop_control() {
+    m_control->stop();
 }
 
 void
@@ -274,14 +279,6 @@ engine_t::erase(const std::string& id, int code, const std::string& reason) {
 void
 engine_t::wake() {
     m_notification->send();
-}
-
-void engine_t::stop_control() {
-    m_control->stop();
-}
-
-void engine_t::info(Json::Value &info, float timeout) {
-    m_control->info(info, timeout);
 }
 
 void

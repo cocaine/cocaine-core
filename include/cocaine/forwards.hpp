@@ -118,7 +118,7 @@ namespace cocaine {
     }
 
     namespace isolate {
-        class connection_manager_t;
+        class gateway_t;
     }
 }
 

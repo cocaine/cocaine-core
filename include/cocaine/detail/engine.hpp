@@ -71,21 +71,26 @@ class engine_t {
             std::shared_ptr<slave_t>
         > pool_map_t;
 
-        bool bind_slave(const std::string& id, std::shared_ptr<io::channel<io::socket<io::local>>> channel);
-        Json::Value collect();
-        void terminate();
+        bool
+        handshake(const std::string& id, std::shared_ptr<io::channel<io::socket<io::local>>> channel);
+
+        void
+        info(Json::Value& info);
+
+        void
+        info(Json::Value& info, float timeout);
+
+        void
+        terminate();
+
+        void
+        stop_control();
 
         void
         run();
 
         void
         wake();
-
-        void
-        stop_control();
-
-        void
-        info(Json::Value& info, float timeout);
 
         // Scheduling
 

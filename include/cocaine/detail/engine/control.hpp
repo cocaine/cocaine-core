@@ -196,6 +196,10 @@ public:
         control<io::control::terminate, io::control::terminate>();
     }
 
+    void info(Json::Value& info) {
+        control<io::control::info, io::control::report>(info);
+    }
+
     void info(Json::Value& info, float timeout) {
         control_with_timeout<io::control::info, io::control::report>(timeout, info);
     }

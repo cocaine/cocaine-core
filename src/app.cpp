@@ -249,7 +249,7 @@ app_t::info() const {
     try {
         // Blocks until either the response or timeout happens.
         m_engine->info(info, defaults::control_timeout);
-    } catch(const cocaine::error_t& e) {
+    } catch(const cocaine::error_t&) {
         info["error"] = "the engine is unresponsive";
         return info;
     }

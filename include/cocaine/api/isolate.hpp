@@ -54,7 +54,7 @@ class isolate_t {
         typedef isolate_t category_type;
 
         //!@todo: temporary public
-        std::unique_ptr<isolate::connection_manager_t> manager;
+        std::unique_ptr<isolate::gateway_t> gateway;
     public:
         virtual
        ~isolate_t() {
