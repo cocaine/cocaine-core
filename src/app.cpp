@@ -199,7 +199,7 @@ app_t::start() {
     m_drivers.swap(drivers);
 
     // Start the engine thread.
-    m_thread.reset(new std::thread(std::bind(&engine_t::run, m_engine)));
+    m_engine_thread = std::move(std::thread(std::bind(&engine_t::run, m_engine.get())));
 
     COCAINE_LOG_DEBUG(m_log, "starting the invocation service");
 
@@ -221,10 +221,8 @@ app_t::stop() {
         // Stop the app service.
         m_context.detach(m_manifest->name);
     }
-    m_engine->stop_control();
-
-    m_thread->join();
-    m_thread.reset();
+    m_engine->send_terminate();
+    m_engine_thread.join();
 
     // NOTE: Stop the drivers, so that there won't be any open
     // sockets and so on while the engine is stopped.
@@ -241,14 +239,14 @@ Json::Value
 app_t::info() const {
     Json::Value info(Json::objectValue);
 
-    if(!m_thread) {
+    if(!m_engine_thread.joinable()) {
         info["error"] = "the engine is not active";
         return info;
     }
 
     try {
         // Blocks until either the response or timeout happens.
-        m_engine->info(info, defaults::control_timeout);
+        m_engine->send_info(info, defaults::control_timeout);
     } catch(const cocaine::error_t&) {
         info["error"] = "the engine is unresponsive";
         return info;

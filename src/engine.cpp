@@ -172,18 +172,17 @@ void engine_t::info(Json::Value& info) {
     info["state"] = describe[static_cast<int>(m_state)];
 }
 
-void engine_t::info(Json::Value &info, float timeout) {
-    m_control->info(info, timeout);
+void engine_t::send_info(Json::Value& info, float timeout) {
+    m_control->handle<io::control::info, io::control::report>(timeout, info);
 }
 
-void engine_t::terminate()
-{
+void engine_t::terminate() {
     std::lock_guard<std::mutex> lock(m_pool_mutex);
     migrate(states::stopping);
 }
 
-void engine_t::stop_control() {
-    m_control->stop();
+void engine_t::send_terminate() {
+    m_control->handle<io::control::terminate, io::control::terminate>();
 }
 
 void

@@ -78,13 +78,13 @@ class engine_t {
         info(Json::Value& info);
 
         void
-        info(Json::Value& info, float timeout);
+        send_info(Json::Value& info, float timeout);
 
         void
         terminate();
 
         void
-        stop_control();
+        send_terminate();
 
         void
         run();

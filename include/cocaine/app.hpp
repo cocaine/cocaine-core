@@ -65,8 +65,8 @@ class app_t {
 
         // Engine
 
-        std::shared_ptr<engine::engine_t> m_engine;
-        std::unique_ptr<std::thread> m_thread;
+        std::unique_ptr<engine::engine_t> m_engine;
+        std::thread m_engine_thread;
 
         // Drivers
 

@@ -192,39 +192,30 @@ public:
         m_channel = std::make_unique<io::channel<io::socket<io::local>>>(*m_reactor, lhs);
     }
 
-    void stop() {
-        control<io::control::terminate, io::control::terminate>();
-    }
-
-    void info(Json::Value& info) {
-        control<io::control::info, io::control::report>(info);
-    }
-
-    void info(Json::Value& info, float timeout) {
-        control_with_timeout<io::control::info, io::control::report>(timeout, info);
-    }
-
-    std::shared_ptr<io::socket<io::local>> get_socket() const {
-        return rhs;
-    }
-
-private:
-    template<typename E, typename C, typename... Args>
-    void control(Args&&... args) {
-        auto callback = expect<E>(*m_reactor, std::forward<Args>(args)...);
+    template<typename Expect, typename Control, typename... Args>
+    void
+    handle(Args&&... args) {
+        auto callback = expect<Expect>(*m_reactor, std::forward<Args>(args)...);
 
         m_channel->rd->bind(std::ref(callback), std::ref(callback));
-        m_channel->wr->write<C>(0UL);
+        m_channel->wr->write<Control>(0UL);
         m_reactor->run();
     }
 
-    template<typename E, typename C, typename... Args>
-    void control_with_timeout(float timeout, Args&&... args) {
-        auto callback = expect<E>(*m_reactor, std::forward<Args>(args)...);
+    template<typename Expect, typename Control, typename... Args>
+    void
+    handle(float timeout, Args&&... args) {
+        auto callback = expect<Expect>(*m_reactor, std::forward<Args>(args)...);
 
         m_channel->rd->bind(std::ref(callback), std::ref(callback));
-        m_channel->wr->write<C>(0UL);
-        m_reactor->run_with_timeout(timeout);
+        m_channel->wr->write<Control>(0UL);
+        m_reactor->run(timeout);
+    }
+
+    virtual
+    std::shared_ptr<io::socket<io::local> >
+    get_socket() const {
+        return rhs;
     }
 };
 
