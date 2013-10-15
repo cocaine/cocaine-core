@@ -180,36 +180,47 @@ namespace cocaine { namespace detail { namespace engine {
 class control_t {
     COCAINE_DECLARE_NONCOPYABLE(control_t)
 
-    std::shared_ptr<io::socket<io::local>> lhs, rhs;
     std::unique_ptr<io::reactor_t> m_reactor;
-    std::unique_ptr<io::channel<io::socket<io::local>>> m_engine_control;
+    std::shared_ptr<io::socket<io::local>> lhs, rhs;
+    std::unique_ptr<io::channel<io::socket<io::local>>> m_channel;
 
 public:
     control_t() :
         m_reactor(new io::reactor_t)
     {
         std::tie(lhs, rhs) = io::link<io::local>();
-        m_engine_control = std::make_unique<io::channel<io::socket<io::local>>>(*m_reactor, lhs);
+        m_channel = std::make_unique<io::channel<io::socket<io::local>>>(*m_reactor, lhs);
     }
 
     void stop() {
-        auto callback = expect<io::control::terminate>(*m_reactor);
-
-        m_engine_control->rd->bind(std::ref(callback), std::ref(callback));
-        m_engine_control->wr->write<io::control::terminate>(0UL);
-        m_reactor->run();
+        control<io::control::terminate, io::control::terminate>();
     }
 
     void info(Json::Value& info, float timeout) {
-        auto callback = expect<io::control::info>(*m_reactor, info);
-
-        m_engine_control->rd->bind(std::ref(callback), std::ref(callback));
-        m_engine_control->wr->write<io::control::report>(0UL);
-        m_reactor->run_with_timeout(timeout);
+        control_with_timeout<io::control::info, io::control::report>(timeout, info);
     }
 
-    std::shared_ptr<io::socket<io::local>> get_control() const {
+    std::shared_ptr<io::socket<io::local>> get_socket() const {
         return rhs;
+    }
+
+private:
+    template<typename E, typename C, typename... Args>
+    void control(Args&&... args) {
+        auto callback = expect<E>(*m_reactor, std::forward<Args>(args)...);
+
+        m_channel->rd->bind(std::ref(callback), std::ref(callback));
+        m_channel->wr->write<C>(0UL);
+        m_reactor->run();
+    }
+
+    template<typename E, typename C, typename... Args>
+    void control_with_timeout(float timeout, Args&&... args) {
+        auto callback = expect<E>(*m_reactor, std::forward<Args>(args)...);
+
+        m_channel->rd->bind(std::ref(callback), std::ref(callback));
+        m_channel->wr->write<C>(0UL);
+        m_reactor->run_with_timeout(timeout);
     }
 };
 

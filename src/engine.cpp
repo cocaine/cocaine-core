@@ -23,12 +23,6 @@
 #include "cocaine/api/event.hpp"
 #include "cocaine/api/stream.hpp"
 
-#include "cocaine/asio/acceptor.hpp"
-#include "cocaine/asio/connector.hpp"
-#include "cocaine/asio/local.hpp"
-#include "cocaine/asio/reactor.hpp"
-#include "cocaine/asio/socket.hpp"
-
 #include "cocaine/context.hpp"
 
 #include "cocaine/detail/manifest.hpp"
@@ -109,13 +103,13 @@ private:
 engine_t::engine_t(context_t& context,
                    const std::shared_ptr<reactor_t>& reactor,
                    const manifest_t& manifest,
-                   const profile_t& profile,
-                   const std::shared_ptr<io::socket<local>>& control):
+                   const profile_t& profile):
     m_context(context),
     m_log(new logging::log_t(context, cocaine::format("app/%1%", manifest.name))),
     m_manifest(manifest),
     m_profile(profile),
     m_state(states::stopped),
+    m_control(std::make_shared<detail::engine::control_t>()),
     m_reactor(reactor),
     m_notification(new ev::async(m_reactor->native())),
     m_termination_timer(new ev::timer(m_reactor->native())),
@@ -124,15 +118,21 @@ engine_t::engine_t(context_t& context,
     m_notification->set<engine_t, &engine_t::on_notification>(this);
     m_notification->start();
 
-    api::isolate_connector_t *connector = new api::isolate_connector_t(this, *m_reactor, m_log);
-    connector->init(m_manifest, control);
+    logging::log_t log(context, cocaine::format("app/%s/control", manifest.name));
+    std::unique_ptr<isolate::connection_manager_t> manager(new isolate::connection_manager_t(
+        this,
+        *m_reactor,
+        manifest.endpoint,
+        m_control->get_socket(),
+        std::move(log)
+    ));
     m_isolate = m_context.get<api::isolate_t>(
         m_profile.isolate.type,
         m_context,
         m_manifest.name,
         m_profile.isolate.args
     );
-    m_isolate->connector = connector;
+    m_isolate->manager = std::move(manager);
 }
 
 engine_t::~engine_t() {
@@ -140,16 +140,17 @@ engine_t::~engine_t() {
     boost::filesystem::remove(m_manifest.endpoint);
 }
 
-engine_t::pool_map_t::iterator engine_t::find(const std::string& id)
+bool engine_t::bind_slave(const std::string &id, std::shared_ptr<io::channel<io::socket<local>>> channel)
 {
-    pool_map_t::iterator it;
     std::lock_guard<std::mutex> lock(m_pool_mutex);
 
-    it = m_pool.find(id);
-    if(it == m_pool.end()) {
-        throw cocaine::error_t("omg");
+    pool_map_t::iterator it = m_pool.find(id);
+    if(it != m_pool.end()) {
+        it->second->bind(channel);
+        return true;
     }
-    return it;
+
+    return false;
 }
 
 Json::Value engine_t::collect() {
@@ -174,7 +175,7 @@ Json::Value engine_t::collect() {
     return info;
 }
 
-void engine_t::migrate_to_stopping()
+void engine_t::terminate()
 {
     std::lock_guard<std::mutex> lock(m_pool_mutex);
     migrate(states::stopping);
@@ -253,7 +254,7 @@ engine_t::enqueue(const api::event_t& event, const std::shared_ptr<api::stream_t
 
 void
 engine_t::erase(const std::string& id, int code, const std::string& reason) {
-    std::lock_guard<std::mutex> pool_guard(m_pool_mutex);
+    std::lock_guard<std::mutex> lock(m_pool_mutex);
 
     m_pool.erase(id);
 
@@ -273,6 +274,14 @@ engine_t::erase(const std::string& id, int code, const std::string& reason) {
 void
 engine_t::wake() {
     m_notification->send();
+}
+
+void engine_t::stop_control() {
+    m_control->stop();
+}
+
+void engine_t::info(Json::Value &info, float timeout) {
+    m_control->info(info, timeout);
 }
 
 void

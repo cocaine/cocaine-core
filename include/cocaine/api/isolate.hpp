@@ -22,7 +22,9 @@
 #define COCAINE_ISOLATE_API_HPP
 
 #include "cocaine/common.hpp"
+#include "cocaine/forwards.hpp"
 #include "cocaine/repository.hpp"
+#include "cocaine/detail/isolates/manager.hpp"
 
 #include "json/json.h"
 
@@ -47,12 +49,12 @@ struct handle_t {
 
 typedef std::map<std::string, std::string> string_map_t;
 
-class isolate_connector_t;
 class isolate_t {
     public:
         typedef isolate_t category_type;
 
-        isolate_connector_t* connector;
+        //!@todo: temporary public
+        std::unique_ptr<isolate::connection_manager_t> manager;
     public:
         virtual
        ~isolate_t() {

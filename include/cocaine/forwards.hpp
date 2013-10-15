@@ -98,6 +98,12 @@ namespace cocaine {
         struct channel;
     }
 
+    namespace detail {
+        namespace engine {
+            class control_t;
+        }
+    }
+
     namespace logging {
         enum priorities: int {
             ignore,
@@ -109,6 +115,10 @@ namespace cocaine {
 
         struct logger_concept_t;
         struct log_t;
+    }
+
+    namespace isolate {
+        class connection_manager_t;
     }
 }
 

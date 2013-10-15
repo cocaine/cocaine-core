@@ -56,12 +56,13 @@ class engine_t {
         stopped
     };
 
+    typedef detail::engine::control_t control_type;
+
     public:
         engine_t(context_t& context,
                  const std::shared_ptr<io::reactor_t>& reactor,
                  const manifest_t& manifest,
-                 const profile_t& profile,
-                 const std::shared_ptr<io::socket<io::local>>& control);
+                 const profile_t& profile);
 
        ~engine_t();
 
@@ -70,15 +71,21 @@ class engine_t {
             std::shared_ptr<slave_t>
         > pool_map_t;
 
-        pool_map_t::iterator find(const std::string& id);
+        bool bind_slave(const std::string& id, std::shared_ptr<io::channel<io::socket<io::local>>> channel);
         Json::Value collect();
-        void migrate_to_stopping();
+        void terminate();
 
         void
         run();
 
         void
         wake();
+
+        void
+        stop_control();
+
+        void
+        info(Json::Value& info, float timeout);
 
         // Scheduling
 
@@ -126,6 +133,9 @@ class engine_t {
         // Engine state
 
         states m_state;
+
+        // Control
+        std::shared_ptr<detail::engine::control_t> m_control;
 
         // Event loop
 
