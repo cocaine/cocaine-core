@@ -180,17 +180,15 @@ namespace cocaine { namespace engine {
 class control_t {
     COCAINE_DECLARE_NONCOPYABLE(control_t)
 
-    std::unique_ptr<io::reactor_t> m_reactor;
+    io::reactor_t m_reactor;
     std::shared_ptr<io::socket<io::local>> control_socket;
     std::shared_ptr<io::socket<io::local>> engine_socket;
     std::unique_ptr<io::channel<io::socket<io::local>>> m_channel;
 
 public:
-    control_t() :
-        m_reactor(new io::reactor_t)
-    {
+    control_t() {
         std::tie(control_socket, engine_socket) = io::link<io::local>();
-        m_channel = std::make_unique<io::channel<io::socket<io::local>>>(*m_reactor, control_socket);
+        m_channel = std::make_unique<io::channel<io::socket<io::local>>>(m_reactor, control_socket);
     }
 
     template<typename Expect, typename Control>
@@ -221,7 +219,7 @@ public:
 
     template<typename Expect, typename Control>
     std::unique_ptr<request<Expect, Control> > make_request(float timeout = 0.0f) {
-        return std::make_unique<request<Expect, Control>>(*m_reactor, *m_channel, timeout);
+        return std::make_unique<request<Expect, Control>>(m_reactor, *m_channel, timeout);
     }
 
     std::shared_ptr<io::socket<io::local> >
