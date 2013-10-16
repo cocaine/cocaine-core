@@ -132,7 +132,6 @@ engine_t::engine_t(context_t& context,
         m_manifest.name,
         m_profile.isolate.args
     );
-    m_isolate->gateway = std::move(gateway);
 }
 
 engine_t::~engine_t() {
