@@ -24,7 +24,6 @@
 #include "cocaine/common.hpp"
 #include "cocaine/forwards.hpp"
 #include "cocaine/repository.hpp"
-#include "cocaine/detail/isolates/manager.hpp"
 
 #include "json/json.h"
 

@@ -30,7 +30,7 @@
 #include "cocaine/detail/session.hpp"
 #include "cocaine/detail/slave.hpp"
 #include "cocaine/detail/unique_id.hpp"
-#include "cocaine/detail/isolates/manager.hpp"
+#include "cocaine/detail/isolates/gateway.hpp"
 
 #include "cocaine/logging.hpp"
 #include "cocaine/memory.hpp"

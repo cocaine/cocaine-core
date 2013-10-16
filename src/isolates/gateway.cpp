@@ -1,7 +1,7 @@
 #include "cocaine/detail/engine.hpp"
 #include "cocaine/detail/engine/control.hpp"
 #include "cocaine/detail/ignore.hpp"
-#include "cocaine/detail/isolates/manager.hpp"
+#include "cocaine/detail/isolates/gateway.hpp"
 #include "cocaine/messages.hpp"
 
 using namespace std::placeholders;
