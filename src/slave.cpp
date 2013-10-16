@@ -207,7 +207,7 @@ slave_t::assign(const std::shared_ptr<session_t>& session) {
     std::unique_lock<std::mutex> lock(m_mutex);
 
     if(m_sessions.size() >= m_profile.concurrency || m_state == states::unknown) {
-        m_queue.push_back(session);
+        m_queue.push(session);
         return;
     }
 
@@ -528,11 +528,8 @@ slave_t::pump() {
                 break;
             }
 
-            // Move out a new session from the queue.
-            session = std::move(m_queue.front());
-
-            // Destroy an empty session husk.
-            m_queue.pop_front();
+            // Move out a new session from the queue. Cannot throw, because of mutex.
+            session = std::move(m_queue.pop());
         }
 
         assign(session);
