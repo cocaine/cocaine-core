@@ -65,20 +65,6 @@ class engine_t {
 
        ~engine_t();
 
-        typedef std::map<
-            std::string,
-            std::shared_ptr<slave_t>
-        > pool_map_t;
-
-        bool
-        handshake(const std::string& id, std::shared_ptr<io::channel<io::socket<io::local>>> channel);
-
-        void
-        info(Json::Value& info);
-
-        void
-        terminate();
-
         void
         run();
 
@@ -101,10 +87,22 @@ class engine_t {
 
     private:
         void
+        on_control(const io::message_t& message);
+
+        void
         on_notification(ev::async&, int);
 
         void
         on_termination(ev::timer&, int);
+
+        bool
+        handshake(const std::string& id, std::shared_ptr<io::channel<io::socket<io::local>>> channel);
+
+        Json::Value
+        get_info() const;
+
+        void
+        terminate();
 
         void
         pump();
@@ -136,6 +134,8 @@ class engine_t {
 
         std::shared_ptr<io::reactor_t> m_reactor;
 
+        io::channel<io::socket<io::local>> m_control_channel;
+
         std::unique_ptr<ev::async> m_notification;
         std::unique_ptr<ev::timer> m_termination_timer;
 
@@ -146,6 +146,11 @@ class engine_t {
         // Session queue
 
         session_queue_t m_queue;
+
+        typedef std::map<
+            std::string,
+            std::shared_ptr<slave_t>
+        > pool_map_t;
 
         pool_map_t m_pool;
 

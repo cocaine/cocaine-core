@@ -25,12 +25,13 @@
 
 #include "cocaine/context.hpp"
 
+#include "cocaine/detail/ignore.hpp"
+#include "cocaine/detail/isolates/gateway.hpp"
 #include "cocaine/detail/manifest.hpp"
 #include "cocaine/detail/profile.hpp"
 #include "cocaine/detail/session.hpp"
 #include "cocaine/detail/slave.hpp"
 #include "cocaine/detail/unique_id.hpp"
-#include "cocaine/detail/isolates/gateway.hpp"
 
 #include "cocaine/logging.hpp"
 #include "cocaine/memory.hpp"
@@ -111,19 +112,22 @@ engine_t::engine_t(context_t& context,
     m_profile(profile),
     m_state(states::stopped),
     m_reactor(reactor),
+    m_control_channel(*reactor, control),
     m_notification(new ev::async(m_reactor->native())),
     m_termination_timer(new ev::timer(m_reactor->native())),
     m_next_id(1)
 {
+    m_control_channel.rd->bind(std::bind(&engine_t::on_control, this, _1), ignore());
+    m_control_channel.wr->bind(ignore());
+
     m_notification->set<engine_t, &engine_t::on_notification>(this);
     m_notification->start();
 
     logging::log_t log(context, cocaine::format("app/%s/gateway", manifest.name));
     std::unique_ptr<isolate::gateway_t> gateway(new isolate::gateway_t(
-        *this,
         *m_reactor,
+        std::bind(&engine_t::handshake, this, _1, _2),
         manifest.endpoint,
-        control,
         std::move(log)
     ));
     m_isolate = m_context.get<api::isolate_t>(
@@ -150,31 +154,6 @@ bool engine_t::handshake(const std::string& id, std::shared_ptr<io::channel<io::
     }
 
     return false;
-}
-
-void engine_t::info(Json::Value& info) {
-    std::lock_guard<std::mutex> lock(m_pool_mutex);
-    collector_t collector;
-
-    size_t active = std::count_if(
-        m_pool.cbegin(),
-        m_pool.cend(),
-        std::bind<bool>(std::ref(collector), _1)
-    );
-
-    info["load-median"] = static_cast<Json::LargestUInt>(collector.median());
-    info["queue"]["capacity"] = static_cast<Json::LargestUInt>(m_profile.queue_limit);
-    info["queue"]["depth"] = static_cast<Json::LargestUInt>(m_queue.size());
-    info["sessions"]["pending"] = static_cast<Json::LargestUInt>(collector.sum());
-    info["slaves"]["active"] = static_cast<Json::LargestUInt>(active);
-    info["slaves"]["capacity"] = static_cast<Json::LargestUInt>(m_profile.pool_limit);
-    info["slaves"]["idle"] = static_cast<Json::LargestUInt>(m_pool.size() - active);
-    info["state"] = describe[static_cast<int>(m_state)];
-}
-
-void engine_t::terminate() {
-    std::lock_guard<std::mutex> lock(m_pool_mutex);
-    migrate(states::stopping);
 }
 
 void
@@ -268,6 +247,24 @@ engine_t::erase(const std::string& id, int code, const std::string& reason) {
 }
 
 void
+engine_t::on_control(const message_t& message) {
+    switch(message.id()) {
+    case io::event_traits<io::control::report>::id: {
+        Json::Value info = std::move(get_info());
+        m_control_channel.wr->write<io::control::info>(0UL, info);
+        break;
+    }
+    case io::event_traits<io::control::terminate>::id: {
+        terminate();
+        m_control_channel.wr->write<io::control::terminate>(0UL);
+        break;
+    }
+    default:
+        m_log->error("dropping unknown type %d control message", message.id());
+    }
+}
+
+void
 engine_t::wake() {
     m_notification->send();
 }
@@ -285,6 +282,34 @@ engine_t::on_termination(ev::timer&, int) {
     COCAINE_LOG_WARNING(m_log, "forcing the engine termination");
 
     stop();
+}
+
+Json::Value engine_t::get_info() const {
+    Json::Value info;
+    collector_t collector;
+
+    std::lock_guard<std::mutex> lock(m_pool_mutex);
+    size_t active = std::count_if(
+        m_pool.cbegin(),
+        m_pool.cend(),
+        std::bind<bool>(std::ref(collector), _1)
+    );
+
+    info["load-median"] = static_cast<Json::LargestUInt>(collector.median());
+    info["queue"]["capacity"] = static_cast<Json::LargestUInt>(m_profile.queue_limit);
+    info["queue"]["depth"] = static_cast<Json::LargestUInt>(m_queue.size());
+    info["sessions"]["pending"] = static_cast<Json::LargestUInt>(collector.sum());
+    info["slaves"]["active"] = static_cast<Json::LargestUInt>(active);
+    info["slaves"]["capacity"] = static_cast<Json::LargestUInt>(m_profile.pool_limit);
+    info["slaves"]["idle"] = static_cast<Json::LargestUInt>(m_pool.size() - active);
+    info["state"] = describe[static_cast<int>(m_state)];
+
+    return info;
+}
+
+void engine_t::terminate() {
+    std::lock_guard<std::mutex> lock(m_pool_mutex);
+    migrate(states::stopping);
 }
 
 namespace {
