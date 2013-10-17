@@ -39,7 +39,7 @@ void gateway_t::on_connection(io::reactor_t& reactor, const std::shared_ptr<T>& 
 void gateway_t::on_handshake(int fd, const io::message_t& message) {
     auto it = m_backlog.find(fd);
     BOOST_ASSERT(it != m_backlog.end());
-    std::shared_ptr<io::channel<T>> channel = it->second;
+    std::shared_ptr<io::channel<T>> channel = std::move(it->second);
     m_backlog.erase(it);
 
     try {
