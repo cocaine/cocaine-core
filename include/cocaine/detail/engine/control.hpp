@@ -209,7 +209,7 @@ public:
 
             channel.rd->bind(std::ref(callback), std::ref(callback));
             channel.wr->write<Control>(0UL);
-            if (timeout > 0) {
+            if(timeout > 0) {
                 reactor.run(timeout);
             } else {
                 reactor.run();

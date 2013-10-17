@@ -20,7 +20,8 @@ gateway_t::gateway_t(io::reactor_t& reactor,
     m_connector.bind(std::bind(&gateway_t::on_connection, this, std::ref(reactor), _1));
 }
 
-void gateway_t::on_connection(io::reactor_t& reactor, const std::shared_ptr<T>& socket) {
+void
+gateway_t::on_connection(io::reactor_t& reactor, const std::shared_ptr<T>& socket) {
     const int fd = socket->fd();
     m_log.debug("initiating a slave handshake on fd %d", fd);
 
@@ -36,7 +37,8 @@ void gateway_t::on_connection(io::reactor_t& reactor, const std::shared_ptr<T>& 
     m_backlog[fd] = channel;
 }
 
-void gateway_t::on_handshake(int fd, const io::message_t& message) {
+void
+gateway_t::on_handshake(int fd, const io::message_t& message) {
     auto it = m_backlog.find(fd);
     BOOST_ASSERT(it != m_backlog.end());
     std::shared_ptr<io::channel<T>> channel = std::move(it->second);
@@ -45,7 +47,7 @@ void gateway_t::on_handshake(int fd, const io::message_t& message) {
     try {
         std::string id;
         message.as<io::rpc::handshake>(id);
-        if (m_handshake_callback(id, channel)) {
+        if(m_handshake_callback(id, channel)) {
             m_log.debug("slave %s connected on fd %d", id, fd);
         } else {
             m_log.warn("disconnecting an unknown slave %s on fd %d", id, fd);
@@ -55,7 +57,8 @@ void gateway_t::on_handshake(int fd, const io::message_t& message) {
     }
 }
 
-void gateway_t::on_disconnect(int fd, const std::error_code& ec) {
+void
+gateway_t::on_disconnect(int fd, const std::error_code& ec) {
     m_log.info("slave has disconnected during the handshake on fd %d - [%d] %s", fd, ec.value(), ec.message());
     m_backlog.erase(fd);
 }

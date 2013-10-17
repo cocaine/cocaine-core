@@ -97,7 +97,7 @@ struct log_t {
 private:
     template<typename... Args>
     void guard_emit(priorities level, const std::string& format, const Args&... args) {
-        if (verbosity() >= level) {
+        if(verbosity() >= level) {
             emit(level, format, args...);
         }
     }
