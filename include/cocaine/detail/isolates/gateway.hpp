@@ -12,19 +12,16 @@ class gateway_t {
     typedef io::socket<io::local> T;
     typedef T::medium_type medium_type;
     typedef std::function<bool(const std::string&, std::shared_ptr<io::channel<T>>)> handshake_callback_t;
-
-    handshake_callback_t m_handshake_callback;
-
-    std::unique_ptr<io::connector<io::acceptor<medium_type>>> m_connector;
-
     typedef std::map<int, std::shared_ptr<io::channel<T>>> backlog_t;
-    backlog_t m_backlog;
 
+    io::connector<io::acceptor<medium_type>> m_connector;
+    handshake_callback_t m_handshake_callback;
+    backlog_t m_backlog;
     logging::log_t m_log;
 public:
     gateway_t(io::reactor_t& reactor,
-              handshake_callback_t callback,
               const std::string& endpoint,
+              handshake_callback_t callback,
               logging::log_t&& log);
 
 protected:

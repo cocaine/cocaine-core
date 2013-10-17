@@ -123,12 +123,11 @@ engine_t::engine_t(context_t& context,
     m_notification->set<engine_t, &engine_t::on_notification>(this);
     m_notification->start();
 
-    logging::log_t log(context, cocaine::format("app/%s/gateway", manifest.name));
     std::unique_ptr<isolate::gateway_t> gateway(new isolate::gateway_t(
         *m_reactor,
-        std::bind(&engine_t::handshake, this, _1, _2),
         manifest.endpoint,
-        std::move(log)
+        std::bind(&engine_t::handshake, this, _1, _2),
+        std::move(logging::log_t(context, cocaine::format("app/%s/gateway", manifest.name)))
     ));
     m_isolate = m_context.get<api::isolate_t>(
         m_profile.isolate.type,
@@ -141,6 +140,7 @@ engine_t::engine_t(context_t& context,
 
 engine_t::~engine_t() {
     BOOST_ASSERT(m_state == states::stopped);
+    //!@todo: Isn't the socket class itself have to clean up?
     boost::filesystem::remove(m_manifest.endpoint);
 }
 
@@ -177,10 +177,7 @@ engine_t::enqueue(const api::event_t& event, const std::shared_ptr<api::stream_t
 
     {
         std::lock_guard<session_queue_t> queue_guard(m_queue);
-
-        if(m_profile.queue_limit > 0 &&
-           m_queue.size() >= m_profile.queue_limit)
-        {
+        if(m_profile.queue_limit > 0 && m_queue.size() >= m_profile.queue_limit) {
             throw cocaine::error_t("the queue is full");
         }
 

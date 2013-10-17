@@ -10,14 +10,14 @@ using namespace cocaine::engine;
 using namespace cocaine::isolate;
 
 gateway_t::gateway_t(io::reactor_t& reactor,
-                     handshake_callback_t callback,
                      const std::string& endpoint,
+                     handshake_callback_t callback,
                      logging::log_t&& log) :
+    m_connector(reactor, endpoint),
     m_handshake_callback(callback),
-    m_connector(new io::connector<io::acceptor<medium_type>>(reactor, endpoint)),
     m_log(std::move(log))
 {
-    m_connector->bind(std::bind(&gateway_t::on_connection, this, std::ref(reactor), _1));
+    m_connector.bind(std::bind(&gateway_t::on_connection, this, std::ref(reactor), _1));
 }
 
 void gateway_t::on_connection(io::reactor_t& reactor, const std::shared_ptr<T>& socket) {
