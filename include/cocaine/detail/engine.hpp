@@ -95,8 +95,8 @@ class engine_t {
         void
         on_termination(ev::timer&, int);
 
-        bool
-        handshake(const std::string& id, std::shared_ptr<io::channel<io::socket<io::local>>> channel);
+        void
+        handshake(const std::string& id, std::shared_ptr<io::channel<io::socket<io::local>>> channel) const;
 
         Json::Value
         get_info() const;

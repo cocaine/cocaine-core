@@ -187,17 +187,15 @@ engine_t::~engine_t() {
     BOOST_ASSERT(m_state == states::stopped);
 }
 
-bool
-engine_t::handshake(const std::string& id, std::shared_ptr<io::channel<io::socket<local>>> channel) {
+void
+engine_t::handshake(const std::string& id, std::shared_ptr<io::channel<io::socket<local>>> channel) const {
     std::lock_guard<std::mutex> lock(m_pool_mutex);
-
-    pool_map_t::iterator it = m_pool.find(id);
-    if(it != m_pool.end()) {
-        it->second->bind(channel);
-        return true;
+    auto it = m_pool.find(id);
+    if(it == m_pool.end()) {
+        throw cocaine::error_t("slave %s is unknown", id);
     }
 
-    return false;
+    it->second->bind(channel);
 }
 
 void

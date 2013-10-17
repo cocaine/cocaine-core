@@ -14,7 +14,7 @@ struct gateway_cleanup_t;
 template<typename T>
 class gateway_t {
     typedef typename T::medium_type medium_type;
-    typedef std::function<bool(const std::string&, std::shared_ptr<io::channel<T>>)> handshake_callback_t;
+    typedef std::function<void(const std::string&, std::shared_ptr<io::channel<T>>)> handshake_callback_t;
     typedef std::map<int, std::shared_ptr<io::channel<T>>> backlog_t;
 
     io::connector<io::acceptor<medium_type>> m_connector;

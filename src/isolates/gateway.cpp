@@ -71,9 +71,10 @@ gateway_t<T>::on_handshake(int fd, const io::message_t& message) {
     try {
         std::string id;
         message.as<io::rpc::handshake>(id);
-        if(m_handshake_callback(id, channel)) {
+        try {
+            m_handshake_callback(id, channel);
             m_log.debug("slave %s connected on fd %d", id, fd);
-        } else {
+        } catch (const cocaine::error_t&) {
             m_log.warn("disconnecting an unknown slave %s on fd %d", id, fd);
         }
     } catch(const std::system_error&) {
