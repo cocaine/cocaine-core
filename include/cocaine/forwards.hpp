@@ -113,6 +113,7 @@ namespace cocaine {
     }
 
     namespace isolate {
+        template<class>
         class gateway_t;
     }
 }

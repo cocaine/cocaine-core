@@ -53,7 +53,7 @@ class isolate_t {
     public:
         typedef isolate_t category_type;
 
-        std::unique_ptr<isolate::gateway_t> gateway;
+        std::unique_ptr<isolate::gateway_t<io::socket<io::local>>> gateway;
 
     public:
         virtual

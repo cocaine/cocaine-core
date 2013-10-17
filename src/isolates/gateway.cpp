@@ -9,7 +9,8 @@ using namespace std::placeholders;
 using namespace cocaine::engine;
 using namespace cocaine::isolate;
 
-gateway_t::gateway_t(io::reactor_t& reactor,
+template<typename T>
+gateway_t<T>::gateway_t(io::reactor_t& reactor,
                      const std::string& endpoint,
                      handshake_callback_t callback,
                      logging::log_t&& log) :
@@ -20,8 +21,9 @@ gateway_t::gateway_t(io::reactor_t& reactor,
     m_connector.bind(std::bind(&gateway_t::on_connection, this, std::ref(reactor), _1));
 }
 
+template<typename T>
 void
-gateway_t::on_connection(io::reactor_t& reactor, const std::shared_ptr<T>& socket) {
+gateway_t<T>::on_connection(io::reactor_t& reactor, const std::shared_ptr<T>& socket) {
     const int fd = socket->fd();
     m_log.debug("initiating a slave handshake on fd %d", fd);
 
@@ -37,8 +39,9 @@ gateway_t::on_connection(io::reactor_t& reactor, const std::shared_ptr<T>& socke
     m_backlog[fd] = channel;
 }
 
+template<typename T>
 void
-gateway_t::on_handshake(int fd, const io::message_t& message) {
+gateway_t<T>::on_handshake(int fd, const io::message_t& message) {
     auto it = m_backlog.find(fd);
     BOOST_ASSERT(it != m_backlog.end());
     std::shared_ptr<io::channel<T>> channel = std::move(it->second);
@@ -57,8 +60,13 @@ gateway_t::on_handshake(int fd, const io::message_t& message) {
     }
 }
 
+template<typename T>
 void
-gateway_t::on_disconnect(int fd, const std::error_code& ec) {
+gateway_t<T>::on_disconnect(int fd, const std::error_code& ec) {
     m_log.info("slave has disconnected during the handshake on fd %d - [%d] %s", fd, ec.value(), ec.message());
     m_backlog.erase(fd);
 }
+
+namespace cocaine { namespace isolate {
+template class gateway_t<io::socket<io::local>>;
+} }
