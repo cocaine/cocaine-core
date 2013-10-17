@@ -8,6 +8,9 @@
 
 namespace cocaine { namespace isolate {
 
+template<class T>
+struct gateway_cleanup_t;
+
 template<typename T>
 class gateway_t {
     typedef typename T::medium_type medium_type;
@@ -15,7 +18,8 @@ class gateway_t {
     typedef std::map<int, std::shared_ptr<io::channel<T>>> backlog_t;
 
     io::connector<io::acceptor<medium_type>> m_connector;
-    handshake_callback_t m_handshake_callback;
+    const std::string m_endpoint;
+    const handshake_callback_t m_handshake_callback;
     backlog_t m_backlog;
     logging::log_t m_log;
 public:
@@ -23,6 +27,7 @@ public:
               const std::string& endpoint,
               handshake_callback_t callback,
               logging::log_t&& log);
+   ~gateway_t();
 
 protected:
     void

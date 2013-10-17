@@ -185,8 +185,6 @@ engine_t::engine_t(context_t& context,
 
 engine_t::~engine_t() {
     BOOST_ASSERT(m_state == states::stopped);
-    //!@todo: Isn't the socket class itself have to clean up?
-    boost::filesystem::remove(m_manifest.endpoint);
 }
 
 bool

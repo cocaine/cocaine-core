@@ -1,8 +1,23 @@
+#include <boost/filesystem.hpp>
+
 #include "cocaine/detail/engine.hpp"
 #include "cocaine/detail/engine/control.hpp"
 #include "cocaine/detail/ignore.hpp"
 #include "cocaine/detail/isolates/gateway.hpp"
 #include "cocaine/messages.hpp"
+
+namespace cocaine { namespace isolate {
+
+template<>
+struct gateway_cleanup_t<io::socket<io::local>> {
+    static
+    void
+    execute(const std::string& endpoint) {
+        boost::filesystem::remove(endpoint);
+    }
+};
+
+} }
 
 using namespace std::placeholders;
 
@@ -15,10 +30,16 @@ gateway_t<T>::gateway_t(io::reactor_t& reactor,
                      handshake_callback_t callback,
                      logging::log_t&& log) :
     m_connector(reactor, endpoint),
+    m_endpoint(endpoint),
     m_handshake_callback(callback),
     m_log(std::move(log))
 {
     m_connector.bind(std::bind(&gateway_t::on_connection, this, std::ref(reactor), _1));
+}
+
+template<typename T>
+gateway_t<T>::~gateway_t() {
+    gateway_cleanup_t<T>::execute(m_endpoint);
 }
 
 template<typename T>
