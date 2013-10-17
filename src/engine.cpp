@@ -144,7 +144,8 @@ engine_t::~engine_t() {
     boost::filesystem::remove(m_manifest.endpoint);
 }
 
-bool engine_t::handshake(const std::string& id, std::shared_ptr<io::channel<io::socket<local>>> channel) {
+bool
+engine_t::handshake(const std::string& id, std::shared_ptr<io::channel<io::socket<local>>> channel) {
     std::lock_guard<std::mutex> lock(m_pool_mutex);
 
     pool_map_t::iterator it = m_pool.find(id);

@@ -179,7 +179,7 @@ class slave_t {
 
         // I/O channel
 
-        //!@todo: I think there is no other way to make this injectable except dynamic polymorphism.
+        //!@todo: It can be movable!
         std::shared_ptr<io::channel<io::socket<io::local>>> m_channel;
 
         // Active sessions
