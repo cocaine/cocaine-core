@@ -1,5 +1,7 @@
 #pragma once
 
+#include <unordered_map>
+
 #include "cocaine/asio/acceptor.hpp"
 #include "cocaine/asio/connector.hpp"
 #include "cocaine/asio/local.hpp"
@@ -15,7 +17,7 @@ template<typename T>
 class gateway_t {
     typedef typename T::medium_type medium_type;
     typedef std::function<void(const std::string&, std::shared_ptr<io::channel<T>>)> handshake_callback_t;
-    typedef std::map<int, std::shared_ptr<io::channel<T>>> backlog_t;
+    typedef std::unordered_map<int, std::shared_ptr<io::channel<T>>> backlog_t;
 
     io::connector<io::acceptor<medium_type>> m_connector;
     const std::string m_endpoint;

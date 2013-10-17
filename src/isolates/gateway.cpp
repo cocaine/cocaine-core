@@ -17,7 +17,7 @@ struct gateway_cleanup_t<io::socket<io::local>> {
     }
 };
 
-} }
+} } // namespace cocaine::isolate
 
 using namespace std::placeholders;
 
@@ -89,6 +89,7 @@ gateway_t<T>::on_disconnect(int fd, const std::error_code& ec) {
     m_backlog.erase(fd);
 }
 
+//!@note: Template definition.
 namespace cocaine { namespace isolate {
 template class gateway_t<io::socket<io::local>>;
-} }
+} } // namespace cocaine::isolate
