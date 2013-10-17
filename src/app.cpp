@@ -199,7 +199,7 @@ app_t::start() {
     m_drivers.swap(drivers);
 
     // Start the engine thread.
-    m_engine_thread = std::move(std::thread(std::bind(&engine_t::run, m_engine.get())));
+    m_engine_thread = std::move(std::thread(&engine_t::run, m_engine.get()));
 
     COCAINE_LOG_DEBUG(m_log, "starting the invocation service");
 
