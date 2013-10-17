@@ -101,6 +101,51 @@ private:
 
 }
 
+namespace {
+
+struct load {
+    template<class T>
+    bool
+    operator()(const T& lhs, const T& rhs) const {
+        return lhs.second->load() < rhs.second->load();
+    }
+};
+
+struct available {
+    template<class T>
+    bool
+    operator()(const T& slave) const {
+        return slave.second->active() && slave.second->load() < max;
+    }
+
+    const size_t max;
+};
+
+template<class It, class Compare, class Predicate>
+inline
+It
+min_element_if(It first, It last, Compare compare, Predicate predicate) {
+    while(first != last && !predicate(*first)) {
+        ++first;
+    }
+
+    if(first == last) {
+        return last;
+    }
+
+    It result = first;
+
+    while(++first != last) {
+        if(predicate(*first) && compare(*first, *result)) {
+            result = first;
+        }
+    }
+
+    return result;
+}
+
+}
+
 engine_t::engine_t(context_t& context,
                    const std::shared_ptr<reactor_t>& reactor,
                    const std::shared_ptr<io::socket<io::local>> control,
@@ -308,51 +353,6 @@ Json::Value engine_t::get_info() const {
 void engine_t::terminate() {
     std::lock_guard<std::mutex> lock(m_pool_mutex);
     migrate(states::stopping);
-}
-
-namespace {
-
-struct load {
-    template<class T>
-    bool
-    operator()(const T& lhs, const T& rhs) const {
-        return lhs.second->load() < rhs.second->load();
-    }
-};
-
-struct available {
-    template<class T>
-    bool
-    operator()(const T& slave) const {
-        return slave.second->active() && slave.second->load() < max;
-    }
-
-    const size_t max;
-};
-
-template<class It, class Compare, class Predicate>
-inline
-It
-min_element_if(It first, It last, Compare compare, Predicate predicate) {
-    while(first != last && !predicate(*first)) {
-        ++first;
-    }
-
-    if(first == last) {
-        return last;
-    }
-
-    It result = first;
-
-    while(++first != last) {
-        if(predicate(*first) && compare(*first, *result)) {
-            result = first;
-        }
-    }
-
-    return result;
-}
-
 }
 
 void
