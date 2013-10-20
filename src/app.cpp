@@ -60,59 +60,101 @@ namespace fs = boost::filesystem;
 struct app_t::service_t:
     public dispatch_t
 {
-    struct enqueue_slot_t:
-        public slot_concept_t
+    struct streaming_service_t:
+        public dispatch_t
     {
-        enqueue_slot_t(app_t::service_t& self):
-            slot_concept_t("enqueue"),
-            m_self(self)
+        streaming_service_t(context_t& context, const std::string& name, const api::stream_ptr_t& d):
+            dispatch_t(context, name),
+            downstream(d)
+        { }
+
+        void
+        write(const std::string& chunk) {
+            downstream->write(chunk.data(), chunk.size());
+        }
+
+        void
+        close() {
+            downstream->close();
+        }
+
+    private:
+        const api::stream_ptr_t downstream;
+    };
+
+    struct enqueue_slot_t:
+        public basic_slot<io::app::enqueue>
+    {
+        enqueue_slot_t(app_t::service_t& self_):
+            self(self_)
         { }
 
         virtual
-        void
+        std::shared_ptr<dispatch_t>
         operator()(const msgpack::object& unpacked, const api::stream_ptr_t& upstream) {
-            io::detail::invoke<event_traits<app::enqueue>::tuple_type>::apply(
-                boost::bind(&service_t::enqueue, &m_self, upstream, _1, _2, _3),
+            return io::detail::invoke<event_traits<app::enqueue>::tuple_type>::apply(
+                boost::bind(&service_t::enqueue, &self, upstream, _1, _2),
                 unpacked
             );
         }
 
     private:
-        app_t::service_t& m_self;
+        app_t::service_t& self;
     };
 
-    service_t(context_t& context, const std::string& name, app_t& app):
-        dispatch_t(context, cocaine::format("service/%1%", name)),
-        m_app(app)
+    struct write_slot_t:
+        public basic_slot<rpc::chunk>
     {
-        on<app::enqueue>(std::make_shared<enqueue_slot_t>(*this));
-        on<app::info>("info", std::bind(&app_t::info, std::ref(m_app)));
-    }
+        write_slot_t(const std::shared_ptr<streaming_service_t>& self_):
+            self(self_)
+        { }
 
-private:
-    void
-    enqueue(const api::stream_ptr_t& upstream, const std::string& event, const std::string& blob, const std::string& tag) {
-        api::stream_ptr_t downstream;
+        virtual
+        std::shared_ptr<dispatch_t>
+        operator()(const msgpack::object& unpacked, const api::stream_ptr_t& /* upstream */) {
+            io::detail::invoke<event_traits<rpc::chunk>::tuple_type>::apply(
+                boost::bind(&streaming_service_t::write, self.get(), _1),
+                unpacked
+            );
 
-        try {
-            if(tag.empty()) {
-                downstream = m_app.enqueue(api::event_t(event), upstream);
-            } else {
-                downstream = m_app.enqueue(api::event_t(event), upstream, tag);
-            }
-        } catch(const cocaine::error_t& e) {
-            upstream->error(resource_error, e.what());
-            upstream->close();
-
-            return;
+            return self;
         }
 
-        downstream->write(blob.data(), blob.size());
-        downstream->close();
+    private:
+        const std::shared_ptr<streaming_service_t> self;
+    };
+
+    service_t(context_t& context_, const std::string& name_, app_t& app_):
+        dispatch_t(context_, cocaine::format("service/%1%", name_)),
+        context(context_),
+        app(app_)
+    {
+        on<app::enqueue>(std::make_shared<enqueue_slot_t>(*this));
+        on<app::info>(std::bind(&app_t::info, std::ref(app)));
     }
 
 private:
-    app_t& m_app;
+    std::shared_ptr<dispatch_t>
+    enqueue(const api::stream_ptr_t& upstream, const std::string& event, const std::string& tag) {
+        api::stream_ptr_t downstream;
+
+        if(tag.empty()) {
+            downstream = app.enqueue(api::event_t(event), upstream);
+        } else {
+            downstream = app.enqueue(api::event_t(event), upstream, tag);
+        }
+
+        auto service = std::make_shared<streaming_service_t>(context, name(), downstream);
+
+        service->on<rpc::chunk>(std::make_shared<write_slot_t>(service));
+        service->on<rpc::choke>(std::bind(&streaming_service_t::close, service));
+
+        return service;
+    }
+
+private:
+    context_t& context;
+    app_t& app;
 };
 
 app_t::app_t(context_t& context, const std::string& name, const std::string& profile):
@@ -131,6 +173,25 @@ app_t::app_t(context_t& context, const std::string& name, const std::string& pro
     if(m_manifest->source() != sources::cache) {
         isolate->spool();
     }
+
+    std::shared_ptr<io::socket<local>> lhs, rhs;
+
+    // Create the engine control sockets.
+    std::tie(lhs, rhs) = io::link<local>();
+
+    m_reactor = std::make_unique<reactor_t>();
+    m_engine_control = std::make_unique<channel<io::socket<local>>>(*m_reactor, lhs);
+
+    try {
+        m_engine.reset(new engine_t(m_context, std::make_shared<reactor_t>(), *m_manifest, *m_profile, rhs));
+    } catch(const std::system_error& e) {
+        throw cocaine::error_t(
+            "unable to initialize the engine - %s - [%d] %s",
+            e.what(),
+            e.code().value(),
+            e.code().message()
+        );
+    }
 }
 
 app_t::~app_t() {
@@ -141,7 +202,6 @@ void
 app_t::start() {
     COCAINE_LOG_INFO(m_log, "starting the engine");
 
-    auto reactor = std::make_shared<reactor_t>();
     auto drivers = driver_map_t();
 
     if(!m_manifest->drivers.empty()) {
@@ -167,7 +227,7 @@ app_t::start() {
                 driver = m_context.get<api::driver_t>(
                     it->second.type,
                     m_context,
-                    *reactor,
+                    m_engine->reactor(),
                     *this,
                     name,
                     it->second.args
@@ -180,25 +240,6 @@ app_t::start() {
 
             drivers[it->first] = std::move(driver);
         }
-    }
-
-    std::shared_ptr<io::socket<local>> lhs, rhs;
-
-    // Create the engine control sockets.
-    std::tie(lhs, rhs) = io::link<local>();
-
-    m_reactor = std::make_unique<reactor_t>();
-    m_engine_control = std::make_unique<channel<io::socket<local>>>(*m_reactor, lhs);
-
-    try {
-        m_engine.reset(new engine_t(m_context, reactor, *m_manifest, *m_profile, rhs));
-    } catch(const std::system_error& e) {
-        throw cocaine::error_t(
-            "unable to initialize the engine - %s - [%d] %s",
-            e.what(),
-            e.code().value(),
-            e.code().message()
-        );
     }
 
     // We can safely swap the current driver set now.
