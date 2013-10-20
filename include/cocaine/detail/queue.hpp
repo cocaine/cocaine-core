@@ -130,8 +130,6 @@ protected:
 
 namespace cocaine { namespace engine {
 
-//typedef thread_safe_queue_t<std::shared_ptr<session_t>> session_queue_t;
-
 class session_queue_t : public thread_safe_queue_t<std::shared_ptr<session_t>> {
 public:
     session_queue_t(size_type max = std::numeric_limits<size_type>::max()) :

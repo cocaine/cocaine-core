@@ -521,18 +521,16 @@ slave_t::pump() {
     session_queue_t::value_type session;
 
     while(!m_queue.empty()) {
-        {
-            std::lock_guard<std::mutex> guard(m_mutex);
+        std::unique_lock<std::mutex> guard(m_mutex);
 
-            if(m_queue.empty() || m_sessions.size() >= m_profile.concurrency) {
-                break;
-            }
-
-            // Move out a new session from the queue. Cannot throw, because of mutex.
-            session = std::move(m_queue.pop());
+        if(m_queue.empty() || m_sessions.size() >= m_profile.concurrency) {
+            break;
         }
 
-        assign(session);
+        if (m_queue.pop(session)) {
+            guard.unlock();
+            assign(session);
+        }
     }
 
     if(m_sessions.empty() && m_profile.idle_timeout) {
