@@ -29,21 +29,24 @@ namespace cocaine { namespace io {
 
 // Deferred slot
 
-template<class R, class Sequence>
+template<class R, class Event>
 struct deferred_slot:
-    public function_slot<R, Sequence>
+    public function_slot<R, Event>
 {
-    typedef function_slot<R, Sequence> base_type;
-    typedef typename base_type::callable_type callable_type;
+    typedef function_slot<R, Event> parent_type;
+    typedef typename parent_type::callable_type callable_type;
 
-    deferred_slot(const std::string& name, callable_type callable):
-        base_type(name, callable)
+    deferred_slot(callable_type callable):
+        parent_type(callable)
     { }
 
     virtual
-    void
+    std::shared_ptr<dispatch_t>
     operator()(const msgpack::object& unpacked, const api::stream_ptr_t& upstream) {
         this->call(unpacked).attach(upstream);
+
+        // Return an empty protocol dispatch.
+        return std::shared_ptr<dispatch_t>();
     }
 };
 

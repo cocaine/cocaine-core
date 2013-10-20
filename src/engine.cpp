@@ -147,7 +147,6 @@ min_element_if(It first, It last, Compare compare, Predicate predicate) {
 }
 
 engine_t::engine_t(context_t& context,
-                   const std::shared_ptr<reactor_t>& reactor,
                    const std::shared_ptr<io::socket<io::local>> control,
                    const manifest_t& manifest,
                    const profile_t& profile):
@@ -156,8 +155,8 @@ engine_t::engine_t(context_t& context,
     m_manifest(manifest),
     m_profile(profile),
     m_state(states::stopped),
-    m_reactor(reactor),
-    m_control_channel(*reactor, control),
+    m_reactor(new io::reactor_t()),
+    m_control_channel(*m_reactor, control),
     m_notification(new ev::async(m_reactor->native())),
     m_termination_timer(new ev::timer(m_reactor->native())),
     m_next_id(1)
@@ -424,7 +423,13 @@ engine_t::balance() {
                 std::make_shared<slave_t>(m_context, *m_reactor, m_manifest, m_profile, id, *this)
             ));
         } catch(const std::system_error& e) {
+            COCAINE_LOG_ERROR(m_log, "unable to spawn more slaves - [%d] %s", e.code().value(), e.code().message());
+            break;
+        } catch(const std::exception& e) {
             COCAINE_LOG_ERROR(m_log, "unable to spawn more slaves - %s", e.what());
+            break;
+        } catch(...) {
+            COCAINE_LOG_ERROR(m_log, "unable to spawn more slaves - unknown exception");
             break;
         }
     }

@@ -36,44 +36,36 @@ dispatch_t::~dispatch_t() {
     // Empty.
 }
 
-void
+std::shared_ptr<dispatch_t>
 dispatch_t::invoke(const io::message_t& message, const api::stream_ptr_t& upstream) const {
     slot_map_t::mapped_type slot;
 
     {
-        std::unique_lock<std::mutex> lock(m_mutex);
+        std::lock_guard<std::mutex> guard(m_mutex);
 
         auto it = m_slots.find(message.id());
 
         if(it == m_slots.end()) {
             COCAINE_LOG_WARNING(m_log, "dropping an unknown type %d: %s message", message.id(), message.args());
 
-            lock.unlock();
-
-            upstream->error(invocation_error, "unknown message type");
-            upstream->close();
-
-            return;
+            // TODO: COCAINE-82 changes this to a 'client' error category.
+            throw cocaine::error_t("unknown message type");
         }
 
+        // NOTE: The slot pointer is copied here so that the handling code could unregister the slot
+        // via dispatch_t::forget() without pulling the object from underneath itself.
         slot = it->second;
     }
 
     COCAINE_LOG_DEBUG(m_log, "processing type %d message using slot '%s'", message.id(), slot->name());
 
     try {
-        (*slot)(message.args(), upstream);
+        return (*slot)(message.args(), upstream);
     } catch(const std::exception& e) {
-        COCAINE_LOG_ERROR(
-            m_log,
-            "unable to process type %d message using slot '%s' - %s",
-            message.id(),
-            slot->name(),
-            e.what()
-        );
+        COCAINE_LOG_ERROR(m_log, "unable to process type %d message using slot '%s' - %s", message.id(), slot->name(), e.what());
 
-        upstream->error(invocation_error, e.what());
-        upstream->close();
+        // TODO: COCAINE-82 changes this to rethrow with a 'server' error category.
+        throw;
     }
 }
 

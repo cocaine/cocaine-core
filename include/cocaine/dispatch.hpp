@@ -30,6 +30,20 @@
 
 namespace cocaine {
 
+namespace detail {
+
+template<class F>
+struct is_slot:
+    public std::false_type
+{ };
+
+template<class F>
+struct is_slot<std::shared_ptr<F>>:
+    public std::is_base_of<slot_concept_t, F>
+{ };
+
+}
+
 class dispatch_t {
     COCAINE_DECLARE_NONCOPYABLE(dispatch_t)
 
@@ -41,18 +55,18 @@ class dispatch_t {
 
         template<class Event, class F>
         void
-        on(const std::string& name, F callable);
+        on(const F& callable, typename std::enable_if<!detail::is_slot<F>::value>::type* = nullptr);
 
         template<class Event>
         void
-        on(std::shared_ptr<slot_concept_t> ptr);
+        on(const std::shared_ptr<detail::slot_concept_t>& ptr);
 
         template<class Event>
         void
         forget();
 
     public:
-        void
+        std::shared_ptr<dispatch_t>
         invoke(const io::message_t& message, const api::stream_ptr_t& upstream) const;
 
         typedef std::map<int, std::string> dispatch_map_t;
@@ -71,7 +85,7 @@ class dispatch_t {
 
         typedef std::map<
             int,
-            std::shared_ptr<slot_concept_t>
+            std::shared_ptr<detail::slot_concept_t>
         > slot_map_t;
 
         slot_map_t m_slots;
@@ -86,38 +100,37 @@ class dispatch_t {
 namespace detail {
     template<class R>
     struct select {
-        template<class Sequence>
+        template<class Event>
         struct apply {
-            typedef io::blocking_slot<R, Sequence> type;
+            typedef io::blocking_slot<R, Event> type;
         };
     };
 
     template<class R>
     struct select<deferred<R>> {
-        template<class Sequence>
+        template<class Event>
         struct apply {
-            typedef io::deferred_slot<deferred<R>, Sequence> type;
+            typedef io::deferred_slot<deferred<R>, Event> type;
         };
     };
 }
 
 template<class Event, class F>
 void
-dispatch_t::on(const std::string& name, F callable) {
+dispatch_t::on(const F& callable, typename std::enable_if<!detail::is_slot<F>::value>::type*) {
     typedef typename io::detail::result_of<F>::type result_type;
-    typedef typename io::event_traits<Event>::tuple_type tuple_type;
 
     typedef typename boost::mpl::apply<
         detail::select<result_type>,
-        tuple_type
+        Event
     >::type slot_type;
 
-    on<Event>(std::make_shared<slot_type>(name, callable));
+    on<Event>(std::make_shared<slot_type>(callable));
 }
 
 template<class Event>
 void
-dispatch_t::on(std::shared_ptr<slot_concept_t> ptr) {
+dispatch_t::on(const std::shared_ptr<detail::slot_concept_t>& ptr) {
     const int id = io::event_traits<Event>::id;
 
     std::lock_guard<std::mutex> guard(m_mutex);

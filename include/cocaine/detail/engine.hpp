@@ -58,7 +58,6 @@ class engine_t {
 
     public:
         engine_t(context_t& context,
-                 const std::shared_ptr<io::reactor_t>& reactor,
                  const std::shared_ptr<io::socket<io::local>> control,
                  const manifest_t& manifest,
                  const profile_t& profile);
@@ -84,6 +83,12 @@ class engine_t {
 
         void
         erase(const std::string& id, int code, const std::string& reason);
+
+        // App access
+        io::reactor_t&
+        reactor() {
+            return *m_reactor;
+        }
 
     private:
         void

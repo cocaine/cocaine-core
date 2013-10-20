@@ -27,20 +27,20 @@ namespace cocaine { namespace io {
 
 // Blocking slot
 
-template<class R, class Sequence>
+template<class R, class Event>
 struct blocking_slot:
-    public function_slot<R, Sequence>
+    public function_slot<R, Event>
 {
-    typedef function_slot<R, Sequence> base_type;
-    typedef typename base_type::callable_type callable_type;
+    typedef function_slot<R, Event> parent_type;
+    typedef typename parent_type::callable_type callable_type;
 
-    blocking_slot(const std::string& name, callable_type callable):
-        base_type(name, callable),
+    blocking_slot(callable_type callable):
+        parent_type(callable),
         m_packer(m_buffer)
     { }
 
     virtual
-    void
+    std::shared_ptr<dispatch_t>
     operator()(const msgpack::object& unpacked, const api::stream_ptr_t& upstream) {
         type_traits<R>::pack(m_packer, this->call(unpacked));
 
@@ -48,6 +48,9 @@ struct blocking_slot:
         upstream->close();
 
         m_buffer.clear();
+
+        // Return an empty protocol dispatch.
+        return std::shared_ptr<dispatch_t>();
     }
 
 private:
@@ -57,24 +60,27 @@ private:
 
 // Blocking slot specialization for void functions
 
-template<class Sequence>
-struct blocking_slot<void, Sequence>:
-    public function_slot<void, Sequence>
+template<class Event>
+struct blocking_slot<void, Event>:
+    public function_slot<void, Event>
 {
-    typedef function_slot<void, Sequence> base_type;
-    typedef typename base_type::callable_type callable_type;
+    typedef function_slot<void, Event> parent_type;
+    typedef typename parent_type::callable_type callable_type;
 
-    blocking_slot(const std::string& name, callable_type callable):
-        base_type(name, callable)
+    blocking_slot(callable_type callable):
+        parent_type(callable)
     { }
 
     virtual
-    void
+    std::shared_ptr<dispatch_t>
     operator()(const msgpack::object& unpacked, const api::stream_ptr_t& upstream) {
         this->call(unpacked);
 
         // This is needed so that service clients could detect operation completion.
         upstream->close();
+
+        // Return an empty protocol dispatch.
+        return std::shared_ptr<dispatch_t>();
     }
 };
 

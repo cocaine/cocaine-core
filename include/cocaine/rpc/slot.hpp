@@ -27,6 +27,10 @@
 
 namespace cocaine {
 
+class dispatch_t;
+
+namespace detail {
+
 // Slot basics
 
 struct slot_concept_t {
@@ -40,7 +44,7 @@ struct slot_concept_t {
     }
 
     virtual
-    void
+    std::shared_ptr<dispatch_t>
     operator()(const msgpack::object& unpacked, const api::stream_ptr_t& upstream) = 0;
 
 public:
@@ -51,6 +55,19 @@ public:
 
 private:
     const std::string m_name;
+};
+
+}
+
+template<class Event>
+struct basic_slot:
+    public detail::slot_concept_t
+{
+    typedef Event event_type;
+
+    basic_slot():
+        slot_concept_t(event_type::alias())
+    { }
 };
 
 } // namespace cocaine
