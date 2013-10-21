@@ -22,12 +22,3 @@
 #include "cocaine/detail/session.hpp"
 
 using namespace cocaine::engine;
-
-void
-session_queue_t::push(const_reference session) {
-    if(session->event.policy.urgent) {
-        emplace_front(session);
-    } else {
-        emplace_back(session);
-    }
-}

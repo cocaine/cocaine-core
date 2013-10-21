@@ -82,7 +82,8 @@ engine_t::engine_t(context_t& context,
     m_reactor(reactor),
     m_notification(new ev::async(m_reactor->native())),
     m_termination_timer(new ev::timer(m_reactor->native())),
-    m_next_id(1)
+    m_next_id(1),
+    m_queue(profile.queue_limit)
 {
     m_notification->set<engine_t, &engine_t::on_notification>(this);
     m_notification->start();
@@ -141,15 +142,7 @@ engine_t::enqueue(const api::event_t& event, const std::shared_ptr<api::stream_t
         upstream
     );
 
-    {
-        std::lock_guard<session_queue_t> queue_guard(m_queue);
-
-        if(m_profile.queue_limit > 0 &&
-           m_queue.size() >= m_profile.queue_limit)
-        {
-            throw cocaine::error_t("the queue is full");
-        }
-
+    if(m_profile.queue_limit > 0) {
         m_queue.push(session);
     }
 
@@ -380,10 +373,7 @@ engine_t::on_notification(ev::async&, int) {
 
 void
 engine_t::on_termination(ev::timer&, int) {
-    std::lock_guard<session_queue_t> queue_guard(m_queue);
-
     COCAINE_LOG_WARNING(m_log, "forcing the engine termination");
-
     stop();
 }
 
@@ -437,8 +427,11 @@ engine_t::pump() {
     session_queue_t::value_type session;
 
     while(!m_queue.empty()) {
-        std::lock_guard<std::mutex> pool_guard(m_pool_mutex);
+        if(!m_queue.pop(session)) {
+            return;
+        }
 
+        std::lock_guard<std::mutex> pool_guard(m_pool_mutex);
         const auto it = min_element_if(m_pool.begin(), m_pool.end(), load(), available {
             m_profile.concurrency
         });
@@ -447,22 +440,6 @@ engine_t::pump() {
             return;
         }
 
-        {
-            std::lock_guard<session_queue_t> queue_guard(m_queue);
-
-            if(m_queue.empty()) {
-                return;
-            }
-
-            // Move out a new session from the queue.
-            session = std::move(m_queue.front());
-
-            // Destroy an empty session husk.
-            m_queue.pop_front();
-        }
-
-        // Process the queue head outside the lock, because it might take some considerable amount
-        // of time if the session has expired and there's some heavy-lifting in the error handler.
         it->second->assign(session);
     }
 }
@@ -471,8 +448,9 @@ void
 engine_t::balance() {
     std::lock_guard<std::mutex> pool_guard(m_pool_mutex);
 
+    const session_queue_t::size_type queue_size = m_queue.size();
     if(m_pool.size() >= m_profile.pool_limit ||
-       m_pool.size() * m_profile.grow_threshold >= m_queue.size())
+       m_pool.size() * m_profile.grow_threshold >= queue_size)
     {
         return;
     }
@@ -481,7 +459,7 @@ engine_t::balance() {
         m_profile.pool_limit,
         std::max(
             1UL,
-            m_queue.size() / m_profile.grow_threshold
+            queue_size / m_profile.grow_threshold
         )
     );
 
@@ -519,26 +497,25 @@ engine_t::balance() {
 
 void
 engine_t::migrate(states target) {
-    std::lock_guard<session_queue_t> queue_guard(m_queue);
-
     m_state = target;
 
     if(!m_queue.empty()) {
+        auto queue_size = m_queue.size();
         COCAINE_LOG_DEBUG(
             m_log,
             "dropping %llu incomplete %s due to the engine state migration",
-            m_queue.size(),
-            m_queue.size() == 1 ? "session" : "sessions"
+            queue_size,
+            queue_size == 1 ? "session" : "sessions"
         );
 
         // Abort all the outstanding sessions.
+        std::shared_ptr<session_t> session;
         while(!m_queue.empty()) {
-            m_queue.front()->upstream->error(
-                resource_error,
-                "engine is shutting down"
-            );
-
-            m_queue.pop_front();
+            if (m_queue.pop(session)) {
+                session->upstream->error(resource_error, "engine is shutting down");
+            } else {
+                break;
+            }
         }
     }
 
