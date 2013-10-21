@@ -26,23 +26,25 @@
 #include "cocaine/rpc/slots/blocking.hpp"
 #include "cocaine/rpc/slots/deferred.hpp"
 
+#include "cocaine/rpc/tree.hpp"
+
 #include <boost/mpl/apply.hpp>
 
 namespace cocaine {
 
-namespace detail {
+namespace aux {
 
-template<class F>
+template<class T>
 struct is_slot:
     public std::false_type
 { };
 
-template<class F>
-struct is_slot<std::shared_ptr<F>>:
-    public std::is_base_of<slot_concept_t, F>
+template<class T>
+struct is_slot<std::shared_ptr<T>>:
+    public std::is_base_of<io::detail::slot_concept_t, T>
 { };
 
-}
+} // namespace aux
 
 class dispatch_t {
     COCAINE_DECLARE_NONCOPYABLE(dispatch_t)
@@ -55,11 +57,11 @@ class dispatch_t {
 
         template<class Event, class F>
         void
-        on(const F& callable, typename std::enable_if<!detail::is_slot<F>::value>::type* = nullptr);
+        on(const F& callable, typename std::enable_if<!aux::is_slot<F>::value>::type* = nullptr);
 
         template<class Event>
         void
-        on(const std::shared_ptr<detail::slot_concept_t>& ptr);
+        on(const std::shared_ptr<io::detail::slot_concept_t>& ptr);
 
         template<class Event>
         void
@@ -69,10 +71,8 @@ class dispatch_t {
         std::shared_ptr<dispatch_t>
         invoke(const io::message_t& message, const api::stream_ptr_t& upstream) const;
 
-        typedef std::map<int, std::string> dispatch_map_t;
-
-        dispatch_map_t
-        map() const;
+        dispatch_tree_t
+        tree() const;
 
         int
         version() const;
@@ -85,7 +85,7 @@ class dispatch_t {
 
         typedef std::map<
             int,
-            std::shared_ptr<detail::slot_concept_t>
+            std::shared_ptr<io::detail::slot_concept_t>
         > slot_map_t;
 
         slot_map_t m_slots;
@@ -97,31 +97,33 @@ class dispatch_t {
         const std::string m_name;
 };
 
-namespace detail {
-    template<class R>
-    struct select {
-        template<class Event>
-        struct apply {
-            typedef io::blocking_slot<R, Event> type;
-        };
-    };
+namespace aux {
 
-    template<class R>
-    struct select<deferred<R>> {
-        template<class Event>
-        struct apply {
-            typedef io::deferred_slot<deferred<R>, Event> type;
-        };
+template<class R>
+struct select {
+    template<class Event>
+    struct apply {
+        typedef io::blocking_slot<R, Event> type;
     };
-}
+};
+
+template<class R>
+struct select<deferred<R>> {
+    template<class Event>
+    struct apply {
+        typedef io::deferred_slot<deferred<R>, Event> type;
+    };
+};
+
+} // namespace aux
 
 template<class Event, class F>
 void
-dispatch_t::on(const F& callable, typename std::enable_if<!detail::is_slot<F>::value>::type*) {
+dispatch_t::on(const F& callable, typename std::enable_if<!aux::is_slot<F>::value>::type*) {
     typedef typename io::detail::result_of<F>::type result_type;
 
     typedef typename boost::mpl::apply<
-        detail::select<result_type>,
+        aux::select<result_type>,
         Event
     >::type slot_type;
 
@@ -130,7 +132,7 @@ dispatch_t::on(const F& callable, typename std::enable_if<!detail::is_slot<F>::v
 
 template<class Event>
 void
-dispatch_t::on(const std::shared_ptr<detail::slot_concept_t>& ptr) {
+dispatch_t::on(const std::shared_ptr<io::detail::slot_concept_t>& ptr) {
     const int id = io::event_traits<Event>::id;
 
     std::lock_guard<std::mutex> guard(m_mutex);
