@@ -22,7 +22,6 @@
 #define COCAINE_ISOLATE_API_HPP
 
 #include "cocaine/common.hpp"
-#include "cocaine/detail/isolates/gateway.hpp"
 #include "cocaine/forwards.hpp"
 #include "cocaine/repository.hpp"
 
@@ -52,8 +51,6 @@ typedef std::map<std::string, std::string> string_map_t;
 class isolate_t {
     public:
         typedef isolate_t category_type;
-
-        std::unique_ptr<isolate::gateway_t<io::socket<io::local>>> gateway;
 
     public:
         virtual

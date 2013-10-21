@@ -162,6 +162,9 @@ class engine_t {
         // Spawning mutex.
         mutable std::mutex m_pool_mutex;
 
+        // Gateway
+        std::unique_ptr<isolate::gateway_t<io::socket<io::local>>> m_gateway;
+
         // NOTE: A strong isolate reference, keeping it here
         // avoids isolate destruction, as the factory stores
         // only weak references to the isolate instances.

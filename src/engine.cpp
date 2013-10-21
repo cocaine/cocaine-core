@@ -167,19 +167,18 @@ engine_t::engine_t(context_t& context,
     m_notification->set<engine_t, &engine_t::on_notification>(this);
     m_notification->start();
 
-    std::unique_ptr<isolate::gateway_t<io::socket<io::local>>> gateway(new isolate::gateway_t<io::socket<io::local>>(
+    m_gateway = std::make_unique<isolate::gateway_t<io::socket<io::local>>>(
         *m_reactor,
-        manifest.endpoint,
+        m_manifest.endpoint,
         std::bind(&engine_t::handshake, this, _1, _2),
         std::move(logging::log_t(context, cocaine::format("app/%s/gateway", manifest.name)))
-    ));
+    );
     m_isolate = m_context.get<api::isolate_t>(
         m_profile.isolate.type,
         m_context,
         m_manifest.name,
         m_profile.isolate.args
     );
-    m_isolate->gateway = std::move(gateway);
 }
 
 engine_t::~engine_t() {
