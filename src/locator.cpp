@@ -39,16 +39,19 @@
 
 #include "cocaine/rpc/channel.hpp"
 
+#include "cocaine/traits/tree.hpp"
 #include "cocaine/traits/tuple.hpp"
 
 using namespace cocaine;
+using namespace cocaine::io;
+
 using namespace std::placeholders;
 
 #include "routing.inl"
 #include "synchronization.inl"
 
-locator_t::locator_t(context_t& context, io::reactor_t& reactor):
-    dispatch_t(context, "service/locator"),
+locator_t::locator_t(context_t& context, reactor_t& reactor):
+    implementation<io::locator_tag>(context, "service/locator"),
     m_context(context),
     m_log(new logging::log_t(context, "service/locator")),
     m_reactor(reactor),
@@ -69,9 +72,9 @@ locator_t::locator_t(context_t& context, io::reactor_t& reactor):
         throw cocaine::error_t("unable to initialize the routing groups - %s", e.what());
     }
 
-    on<io::locator::resolve>("resolve", std::bind(&locator_t::resolve, this, _1));
-    on<io::locator::reports>("reports", std::bind(&locator_t::reports, this));
-    on<io::locator::refresh>("refresh", std::bind(&locator_t::refresh, this, _1));
+    on<io::locator::resolve>(std::bind(&locator_t::resolve, this, _1));
+    on<io::locator::reports>(std::bind(&locator_t::reports, this));
+    on<io::locator::refresh>(std::bind(&locator_t::refresh, this, _1));
 
     if(!m_context.config.network.ports) {
         return;
@@ -250,7 +253,7 @@ locator_t::attach(const std::string& name, std::unique_ptr<actor_t>&& service) {
     m_router->add_local(name);
 
     if(m_synchronizer) {
-        m_synchronizer->update();
+        m_synchronizer->announce();
     }
 }
 
@@ -286,7 +289,7 @@ locator_t::detach(const std::string& name) -> std::unique_ptr<actor_t> {
     m_router->remove_local(name);
 
     if(m_synchronizer) {
-        m_synchronizer->update();
+        m_synchronizer->announce();
     }
 
     return service;
@@ -354,7 +357,7 @@ locator_t::reports() const -> reports_result_type {
             });
         }
 
-        result[it->first] = make_tuple(source.channels, report);
+        result[it->first] = make_tuple(source.sessions, report);
     }
 
     return result;
@@ -526,13 +529,13 @@ struct deferred_erase_action {
 }
 
 void
-locator_t::on_message(const key_type& key, const io::message_t& message) {
+locator_t::on_message(const key_type& key, const message_t& message) {
     std::string uuid;
 
     std::tie(uuid, std::ignore, std::ignore) = key;
 
     switch(message.id()) {
-    case io::event_traits<io::rpc::chunk>::id: {
+    case event_traits<io::rpc::chunk>::id: {
         std::string chunk;
 
         message.as<io::rpc::chunk>(chunk);
@@ -552,8 +555,8 @@ locator_t::on_message(const key_type& key, const io::message_t& message) {
         }
     } break;
 
-    case io::event_traits<io::rpc::error>::id:
-    case io::event_traits<io::rpc::choke>::id: {
+    case event_traits<io::rpc::error>::id:
+    case event_traits<io::rpc::choke>::id: {
         COCAINE_LOG_INFO(m_log, "node '%s' has been shut down", uuid);
 
         auto removed = m_router->remove_remote(uuid);

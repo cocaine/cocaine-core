@@ -27,14 +27,13 @@
 
 namespace cocaine { namespace api {
 
-class formatter_t {
-    static const char* level_description[];
-
-public:
+struct formatter_t {
     typedef formatter_t category_type;
 
     virtual
-    ~formatter_t() {}
+    ~formatter_t() {
+        // Empty.
+    }
 
     template<typename... Args>
     std::string
@@ -62,6 +61,9 @@ protected:
     virtual
     const char*
     format_level(logging::priorities level) const;
+
+private:
+    static const char* level_description[];
 };
 
 template<>

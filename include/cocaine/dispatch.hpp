@@ -26,9 +26,27 @@
 #include "cocaine/rpc/slots/blocking.hpp"
 #include "cocaine/rpc/slots/deferred.hpp"
 
-#include <boost/mpl/apply.hpp>
+#include "cocaine/rpc/traverse.hpp"
+#include "cocaine/rpc/tree.hpp"
 
-namespace cocaine {
+#include <boost/mpl/apply.hpp>
+#include <boost/mpl/empty.hpp>
+
+namespace cocaine { namespace io {
+
+namespace aux {
+
+template<class T>
+struct is_slot:
+    public std::false_type
+{ };
+
+template<class T>
+struct is_slot<std::shared_ptr<T>>:
+    public std::is_base_of<detail::slot_concept_t, T>
+{ };
+
+} // namespace aux
 
 class dispatch_t {
     COCAINE_DECLARE_NONCOPYABLE(dispatch_t)
@@ -41,84 +59,85 @@ class dispatch_t {
 
         template<class Event, class F>
         void
-        on(const std::string& name, F callable);
+        on(const F& callable, typename std::enable_if<!aux::is_slot<F>::value>::type* = nullptr);
 
         template<class Event>
         void
-        on(std::shared_ptr<slot_concept_t> ptr);
+        on(const std::shared_ptr<detail::slot_concept_t>& ptr);
 
         template<class Event>
         void
         forget();
 
     public:
-        void
-        invoke(const io::message_t& message, const api::stream_ptr_t& upstream) const;
+        std::shared_ptr<dispatch_t>
+        invoke(const message_t& message, const api::stream_ptr_t& upstream) const;
 
-        typedef std::map<int, std::string> dispatch_map_t;
+        virtual
+        auto
+        protocol() const -> const dispatch_tree_t& = 0;
 
-        dispatch_map_t
-        map() const;
-
+        virtual
         int
-        version() const;
+        versions() const = 0;
 
         std::string
         name() const;
 
     private:
-        const std::unique_ptr<logging::log_t> m_log;
+        const std::unique_ptr<cocaine::logging::log_t> m_log;
 
         typedef std::map<
             int,
-            std::shared_ptr<slot_concept_t>
+            std::shared_ptr<detail::slot_concept_t>
         > slot_map_t;
 
         slot_map_t m_slots;
 
-        // It's mutable to enable invoke() and describe() to be const.
+        // It's mutable to enable invoke() to be const.
         mutable std::mutex m_mutex;
 
         // For actor's named threads feature.
         const std::string m_name;
 };
 
-namespace detail {
-    template<class R>
-    struct select {
-        template<class Sequence>
-        struct apply {
-            typedef io::blocking_slot<R, Sequence> type;
-        };
-    };
+namespace aux {
 
-    template<class R>
-    struct select<deferred<R>> {
-        template<class Sequence>
-        struct apply {
-            typedef io::deferred_slot<deferred<R>, Sequence> type;
-        };
+template<class R>
+struct select {
+    template<class Event>
+    struct apply {
+        typedef blocking_slot<R, Event> type;
     };
-}
+};
+
+template<class R>
+struct select<deferred<R>> {
+    template<class Event>
+    struct apply {
+        typedef deferred_slot<deferred<R>, Event> type;
+    };
+};
+
+} // namespace aux
 
 template<class Event, class F>
 void
-dispatch_t::on(const std::string& name, F callable) {
-    typedef typename io::detail::result_of<F>::type result_type;
-    typedef typename io::event_traits<Event>::tuple_type tuple_type;
+dispatch_t::on(const F& callable, typename std::enable_if<!aux::is_slot<F>::value>::type*) {
+    typedef typename detail::result_of<F>::type result_type;
 
     typedef typename boost::mpl::apply<
-        detail::select<result_type>,
-        tuple_type
+        aux::select<result_type>,
+        Event
     >::type slot_type;
 
-    on<Event>(std::make_shared<slot_type>(name, callable));
+    on<Event>(std::make_shared<slot_type>(callable));
 }
 
 template<class Event>
 void
-dispatch_t::on(std::shared_ptr<slot_concept_t> ptr) {
-    const int id = io::event_traits<Event>::id;
+dispatch_t::on(const std::shared_ptr<detail::slot_concept_t>& ptr) {
+    const int id = event_traits<Event>::id;
 
     std::lock_guard<std::mutex> guard(m_mutex);
 
@@ -133,8 +152,40 @@ template<class Event>
 void
 dispatch_t::forget() {
     std::lock_guard<std::mutex> guard(m_mutex);
-    m_slots.erase(io::event_traits<Event>::id);
+    m_slots.erase(event_traits<Event>::id);
 }
+
+} // namespace io
+
+template<class Tag>
+struct implementation:
+    public io::dispatch_t
+{
+    implementation(context_t& context, const std::string& name):
+        dispatch_t(context, name),
+        protograph(io::traverse<Tag>().get())
+    {
+        static_assert(
+            !boost::mpl::empty<typename io::protocol<Tag>::type>::value,
+            "protocol has no registered events"
+        );
+    }
+
+    virtual
+    auto
+    protocol() const -> const dispatch_tree_t& {
+        return protograph;
+    }
+
+    virtual
+    int
+    versions() const {
+        return io::protocol<Tag>::version::value;
+    }
+
+private:
+    const dispatch_tree_t protograph;
+};
 
 } // namespace cocaine
 

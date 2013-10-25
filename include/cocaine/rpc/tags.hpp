@@ -25,34 +25,48 @@
 
 namespace cocaine { namespace io {
 
+// Value tags
+
 template<class T>
 struct optional;
 
 template<class T, T Default>
 struct optional_with_default;
 
+// Protocol tags
+
+struct recursive_tag;
+
+struct app_tag;
+struct locator_tag;
+struct logging_tag;
+struct node_tag;
+struct rpc_tag;
+struct storage_tag;
+struct streaming_tag;
+
 namespace detail {
-    template<class T>
-    struct is_required<optional<T>>:
-        public std::false_type
-    { };
 
-    template<class T, T Default>
-    struct is_required<optional_with_default<T, Default>>:
-        public std::false_type
-    { };
+template<class T>
+struct is_required<optional<T>>:
+    public std::false_type
+{ };
 
-    template<class T>
-    struct unwrap_type<optional<T>> {
-        typedef T type;
-    };
+template<class T, T Default>
+struct is_required<optional_with_default<T, Default>>:
+    public std::false_type
+{ };
 
-    template<class T, T Default>
-    struct unwrap_type<optional_with_default<T, Default>> {
-        typedef T type;
-    };
-}
+template<class T>
+struct unwrap_type<optional<T>> {
+    typedef T type;
+};
 
-}} // namespace cocaine::io
+template<class T, T Default>
+struct unwrap_type<optional_with_default<T, Default>> {
+    typedef T type;
+};
+
+}}} // namespace cocaine::io::detail
 
 #endif

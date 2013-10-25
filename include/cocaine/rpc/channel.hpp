@@ -77,11 +77,15 @@ public:
 
     size_t
     footprint() const {
-        return rd->stream()->footprint() + wr->stream()->footprint();
+        if (rd->stream() && wr->stream()) {
+            return rd->stream()->footprint() + wr->stream()->footprint();
+        } else {
+            return 0;
+        }
     }
 
-    const std::unique_ptr<decoder<readable_stream<Socket>>> rd;
-    const std::unique_ptr<encoder<writable_stream<Socket>>> wr;
+    std::unique_ptr<decoder<readable_stream<Socket>>> rd;
+    std::unique_ptr<encoder<writable_stream<Socket>>> wr;
 
 private:
     std::shared_ptr<Socket> m_socket;
