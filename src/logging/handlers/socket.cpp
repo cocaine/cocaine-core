@@ -110,7 +110,6 @@ socket_t::socket_t(const Json::Value& args) :
 }
 
 void
-socket_t::emit(logging::priorities level, const std::string& message) {
-    UNUSED(level);
+socket_t::emit(logging::priorities /*level*/, const std::string& message) {
     handler->write(message.c_str(), message.size());
 }

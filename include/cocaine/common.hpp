@@ -53,15 +53,4 @@
 #include "cocaine/exceptions.hpp"
 #include "cocaine/forwards.hpp"
 
-#if defined(COCAINE_DEBUG)
-template<typename... Args>
-void
-make_unused(Args&&...) {}
-
-#define UNUSED(...) \
-    make_unused(__VA_ARGS__)
-#else
-#define UNUSED(...)
-#endif
-
 #endif

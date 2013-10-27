@@ -49,8 +49,7 @@ files_t::~files_t() {
 }
 
 void
-files_t::emit(logging::priorities priority, const std::string& message) {
-    UNUSED(priority);
+files_t::emit(logging::priorities /*priority*/, const std::string& message) {
     const std::string out = cocaine::format("%s\n", message);
     char* buffer = new char[out.size()];
     std::memcpy(buffer, out.data(), out.size());
