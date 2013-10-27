@@ -81,7 +81,7 @@ parse_log_item(const Json::Value &config, const std::string &default_type) {
     component.type = config.get("type", default_type).asString();
 
     const Json::Value::Members names(config.getMemberNames());
-    for (auto it = names.begin(); it != names.end(); ++it)
+    for(auto it = names.begin(); it != names.end(); ++it)
         component.args[*it] = config[*it];
 
     return component;

@@ -41,7 +41,7 @@ formatter_t::format(const std::string& message, logging::priorities level, loggi
 std::string
 formatter_t::format_time(const std::time_t& time) const {
     char mbstr[128];
-    if (std::strftime(mbstr, 128, "%c", std::localtime(&time))) {
+    if(std::strftime(mbstr, 128, "%c", std::localtime(&time))) {
         return std::string(mbstr);
     }
     return std::string("?");

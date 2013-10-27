@@ -49,7 +49,7 @@ msgpack_t::format_message(const log_property_map_t& properties) const {
     msgpack::packer<msgpack::sbuffer> packer(&buffer);
     pack_visitor<msgpack::sbuffer> visitor(&packer);
     packer.pack_map(properties.size());
-    for (auto it = properties.begin(); it != properties.end(); ++it) {
+    for(auto it = properties.begin(); it != properties.end(); ++it) {
         const std::string &name = it->first;
         const log_property_value_t& property = it->second;
         packer.pack(name);

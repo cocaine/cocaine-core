@@ -85,9 +85,9 @@ public:
     static
     socket_handler_t*
     get(const std::string& protocol) {
-        if (protocol == "tcp") {
+        if(protocol == "tcp") {
             return new socket_handler_impl_t<cocaine::io::tcp>;
-        } else if (protocol == "udp") {
+        } else if(protocol == "udp") {
             return new socket_handler_impl_t<cocaine::io::udp>;
         }
 
