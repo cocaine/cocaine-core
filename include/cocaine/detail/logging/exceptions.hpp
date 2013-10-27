@@ -18,7 +18,8 @@
     along with this program. If not, see <http://www.gnu.org/licenses/>.
 */
 
-#pragma once
+#ifndef COCAINE_DETAIL_LOGGING_EXCEPTIONS_HPP
+#define COCAINE_DETAIL_LOGGING_EXCEPTIONS_HPP
 
 #include <string>
 
@@ -32,7 +33,9 @@ public:
     template<typename... Args>
     error_t(const std::string& format, const Args&... args) :
         cocaine::error_t(cocaine::format("logging error - %s", format), args...)
-    {}
+    { }
 };
 
 } } // namespace cocaine::logging
+
+#endif

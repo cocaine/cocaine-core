@@ -29,7 +29,7 @@ class json_visitor : public boost::static_visitor<> {
 public:
     json_visitor(Json::Value& root) :
         root(root)
-    {}
+    { }
 
     template<typename P>
     void operator ()(const std::string& name, const P& property) {

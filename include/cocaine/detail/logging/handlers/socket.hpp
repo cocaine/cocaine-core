@@ -18,7 +18,8 @@
     along with this program. If not, see <http://www.gnu.org/licenses/>.
 */
 
-#pragma once
+#ifndef COCAINE_DETAIL_LOGGING_HANDLERS_SOCKET_HPP
+#define COCAINE_DETAIL_LOGGING_HANDLERS_SOCKET_HPP
 
 #include "cocaine/api/logging/handler.hpp"
 
@@ -36,3 +37,5 @@ public:
 };
 
 } } } // namespace cocaine::logging::handler
+
+#endif

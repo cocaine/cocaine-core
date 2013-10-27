@@ -18,7 +18,8 @@
     along with this program. If not, see <http://www.gnu.org/licenses/>.
 */
 
-#pragma once
+#ifndef COCAINE_API_LOGGING_FORMATTER_HPP
+#define COCAINE_API_LOGGING_FORMATTER_HPP
 
 #include "cocaine/repository.hpp"
 
@@ -48,7 +49,9 @@ struct formatter_t {
     format(const std::string& message, logging::priorities level, logging::log_property_map_t&& properties) const;
 
 protected:
-    formatter_t(const cocaine::formatter_config_t&) {}
+    formatter_t(const cocaine::formatter_config_t&) {
+        // Empty.
+    }
 
     virtual
     std::string
@@ -87,3 +90,5 @@ struct category_traits<formatter_t> {
 };
 
 } } // namespace cocaine::api
+
+#endif

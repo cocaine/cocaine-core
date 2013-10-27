@@ -30,7 +30,7 @@ class pack_visitor : public boost::static_visitor<> {
 public:
     pack_visitor(msgpack::packer<T>* packer) :
         m_packer(packer)
-    {}
+    { }
 
     template<typename P>
     void operator ()(const P& property) {

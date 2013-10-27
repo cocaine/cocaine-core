@@ -18,7 +18,8 @@
     along with this program. If not, see <http://www.gnu.org/licenses/>.
 */
 
-#pragma once
+#ifndef COCAINE_DETAIL_LOGGING_FORMATTERS_STRING_HPP
+#define COCAINE_DETAIL_LOGGING_FORMATTERS_STRING_HPP
 
 #include <string>
 #include <vector>
@@ -47,3 +48,5 @@ private:
 };
 
 } } } // namespace cocaine::logging::formatters
+
+#endif
