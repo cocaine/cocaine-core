@@ -74,6 +74,34 @@ struct log_t {
         m_logger.emit(level, m_source, message);
     }
 
+    template<typename... Args>
+    void debug(const std::string& format, const Args&... args) {
+        guard_emit(priorities::debug, format, args...);
+    }
+
+    template<typename... Args>
+    void info(const std::string& format, const Args&... args) {
+        guard_emit(priorities::info, format, args...);
+    }
+
+    template<typename... Args>
+    void warn(const std::string& format, const Args&... args) {
+        guard_emit(priorities::warning, format, args...);
+    }
+
+    template<typename... Args>
+    void error(const std::string& format, const Args&... args) {
+        guard_emit(priorities::error, format, args...);
+    }
+
+private:
+    template<typename... Args>
+    void guard_emit(priorities level, const std::string& format, const Args&... args) {
+        if(verbosity() >= level) {
+            emit(level, format, args...);
+        }
+    }
+
 private:
     logger_concept_t& m_logger;
 

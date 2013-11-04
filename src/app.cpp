@@ -93,7 +93,7 @@ struct app_t::service_t:
         std::shared_ptr<dispatch_t>
         operator()(const msgpack::object& unpacked, const api::stream_ptr_t& upstream) {
             return io::detail::invoke<event_traits<app::enqueue>::tuple_type>::apply(
-                boost::bind(&service_t::enqueue, &self, upstream, _1, _2),
+                boost::bind(&service_t::enqueue, &self, upstream, boost::arg<1>(), boost::arg<2>()),
                 unpacked
             );
         }
@@ -113,7 +113,7 @@ struct app_t::service_t:
         std::shared_ptr<dispatch_t>
         operator()(const msgpack::object& unpacked, const api::stream_ptr_t& /* upstream */) {
             io::detail::invoke<event_traits<rpc::chunk>::tuple_type>::apply(
-                boost::bind(&streaming_service_t::write, self.get(), _1),
+                boost::bind(&streaming_service_t::write, self.get(), boost::arg<1>()),
                 unpacked
             );
 
@@ -174,16 +174,10 @@ app_t::app_t(context_t& context, const std::string& name, const std::string& pro
         isolate->spool();
     }
 
-    std::shared_ptr<io::socket<local>> lhs, rhs;
-
-    // Create the engine control sockets.
-    std::tie(lhs, rhs) = io::link<local>();
-
-    m_reactor = std::make_unique<reactor_t>();
-    m_engine_control = std::make_unique<channel<io::socket<local>>>(*m_reactor, lhs);
-
     try {
-        m_engine.reset(new engine_t(m_context, std::make_shared<reactor_t>(), *m_manifest, *m_profile, rhs));
+        m_engine_control = std::make_unique<engine::control_t>();
+        auto engine_socket = m_engine_control->get_engine_socket();
+        m_engine.reset(new engine_t(m_context, engine_socket, *m_manifest, *m_profile));
     } catch(const std::system_error& e) {
         throw cocaine::error_t(
             "unable to initialize the engine - %s - [%d] %s",
@@ -242,11 +236,12 @@ app_t::start() {
         }
     }
 
+
     // We can safely swap the current driver set now.
     m_drivers.swap(drivers);
 
     // Start the engine thread.
-    m_thread.reset(new std::thread(std::bind(&engine_t::run, m_engine)));
+    m_engine_thread = std::move(std::thread(&engine_t::run, m_engine.get()));
 
     COCAINE_LOG_DEBUG(m_log, "starting the invocation service");
 
@@ -260,130 +255,6 @@ app_t::start() {
     COCAINE_LOG_INFO(m_log, "the engine has started");
 }
 
-namespace {
-    namespace detail {
-        template<class It, class End, typename... Args>
-        struct fold_impl {
-            typedef typename fold_impl<
-                typename boost::mpl::next<It>::type,
-                End,
-                Args...,
-                typename std::add_lvalue_reference<
-                    typename boost::mpl::deref<It>::type
-                >::type
-            >::type type;
-        };
-
-        template<class End, typename... Args>
-        struct fold_impl<End, End, Args...> {
-            typedef std::tuple<Args...> type;
-        };
-
-        template<class TupleType, int N = std::tuple_size<TupleType>::value>
-        struct unfold_impl {
-            template<class Event, typename... Args>
-            static inline
-            void
-            apply(const message_t& message,
-                  TupleType& tuple,
-                  Args&&... args)
-            {
-                unfold_impl<TupleType, N - 1>::template apply<Event>(
-                    message,
-                    tuple,
-                    std::get<N - 1>(tuple),
-                    std::forward<Args>(args)...
-                );
-            }
-        };
-
-        template<class TupleType>
-        struct unfold_impl<TupleType, 0> {
-            template<class Event, typename... Args>
-            static inline
-            void
-            apply(const message_t& message,
-                  TupleType& /* tuple */,
-                  Args&&... args)
-            {
-                message.as<Event>(std::forward<Args>(args)...);
-            }
-        };
-    }
-
-    template<class TypeList>
-    struct fold {
-        typedef typename detail::fold_impl<
-            typename boost::mpl::begin<TypeList>::type,
-            typename boost::mpl::end<TypeList>::type
-        >::type type;
-    };
-
-    template<class TupleType>
-    struct unfold {
-        template<class Event>
-        static inline
-        void
-        apply(const message_t& message,
-              TupleType& tuple)
-        {
-            return detail::unfold_impl<
-                TupleType
-            >::template apply<Event>(message, tuple);
-        }
-    };
-
-    template<class Event>
-    struct expect {
-        template<class>
-        struct result {
-            typedef void type;
-        };
-
-        template<typename... Args>
-        expect(reactor_t& reactor, Args&&... args):
-            m_reactor(reactor),
-            m_tuple(std::forward<Args>(args)...)
-        { }
-
-        expect(expect&& other):
-            m_reactor(other.m_reactor),
-            m_tuple(std::move(other.m_tuple))
-        { }
-
-        expect&
-        operator=(expect&& other) {
-            m_tuple = std::move(other.m_tuple);
-            return *this;
-        }
-
-        void
-        operator()(const message_t& message) {
-            if(message.id() == event_traits<Event>::id) {
-                unfold<tuple_type>::template apply<Event>(
-                    message,
-                    m_tuple
-                );
-
-                m_reactor.stop();
-            }
-        }
-
-        void
-        operator()(const std::error_code& ec) {
-            throw cocaine::error_t("i/o failure — [%d] %s", ec.value(), ec.message());
-        }
-
-    private:
-        typedef typename fold<
-            typename event_traits<Event>::tuple_type
-        >::type tuple_type;
-
-        reactor_t& m_reactor;
-        tuple_type m_tuple;
-    };
-}
-
 void
 app_t::stop() {
     COCAINE_LOG_INFO(m_log, "stopping the engine");
@@ -392,17 +263,8 @@ app_t::stop() {
         // Destroy the app service.
         m_context.detach(m_manifest->name);
     }
-
-    auto callback = expect<control::terminate>(*m_reactor);
-
-    m_engine_control->rd->bind(std::ref(callback), std::ref(callback));
-    m_engine_control->wr->write<control::terminate>(0UL);
-
-    // Blocks until the engine is stopped.
-    m_reactor->run();
-
-    m_thread->join();
-    m_thread.reset();
+    m_engine_control->make_request<io::control::terminate, io::control::terminate>()->invoke();
+    m_engine_thread.join();
 
     // NOTE: Stop the drivers, so that there won't be any open
     // sockets and so on while the engine is stopped.
@@ -419,20 +281,15 @@ Json::Value
 app_t::info() const {
     Json::Value info(Json::objectValue);
 
-    if(!m_thread) {
+    if(!m_engine_thread.joinable()) {
         info["error"] = "the engine is not active";
         return info;
     }
 
-    auto callback = expect<control::info>(*m_reactor, info);
-
-    m_engine_control->rd->bind(std::ref(callback), std::ref(callback));
-    m_engine_control->wr->write<control::report>(0UL);
-
     try {
         // Blocks until either the response or timeout happens.
-        m_reactor->run_with_timeout(defaults::control_timeout);
-    } catch(const cocaine::error_t& e) {
+        m_engine_control->make_request<io::control::info, io::control::report>(defaults::control_timeout)->invoke(info);
+    } catch(const cocaine::error_t&) {
         info["error"] = "the engine is unresponsive";
         return info;
     }

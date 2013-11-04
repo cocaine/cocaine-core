@@ -26,6 +26,7 @@
 #include "cocaine/api/isolate.hpp"
 
 #include "cocaine/detail/atomic.hpp"
+#include "cocaine/detail/engine/control.hpp"
 #include "cocaine/detail/queue.hpp"
 
 #include "json/json.h"
@@ -40,39 +41,6 @@ namespace ev {
 }
 
 namespace cocaine {
-
-namespace io {
-
-struct control_tag;
-
-namespace control {
-    struct report {
-        typedef control_tag tag;
-    };
-
-    struct info {
-        typedef control_tag tag;
-
-        typedef boost::mpl::list<
-            /* info */ Json::Value
-        > tuple_type;
-    };
-
-    struct terminate {
-        typedef control_tag tag;
-    };
-}
-
-template<>
-struct protocol<control_tag> {
-    typedef boost::mpl::list<
-        control::report,
-        control::info,
-        control::terminate
-    >::type type;
-};
-
-} // namespace io
 
 namespace engine {
 
@@ -90,10 +58,9 @@ class engine_t {
 
     public:
         engine_t(context_t& context,
-                 const std::shared_ptr<io::reactor_t>& reactor,
+                 const std::shared_ptr<io::socket<io::local>> control,
                  const manifest_t& manifest,
-                 const profile_t& profile,
-                 const std::shared_ptr<io::socket<io::local>>& control);
+                 const profile_t& profile);
 
        ~engine_t();
 
@@ -118,22 +85,12 @@ class engine_t {
         erase(const std::string& id, int code, const std::string& reason);
 
         // App access
-
         io::reactor_t&
         reactor() {
             return *m_reactor;
         }
 
     private:
-        void
-        on_connection(const std::shared_ptr<io::socket<io::local>>& socket);
-
-        void
-        on_handshake(int fd, const io::message_t& message);
-
-        void
-        on_disconnect(int fd, const std::error_code& ec);
-
         void
         on_control(const io::message_t& message);
 
@@ -142,6 +99,15 @@ class engine_t {
 
         void
         on_termination(ev::timer&, int);
+
+        void
+        handshake(const std::string& id, std::shared_ptr<io::channel<io::socket<io::local>>> channel) const;
+
+        Json::Value
+        get_info() const;
+
+        void
+        terminate();
 
         void
         pump();
@@ -158,7 +124,7 @@ class engine_t {
     private:
         context_t& m_context;
 
-        const std::unique_ptr<logging::log_t> m_log;
+        const std::shared_ptr<logging::log_t> m_log;
 
         // Configuration
 
@@ -173,13 +139,10 @@ class engine_t {
 
         std::shared_ptr<io::reactor_t> m_reactor;
 
+        io::channel<io::socket<io::local>> m_control_channel;
+
         std::unique_ptr<ev::async> m_notification;
         std::unique_ptr<ev::timer> m_termination_timer;
-
-        // I/O
-
-        std::unique_ptr<io::connector<io::acceptor<io::local>>> m_connector;
-        std::unique_ptr<io::channel<io::socket<io::local>>> m_channel;
 
         // Session tagging
 
@@ -189,15 +152,6 @@ class engine_t {
 
         session_queue_t m_queue;
 
-        // Slave pool
-
-        typedef std::map<
-            int,
-            std::shared_ptr<io::channel<io::socket<io::local>>>
-        > backlog_t;
-
-        backlog_t m_backlog;
-
         typedef std::map<
             std::string,
             std::shared_ptr<slave_t>
@@ -206,7 +160,10 @@ class engine_t {
         pool_map_t m_pool;
 
         // Spawning mutex.
-        std::mutex m_pool_mutex;
+        mutable std::mutex m_pool_mutex;
+
+        // Gateway
+        std::unique_ptr<isolate::gateway_t<io::socket<io::local>>> m_gateway;
 
         // NOTE: A strong isolate reference, keeping it here
         // avoids isolate destruction, as the factory stores

@@ -50,6 +50,8 @@ namespace cocaine {
 
         // App engine.
         class engine_t;
+        class control_t;
+        class slave_t;
     }
 
     namespace io {
@@ -110,6 +112,11 @@ namespace cocaine {
 
         struct logger_concept_t;
         struct log_t;
+    }
+
+    namespace isolate {
+        template<class>
+        class gateway_t;
     }
 }
 

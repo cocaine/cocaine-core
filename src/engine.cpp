@@ -23,14 +23,10 @@
 #include "cocaine/api/event.hpp"
 #include "cocaine/api/stream.hpp"
 
-#include "cocaine/asio/acceptor.hpp"
-#include "cocaine/asio/connector.hpp"
-#include "cocaine/asio/local.hpp"
-#include "cocaine/asio/reactor.hpp"
-#include "cocaine/asio/socket.hpp"
-
 #include "cocaine/context.hpp"
 
+#include "cocaine/detail/ignore.hpp"
+#include "cocaine/detail/isolates/gateway.hpp"
 #include "cocaine/detail/manifest.hpp"
 #include "cocaine/detail/profile.hpp"
 #include "cocaine/detail/session.hpp"
@@ -60,56 +56,123 @@ using namespace std::placeholders;
 
 namespace {
 
-struct ignore {
-    void
-    operator()(const std::error_code& /* ec */) const {
-        // Do nothing.
+const char* describe[] = {
+    "running",
+    "broken",
+    "stopping",
+    "stopped"
+};
+
+struct collector_t {
+    template<class>
+    struct result {
+        typedef bool type;
+    };
+
+    template<class T>
+    bool
+    operator()(const T& slave) {
+        const size_t load = slave.second->load();
+
+        m_accumulator(load);
+
+        return slave.second->active() && load;
     }
+
+    size_t
+    median() const {
+        return boost::accumulators::median(m_accumulator);
+    }
+
+    size_t
+    sum() const {
+        return boost::accumulators::sum(m_accumulator);
+    }
+
+private:
+    boost::accumulators::accumulator_set<
+        size_t,
+        boost::accumulators::features<
+            boost::accumulators::tag::median,
+            boost::accumulators::tag::sum
+        >
+    > m_accumulator;
 };
 
 }
 
+namespace {
+
+struct load {
+    template<class T>
+    bool
+    operator()(const T& lhs, const T& rhs) const {
+        return lhs.second->load() < rhs.second->load();
+    }
+};
+
+struct available {
+    template<class T>
+    bool
+    operator()(const T& slave) const {
+        return slave.second->active() && slave.second->load() < max;
+    }
+
+    const size_t max;
+};
+
+template<class It, class Compare, class Predicate>
+inline
+It
+min_element_if(It first, It last, Compare compare, Predicate predicate) {
+    while(first != last && !predicate(*first)) {
+        ++first;
+    }
+
+    if(first == last) {
+        return last;
+    }
+
+    It result = first;
+
+    while(++first != last) {
+        if(predicate(*first) && compare(*first, *result)) {
+            result = first;
+        }
+    }
+
+    return result;
+}
+
+}
+
 engine_t::engine_t(context_t& context,
-                   const std::shared_ptr<reactor_t>& reactor,
+                   const std::shared_ptr<io::socket<io::local>> control,
                    const manifest_t& manifest,
-                   const profile_t& profile,
-                   const std::shared_ptr<io::socket<local>>& control):
+                   const profile_t& profile):
     m_context(context),
     m_log(new logging::log_t(context, cocaine::format("app/%1%", manifest.name))),
     m_manifest(manifest),
     m_profile(profile),
     m_state(states::stopped),
-    m_reactor(reactor),
+    m_reactor(new io::reactor_t()),
+    m_control_channel(*m_reactor, control),
     m_notification(new ev::async(m_reactor->native())),
     m_termination_timer(new ev::timer(m_reactor->native())),
     m_next_id(1)
 {
+    m_control_channel.rd->bind(std::bind(&engine_t::on_control, this, _1), ignore());
+    m_control_channel.wr->bind(ignore());
+
     m_notification->set<engine_t, &engine_t::on_notification>(this);
     m_notification->start();
 
-    const auto endpoint = local::endpoint(m_manifest.endpoint);
-
-    m_connector.reset(new connector<acceptor<local>>(
+    m_gateway = std::make_unique<isolate::gateway_t<io::socket<io::local>>>(
         *m_reactor,
-        std::make_unique<acceptor<local>>(endpoint)
-    ));
-
-    m_connector->bind(
-        std::bind(&engine_t::on_connection, this, _1)
+        m_manifest.endpoint,
+        std::bind(&engine_t::handshake, this, _1, _2),
+        std::move(logging::log_t(context, cocaine::format("app/%s/gateway", manifest.name)))
     );
-
-    m_channel.reset(new channel<io::socket<local>>(
-        *m_reactor,
-        control
-    ));
-
-    m_channel->rd->bind(
-        std::bind(&engine_t::on_control, this, _1),
-        ignore()
-    );
-
-    m_channel->wr->bind(ignore());
-
     m_isolate = m_context.get<api::isolate_t>(
         m_profile.isolate.type,
         m_context,
@@ -120,7 +183,17 @@ engine_t::engine_t(context_t& context,
 
 engine_t::~engine_t() {
     BOOST_ASSERT(m_state == states::stopped);
-    boost::filesystem::remove(m_manifest.endpoint);
+}
+
+void
+engine_t::handshake(const std::string& id, std::shared_ptr<io::channel<io::socket<local>>> channel) const {
+    std::lock_guard<std::mutex> lock(m_pool_mutex);
+    auto it = m_pool.find(id);
+    if(it == m_pool.end()) {
+        throw cocaine::error_t("slave %s is unknown", id);
+    }
+
+    it->second->bind(channel);
 }
 
 void
@@ -143,10 +216,7 @@ engine_t::enqueue(const api::event_t& event, const std::shared_ptr<api::stream_t
 
     {
         std::lock_guard<session_queue_t> queue_guard(m_queue);
-
-        if(m_profile.queue_limit > 0 &&
-           m_queue.size() >= m_profile.queue_limit)
-        {
+        if(m_profile.queue_limit > 0 && m_queue.size() >= m_profile.queue_limit) {
             throw cocaine::error_t("the queue is full");
         }
 
@@ -196,7 +266,7 @@ engine_t::enqueue(const api::event_t& event, const std::shared_ptr<api::stream_t
 
 void
 engine_t::erase(const std::string& id, int code, const std::string& reason) {
-    std::lock_guard<std::mutex> pool_guard(m_pool_mutex);
+    std::lock_guard<std::mutex> lock(m_pool_mutex);
 
     m_pool.erase(id);
 
@@ -214,162 +284,26 @@ engine_t::erase(const std::string& id, int code, const std::string& reason) {
 }
 
 void
+engine_t::on_control(const message_t& message) {
+    switch(message.id()) {
+    case io::event_traits<io::control::report>::id: {
+        Json::Value info = std::move(get_info());
+        m_control_channel.wr->write<io::control::info>(0UL, info);
+        break;
+    }
+    case io::event_traits<io::control::terminate>::id: {
+        terminate();
+        m_control_channel.wr->write<io::control::terminate>(0UL);
+        break;
+    }
+    default:
+        m_log->error("dropping unknown type %d control message", message.id());
+    }
+}
+
+void
 engine_t::wake() {
     m_notification->send();
-}
-
-void
-engine_t::on_connection(const std::shared_ptr<io::socket<local>>& socket_) {
-    const int fd = socket_->fd();
-
-    COCAINE_LOG_DEBUG(m_log, "initiating a slave handshake on fd %d", fd);
-
-    auto channel_ = std::make_shared<channel<io::socket<local>>>(*m_reactor, socket_);
-
-    channel_->rd->bind(
-        std::bind(&engine_t::on_handshake,  this, fd, _1),
-        std::bind(&engine_t::on_disconnect, this, fd, _1)
-    );
-
-    channel_->wr->bind(
-        std::bind(&engine_t::on_disconnect, this, fd, _1)
-    );
-
-    m_backlog[fd] = channel_;
-}
-
-void
-engine_t::on_handshake(int fd, const message_t& message) {
-    std::string id;
-    backlog_t::mapped_type channel_ = m_backlog[fd];
-
-    // Pop the channel.
-    m_backlog.erase(fd);
-
-    try {
-        message.as<rpc::handshake>(id);
-    } catch(const std::system_error& e) {
-        COCAINE_LOG_WARNING(m_log, "disconnecting an incompatible slave on fd %d", fd);
-        return;
-    }
-
-    pool_map_t::iterator it;
-
-    {
-        std::lock_guard<std::mutex> pool_guard(m_pool_mutex);
-
-        it = m_pool.find(id);
-
-        if(it == m_pool.end()) {
-            COCAINE_LOG_WARNING(m_log, "disconnecting an unknown slave %s on fd %d", id, fd);
-            return;
-        }
-    }
-
-    COCAINE_LOG_DEBUG(m_log, "slave %s connected on fd %d", id, fd);
-
-    it->second->bind(channel_);
-}
-
-void
-engine_t::on_disconnect(int fd, const std::error_code& ec) {
-    COCAINE_LOG_INFO(
-        m_log,
-        "slave has disconnected during the handshake on fd %d - [%d] %s",
-        fd,
-        ec.value(),
-        ec.message()
-    );
-
-    m_backlog.erase(fd);
-}
-
-namespace {
-
-const char* describe[] = {
-    "running",
-    "broken",
-    "stopping",
-    "stopped"
-};
-
-struct collector_t {
-    template<class>
-    struct result {
-        typedef bool type;
-    };
-
-    template<class T>
-    bool
-    operator()(const T& slave) {
-        const size_t load = slave.second->load();
-
-        m_accumulator(load);
-
-        return slave.second->active() && load;
-    }
-
-    size_t
-    median() const {
-        return boost::accumulators::median(m_accumulator);
-    }
-
-    size_t
-    sum() const {
-        return boost::accumulators::sum(m_accumulator);
-    }
-
-private:
-    boost::accumulators::accumulator_set<
-        size_t,
-        boost::accumulators::features<
-            boost::accumulators::tag::median,
-            boost::accumulators::tag::sum
-        >
-    > m_accumulator;
-};
-
-}
-
-void
-engine_t::on_control(const message_t& message) {
-    std::lock_guard<std::mutex> pool_guard(m_pool_mutex);
-
-    switch(message.id()) {
-    case event_traits<control::report>::id: {
-        collector_t collector;
-        Json::Value info(Json::objectValue);
-
-        size_t active = std::count_if(
-            m_pool.cbegin(),
-            m_pool.cend(),
-            std::bind<bool>(std::ref(collector), _1)
-        );
-
-        info["load-median"] = static_cast<Json::LargestUInt>(collector.median());
-        info["queue"]["capacity"] = static_cast<Json::LargestUInt>(m_profile.queue_limit);
-        info["queue"]["depth"] = static_cast<Json::LargestUInt>(m_queue.size());
-        info["sessions"]["pending"] = static_cast<Json::LargestUInt>(collector.sum());
-        info["slaves"]["active"] = static_cast<Json::LargestUInt>(active);
-        info["slaves"]["capacity"] = static_cast<Json::LargestUInt>(m_profile.pool_limit);
-        info["slaves"]["idle"] = static_cast<Json::LargestUInt>(m_pool.size() - active);
-        info["state"] = describe[static_cast<int>(m_state)];
-
-        m_channel->wr->write<control::info>(0UL, info);
-    } break;
-
-    case event_traits<control::terminate>::id: {
-        // Prepare for the shutdown.
-        migrate(states::stopping);
-
-        // NOTE: This message is needed to wake up the app's event loop, which is blocked
-        // in order to allow the stream to flush the message queue.
-        m_channel->wr->write<control::terminate>(0UL);
-    } break;
-
-    default:
-        COCAINE_LOG_ERROR(m_log, "dropping unknown type %d control message", message.id());
-    }
 }
 
 void
@@ -387,49 +321,32 @@ engine_t::on_termination(ev::timer&, int) {
     stop();
 }
 
-namespace {
+Json::Value engine_t::get_info() const {
+    Json::Value info;
+    collector_t collector;
 
-struct load {
-    template<class T>
-    bool
-    operator()(const T& lhs, const T& rhs) const {
-        return lhs.second->load() < rhs.second->load();
-    }
-};
+    std::lock_guard<std::mutex> lock(m_pool_mutex);
+    size_t active = std::count_if(
+        m_pool.cbegin(),
+        m_pool.cend(),
+        std::bind<bool>(std::ref(collector), _1)
+    );
 
-struct available {
-    template<class T>
-    bool
-    operator()(const T& slave) const {
-        return slave.second->active() && slave.second->load() < max;
-    }
+    info["load-median"] = static_cast<Json::LargestUInt>(collector.median());
+    info["queue"]["capacity"] = static_cast<Json::LargestUInt>(m_profile.queue_limit);
+    info["queue"]["depth"] = static_cast<Json::LargestUInt>(m_queue.size());
+    info["sessions"]["pending"] = static_cast<Json::LargestUInt>(collector.sum());
+    info["slaves"]["active"] = static_cast<Json::LargestUInt>(active);
+    info["slaves"]["capacity"] = static_cast<Json::LargestUInt>(m_profile.pool_limit);
+    info["slaves"]["idle"] = static_cast<Json::LargestUInt>(m_pool.size() - active);
+    info["state"] = describe[static_cast<int>(m_state)];
 
-    const size_t max;
-};
-
-template<class It, class Compare, class Predicate>
-inline
-It
-min_element_if(It first, It last, Compare compare, Predicate predicate) {
-    while(first != last && !predicate(*first)) {
-        ++first;
-    }
-
-    if(first == last) {
-        return last;
-    }
-
-    It result = first;
-
-    while(++first != last) {
-        if(predicate(*first) && compare(*first, *result)) {
-            result = first;
-        }
-    }
-
-    return result;
+    return info;
 }
 
+void engine_t::terminate() {
+    std::lock_guard<std::mutex> lock(m_pool_mutex);
+    migrate(states::stopping);
 }
 
 void

@@ -85,7 +85,11 @@ ADD_LIBRARY(json
 SET_TARGET_PROPERTIES(json PROPERTIES
     COMPILE_FLAGS "-fPIC")
 
+SET(CMAKE_BUILD_TYPE "Debug")
+FILE(GLOB_RECURSE HEADERS . *.hpp *.inl)
+
 ADD_LIBRARY(cocaine-core SHARED
+    ${HEADERS}
     src/actor
     src/api
     src/app
@@ -99,6 +103,7 @@ ADD_LIBRARY(cocaine-core SHARED
     src/essentials
     src/group
     src/gateways/adhoc
+    src/isolates/gateway
     src/isolates/process
     src/isolates/spooler
     src/locator

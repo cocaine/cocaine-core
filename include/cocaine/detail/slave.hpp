@@ -179,6 +179,7 @@ class slave_t {
 
         // I/O channel
 
+        //!@todo: It can be movable!
         std::shared_ptr<io::channel<io::socket<io::local>>> m_channel;
 
         // Active sessions

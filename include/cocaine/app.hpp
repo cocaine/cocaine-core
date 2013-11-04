@@ -63,15 +63,10 @@ class app_t {
         std::unique_ptr<const engine::manifest_t> m_manifest;
         std::unique_ptr<const engine::profile_t> m_profile;
 
-        // Control
-
-        std::unique_ptr<io::reactor_t> m_reactor;
-        std::unique_ptr<io::channel<io::socket<io::local>>> m_engine_control;
-
         // Engine
-
-        std::shared_ptr<engine::engine_t> m_engine;
-        std::unique_ptr<std::thread> m_thread;
+        std::unique_ptr<engine::engine_t> m_engine;
+        std::thread m_engine_thread;
+        std::unique_ptr<engine::control_t> m_engine_control;
 
         // Drivers
 
