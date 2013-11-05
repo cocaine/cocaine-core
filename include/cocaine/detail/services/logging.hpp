@@ -49,9 +49,6 @@ class logging_t:
              const std::string& message,
              const logging::properties_t& properties) const;
 
-        void
-        set_property(const std::string& name, const logging::log_property_value_t& property);
-
     private:
         logging::logger_concept_t& m_logger;
         api::formatter_t& m_formatter;

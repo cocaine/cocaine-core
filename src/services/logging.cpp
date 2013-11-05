@@ -27,9 +27,10 @@
 #include "cocaine/traits/enum.hpp"
 #include "cocaine/traits/log.hpp"
 
+using namespace std::placeholders;
+
 using namespace cocaine::service;
 using namespace cocaine::logging;
-using namespace std::placeholders;
 
 logging_t::logging_t(context_t& context, io::reactor_t& reactor, const std::string& name, const Json::Value& args):
     api::service_t(context, reactor, name, args),
@@ -37,8 +38,8 @@ logging_t::logging_t(context_t& context, io::reactor_t& reactor, const std::stri
     m_logger(context.logger()),
     m_formatter(context.formatter())
 {
-    set_property("uuid", context.config.network.uuid);
-    set_property("source_host", context.config.network.hostname);
+    m_properties["uuid"] = context.config.network.uuid;
+    m_properties["source_host"] = context.config.network.hostname;
 
     using cocaine::logging::logger_concept_t;
 
@@ -54,11 +55,6 @@ logging_t::emit(logging::priorities priority,
     properties_t props(properties);
     props.insert(m_properties.begin(), m_properties.end());
     props["source"] = source;
-    m_logger.emit(priority, m_formatter.format(message, priority, props));
+    std::string msg = m_formatter.format(message, priority, std::move(props));
+    m_logger.emit(priority, std::move(msg));
 }
-
-void
-logging_t::set_property(const std::string& name, const log_property_value_t& property) {
-    m_properties[name] = property;
-}
-

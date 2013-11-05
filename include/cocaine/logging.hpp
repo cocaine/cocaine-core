@@ -71,7 +71,7 @@ struct log_t {
     void
     emit(priorities level, const std::string& format, const Args&... args) {
         std::string msg = m_formatter.format(format, level, m_properties, args...);
-        m_logger.emit(level, msg);
+        m_logger.emit(level, std::move(msg));
     }
 
 private:
