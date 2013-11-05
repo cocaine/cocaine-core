@@ -48,14 +48,15 @@ logging_t::logging_t(context_t& context, io::reactor_t& reactor, const std::stri
 }
 
 void
-logging_t::emit(logging::priorities priority,
+logging_t::emit(logging::priorities level,
                  const std::string& source,
                  const std::string& message,
                  const properties_t& properties) const {
-    properties_t dynamic_properties;
-    dynamic_properties["source"] = source;
-    dynamic_properties.insert(m_static_properties.begin(), m_static_properties.end());
-    dynamic_properties.insert(properties.begin(), properties.end());
-    std::string msg = m_formatter.format(message, priority, std::move(dynamic_properties));
-    m_logger.emit(priority, std::move(msg));
+    properties_t p;
+    p["source"] = source;
+    p.insert(m_static_properties.begin(), m_static_properties.end());
+    p.insert(properties.begin(), properties.end());
+    log_record_t record(level, 0, message, p);
+    std::string msg = m_formatter.format(std::move(record));
+    m_logger.emit(level, std::move(msg));
 }

@@ -26,6 +26,30 @@
 #include "cocaine/detail/logging/exceptions.hpp"
 #include "cocaine/detail/logging/property.hpp"
 
+namespace cocaine { namespace logging {
+
+struct log_record_t {
+    std::string source;
+    priorities level;
+    std::string path;
+    uint32_t lineno;
+    std::string msg;
+    properties_t properties;
+    std::time_t time;
+
+    log_record_t(priorities level, uint32_t lineno, const std::string& msg, const properties_t& properties) :
+        source(boost::get<std::string>(properties.at("source"))),
+        level(level),
+        path(boost::get<std::string>(properties.at("source_host"))),
+        lineno(lineno),
+        msg(msg),
+        properties(properties),
+        time(std::time(nullptr))
+    { }
+};
+
+} }
+
 namespace cocaine { namespace api {
 
 struct formatter_t {
@@ -36,21 +60,9 @@ struct formatter_t {
         // Empty.
     }
 
-    template<typename... Args>
-    std::string
-    format(const std::string& message,
-           logging::priorities level,
-           const logging::properties_t& properties,
-           const Args&... args) const {
-        const std::string& msg = cocaine::format(message, args...);
-        logging::properties_t dynamic_properties = logging::property::extract(args...);
-        dynamic_properties.insert(properties.begin(), properties.end());
-        return format(msg, level, std::move(dynamic_properties));
-    }
-
     virtual
     std::string
-    format(const std::string& message, logging::priorities level, logging::properties_t&& properties) const;
+    format(logging::log_record_t&& record) const;
 
 protected:
     formatter_t(const cocaine::formatter_config_t&) {

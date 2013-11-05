@@ -70,8 +70,18 @@ struct log_t {
     template<typename... Args>
     void
     emit(priorities level, const std::string& format, const Args&... args) {
-        std::string msg = m_formatter.format(format, level, m_static_properties, args...);
+        logging::log_record_t record = make_record(level, format, args...);
+        std::string msg = m_formatter.format(std::move(record));
         m_logger.emit(level, std::move(msg));
+    }
+
+private:
+    template<typename... Args>
+    logging::log_record_t
+    make_record(priorities level, const std::string& msg, const Args&... args) {
+        logging::properties_t p = logging::property::extract(args...);
+        p.insert(m_static_properties.begin(), m_static_properties.end());
+        return logging::log_record_t(level, 0, cocaine::format(msg, args...), p);
     }
 
 private:
