@@ -60,11 +60,9 @@ protected:
     std::string
     format_message(const logging::properties_t& properties) const = 0;
 
-    virtual
     std::string
     format_time(const std::time_t& time) const;
 
-    virtual
     const char*
     format_level(logging::priorities level) const;
 
