@@ -52,7 +52,7 @@ class logging_t:
     private:
         logging::logger_concept_t& m_logger;
         api::formatter_t& m_formatter;
-        logging::properties_t m_properties;
+        logging::properties_t m_static_properties;
 };
 
 }} // namespace cocaine::service

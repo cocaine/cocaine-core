@@ -38,8 +38,8 @@ logging_t::logging_t(context_t& context, io::reactor_t& reactor, const std::stri
     m_logger(context.logger()),
     m_formatter(context.formatter())
 {
-    m_properties["uuid"] = context.config.network.uuid;
-    m_properties["source_host"] = context.config.network.hostname;
+    m_static_properties["uuid"] = context.config.network.uuid;
+    m_static_properties["source_host"] = context.config.network.hostname;
 
     using cocaine::logging::logger_concept_t;
 
@@ -52,9 +52,10 @@ logging_t::emit(logging::priorities priority,
                  const std::string& source,
                  const std::string& message,
                  const properties_t& properties) const {
-    properties_t props(properties);
-    props.insert(m_properties.begin(), m_properties.end());
-    props["source"] = source;
-    std::string msg = m_formatter.format(message, priority, std::move(props));
+    properties_t dynamic_properties;
+    dynamic_properties["source"] = source;
+    dynamic_properties.insert(m_static_properties.begin(), m_static_properties.end());
+    dynamic_properties.insert(properties.begin(), properties.end());
+    std::string msg = m_formatter.format(message, priority, std::move(dynamic_properties));
     m_logger.emit(priority, std::move(msg));
 }

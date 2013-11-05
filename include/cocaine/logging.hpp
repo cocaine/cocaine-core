@@ -70,14 +70,14 @@ struct log_t {
     template<typename... Args>
     void
     emit(priorities level, const std::string& format, const Args&... args) {
-        std::string msg = m_formatter.format(format, level, m_properties, args...);
+        std::string msg = m_formatter.format(format, level, m_static_properties, args...);
         m_logger.emit(level, std::move(msg));
     }
 
 private:
     logger_concept_t& m_logger;
     api::formatter_t& m_formatter;
-    properties_t m_properties;
+    properties_t m_static_properties;
 };
 
 } } // namespace cocaine::logging
