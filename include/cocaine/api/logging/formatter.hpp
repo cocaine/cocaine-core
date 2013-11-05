@@ -40,11 +40,12 @@ struct formatter_t {
     std::string
     format(const std::string& message,
            logging::priorities level,
-           logging::properties_t properties,
+           const logging::properties_t& properties,
            const Args&... args) const {
-        logging::property::extract(&properties, args...);
-        const std::string& formatted_message = cocaine::format(message, args...);
-        return format(formatted_message, level, std::move(properties));
+        const std::string& msg = cocaine::format(message, args...);
+        logging::properties_t dynamic_properties = logging::property::extract(args...);
+        dynamic_properties.insert(properties.begin(), properties.end());
+        return format(msg, level, std::move(dynamic_properties));
     }
 
     virtual

@@ -21,7 +21,6 @@
 #ifndef COCAINE_LOGGING_SERVICE_HPP
 #define COCAINE_LOGGING_SERVICE_HPP
 
-#include "cocaine/api/logging/formatter.hpp"
 #include "cocaine/api/service.hpp"
 
 #include "cocaine/dispatch.hpp"

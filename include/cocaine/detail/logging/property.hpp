@@ -75,6 +75,14 @@ extract(properties_t* properties, const Arg&, const Args&... args) {
     extract(properties, args...);
 }
 
+template<typename... Args>
+properties_t
+extract(const Args&... args) {
+    properties_t properties;
+    extract(&properties, args...);
+    return properties;
+}
+
 } } } // namespace cocaine::logging::property
 
 #endif
