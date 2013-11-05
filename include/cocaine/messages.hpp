@@ -339,7 +339,7 @@ struct verbosity {
 template<>
 struct protocol<logging_tag> {
     typedef boost::mpl::int_<
-        1
+        2
     >::type version;
 
     typedef boost::mpl::list<
