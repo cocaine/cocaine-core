@@ -29,16 +29,20 @@
 
 namespace cocaine { namespace logging {
 
+// Log property value is meant to be indexed entity, that contains some strong typed value.
+//!@todo: This should be replaced by andrusha97 dynamic class.
 typedef boost::variant<
     int,
     std::string
 > log_property_value_t;
 
+// Simple key-value property, where key represents property name.
 typedef std::pair<
     std::string,
     log_property_value_t
 > log_property_t;
 
+// Log property collection.
 typedef std::unordered_map<
     std::string,
     log_property_value_t
