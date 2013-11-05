@@ -5,11 +5,33 @@
 
 #include "cocaine/detail/logging/property.hpp"
 
+template<typename T>
+class pack_visitor : public boost::static_visitor<> {
+    msgpack::packer<T>* m_packer;
+public:
+    pack_visitor(msgpack::packer<T>* packer) :
+        m_packer(packer)
+    { }
+
+    template<typename P>
+    void operator ()(const P& property) {
+        m_packer->pack(property);
+    }
+};
+
 namespace cocaine { namespace io {
 
 //!@note: This specialization is temporary. It will be replaced by andrusha97 magic dynamic class.
 template<>
 struct type_traits<cocaine::logging::log_property_value_t> {
+    template<typename Stream>
+    static inline
+    void
+    pack(msgpack::packer<Stream>& packer, const cocaine::logging::log_property_value_t& source) {
+        pack_visitor<Stream> visitor(&packer);
+        boost::apply_visitor(visitor, source);
+    }
+
     static inline
     void
     unpack(const msgpack::object& unpacked, cocaine::logging::log_property_value_t& target) {
@@ -40,6 +62,13 @@ struct type_traits<cocaine::logging::log_property_value_t> {
 
 template<>
 struct type_traits<cocaine::logging::properties_t> {
+    template<typename Stream>
+    static inline
+    void
+    pack(msgpack::packer<Stream>& packer, const cocaine::logging::properties_t& source) {
+        std::for_each(source.begin(), source.end(), std::bind(msgpack::packer<Stream>::pack, packer));
+    }
+
     static inline
     void
     unpack(const msgpack::object& unpacked, cocaine::logging::properties_t& target) {
