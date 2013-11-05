@@ -39,7 +39,7 @@ public:
     string_t(const formatter_config_t& config);
 
     std::string
-    format_message(const log_property_map_t& properties) const;
+    format_message(const properties_t& properties) const;
 
 private:
     static

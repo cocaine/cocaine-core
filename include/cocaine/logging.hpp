@@ -77,7 +77,7 @@ struct log_t {
 private:
     logger_concept_t& m_logger;
     api::formatter_t& m_formatter;
-    log_property_map_t m_properties;
+    properties_t m_properties;
 };
 
 } } // namespace cocaine::logging

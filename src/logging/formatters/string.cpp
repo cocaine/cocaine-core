@@ -36,7 +36,7 @@ string_t::string_t(const cocaine::formatter_config_t& config) :
 }
 
 std::string
-string_t::format_message(const log_property_map_t& properties) const  {
+string_t::format_message(const properties_t& properties) const  {
     boost::format message(m_extracted_format);
     for(auto it = m_keys.begin(); it != m_keys.end(); ++it) {
         const std::string& property_name = *it;

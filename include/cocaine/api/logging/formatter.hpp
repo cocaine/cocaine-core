@@ -38,7 +38,10 @@ struct formatter_t {
 
     template<typename... Args>
     std::string
-    format(const std::string& message, logging::priorities level, logging::log_property_map_t properties, const Args&... args) const {
+    format(const std::string& message,
+           logging::priorities level,
+           logging::properties_t properties,
+           const Args&... args) const {
         logging::property::extract(&properties, args...);
         const std::string& formatted_message = cocaine::format(message, args...);
         return format(formatted_message, level, std::move(properties));
@@ -46,7 +49,7 @@ struct formatter_t {
 
     virtual
     std::string
-    format(const std::string& message, logging::priorities level, logging::log_property_map_t&& properties) const;
+    format(const std::string& message, logging::priorities level, logging::properties_t&& properties) const;
 
 protected:
     formatter_t(const cocaine::formatter_config_t&) {
@@ -55,7 +58,7 @@ protected:
 
     virtual
     std::string
-    format_message(const logging::log_property_map_t& properties) const = 0;
+    format_message(const logging::properties_t& properties) const = 0;
 
     virtual
     std::string

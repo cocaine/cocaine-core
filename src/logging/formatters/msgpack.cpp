@@ -44,7 +44,7 @@ msgpack_t::msgpack_t(const cocaine::formatter_config_t &config) :
 }
 
 std::string
-msgpack_t::format_message(const log_property_map_t& properties) const {
+msgpack_t::format_message(const properties_t& properties) const {
     msgpack::sbuffer buffer;
     msgpack::packer<msgpack::sbuffer> packer(&buffer);
     pack_visitor<msgpack::sbuffer> visitor(&packer);

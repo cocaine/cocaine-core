@@ -31,7 +31,7 @@ const char* formatter_t::level_description[] = {
 };
 
 std::string
-formatter_t::format(const std::string& message, logging::priorities level, logging::log_property_map_t&& properties) const {
+formatter_t::format(const std::string& message, logging::priorities level, logging::properties_t&& properties) const {
     properties["time"] = format_time(std::time(nullptr));
     properties["level"] = format_level(level);
     properties["message"] = message;

@@ -43,7 +43,7 @@ json_t::json_t(const cocaine::formatter_config_t& config) :
 }
 
 std::string
-json_t::format_message(const log_property_map_t& properties) const {
+json_t::format_message(const properties_t& properties) const {
     Json::Value root;
     json_visitor visitor(root);
     for(auto it = properties.begin(); it != properties.end(); ++it) {

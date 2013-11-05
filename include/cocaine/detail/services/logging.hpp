@@ -21,10 +21,13 @@
 #ifndef COCAINE_LOGGING_SERVICE_HPP
 #define COCAINE_LOGGING_SERVICE_HPP
 
+#include "cocaine/api/logging/formatter.hpp"
 #include "cocaine/api/service.hpp"
 
 #include "cocaine/dispatch.hpp"
 #include "cocaine/rpc/tags.hpp"
+
+#include "cocaine/detail/logging/property.hpp"
 
 namespace cocaine { namespace service {
 
@@ -38,6 +41,21 @@ class logging_t:
         virtual dispatch_t& prototype() {
             return *this;
         }
+
+    private:
+        void
+        emit(logging::priorities priority,
+             const std::string& source,
+             const std::string& message,
+             const logging::properties_t& properties) const;
+
+        void
+        set_property(const std::string& name, const logging::log_property_value_t& property);
+
+    private:
+        logging::logger_concept_t& m_logger;
+        api::formatter_t& m_formatter;
+        logging::properties_t m_properties;
 };
 
 }} // namespace cocaine::service
