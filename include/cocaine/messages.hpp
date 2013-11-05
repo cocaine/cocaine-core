@@ -317,7 +317,7 @@ struct emit {
         underlying loggers might silently truncate it. */
         std::string,
      /* Log properties. */
-        cocaine::logging::properties_t
+        optional<cocaine::logging::properties_t>
     > tuple_type;
 };
 
