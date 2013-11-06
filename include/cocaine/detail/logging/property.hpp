@@ -83,6 +83,16 @@ extract(const Args&... args) {
     return properties;
 }
 
+inline
+properties_t
+merge(std::initializer_list<properties_t> properties_list) {
+    properties_t p;
+    for (auto it = properties_list.begin(); it != properties_list.end(); ++it) {
+        p.insert(it->begin(), it->end());
+    }
+    return p;
+}
+
 } } } // namespace cocaine::logging::property
 
 #endif
