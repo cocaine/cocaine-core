@@ -20,6 +20,7 @@
 
 #include "cocaine/context.hpp"
 
+#include "cocaine/detail/logging/exceptions.hpp"
 #include "cocaine/detail/logging/formatters/string.hpp"
 
 using namespace cocaine::logging::formatters;

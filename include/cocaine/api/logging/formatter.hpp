@@ -21,7 +21,6 @@
 #ifndef COCAINE_API_LOGGING_FORMATTER_HPP
 #define COCAINE_API_LOGGING_FORMATTER_HPP
 
-#include "cocaine/detail/logging/exceptions.hpp"
 #include "cocaine/api/logging/record.hpp"
 
 #include "cocaine/repository.hpp"
