@@ -29,21 +29,17 @@
 namespace cocaine { namespace logging {
 
 struct log_record_t {
-    std::string source;
     priorities level;
-    std::string path;
-    uint32_t lineno;
+    std::string source;
     std::string msg;
     properties_t properties;
     std::time_t time;
 
-    log_record_t(priorities level, uint32_t lineno, const std::string& msg, const properties_t& properties) :
-        source(boost::get<std::string>(properties.at("source"))),
+    log_record_t(priorities level, const std::string& source, const std::string& msg, properties_t&& properties) :
         level(level),
-        path(boost::get<std::string>(properties.at("source_host"))),
-        lineno(lineno),
+        source(source),
         msg(msg),
-        properties(properties),
+        properties(std::move(properties)),
         time(std::time(nullptr))
     { }
 };
@@ -67,6 +63,7 @@ struct formatter_t {
 protected:
     formatter_t(const cocaine::formatter_config_t&) {
         // Empty.
+        //!@todo: Time configuration can be done here.
     }
 
     virtual

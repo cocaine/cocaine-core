@@ -38,25 +38,20 @@ logging_t::logging_t(context_t& context, io::reactor_t& reactor, const std::stri
     m_logger(context.logger()),
     m_formatter(context.formatter())
 {
-    m_static_properties["uuid"] = context.config.network.uuid;
-    m_static_properties["source_host"] = context.config.network.hostname;
-
-    using cocaine::logging::logger_concept_t;
+    m_properties["uuid"] = context.config.network.uuid;
+    m_properties["source_host"] = context.config.network.hostname;
 
     on<io::logging::emit>(std::bind(&logging_t::emit, this, _1, _2, _3, _4));
     on<io::logging::verbosity>(std::bind(&logger_concept_t::verbosity, std::ref(m_logger)));
 }
 
 void
-logging_t::emit(logging::priorities level,
-                 const std::string& source,
-                 const std::string& message,
-                 const properties_t& properties) const {
-    properties_t p;
-    p["source"] = source;
-    p.insert(m_static_properties.begin(), m_static_properties.end());
-    p.insert(properties.begin(), properties.end());
-    log_record_t record(level, 0, message, p);
+logging_t::emit(priorities level,
+                const std::string& source,
+                const std::string& message,
+                const properties_t& properties) const {
+    properties_t p = property::merge({m_properties, properties});
+    log_record_t record(level, source, message, std::move(p));
     std::string msg = m_formatter.format(std::move(record));
-    m_logger.emit(level, std::move(msg));
+    m_logger.emit(level, msg);
 }

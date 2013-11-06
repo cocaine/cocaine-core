@@ -69,25 +69,26 @@ struct log_t {
 
     template<typename... Args>
     void
-    emit(priorities level, const std::string& format, const Args&... args) {
-        logging::log_record_t record = make_record(level, format, args...);
+    emit(priorities level, const std::string& message, const Args&... args) {
+        log_record_t record = make_record(level, message, args...);
         std::string msg = m_formatter.format(std::move(record));
-        m_logger.emit(level, std::move(msg));
+        m_logger.emit(level, msg);
     }
 
 private:
     template<typename... Args>
-    logging::log_record_t
-    make_record(priorities level, const std::string& msg, const Args&... args) {
-        logging::properties_t p = logging::property::extract(args...);
-        p.insert(m_static_properties.begin(), m_static_properties.end());
-        return logging::log_record_t(level, 0, cocaine::format(msg, args...), p);
+    log_record_t
+    make_record(priorities level, const std::string& message, const Args&... args) {
+        const std::string& source = boost::get<std::string>(m_properties["source"]);
+        properties_t p = property::merge({property::extract(args...), m_properties});
+        std::string msg = cocaine::format(message, args...);
+        return log_record_t(level, source, std::move(msg), std::move(p));
     }
 
 private:
     logger_concept_t& m_logger;
     api::formatter_t& m_formatter;
-    properties_t m_static_properties;
+    properties_t m_properties;
 };
 
 } } // namespace cocaine::logging

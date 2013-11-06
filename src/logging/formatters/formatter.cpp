@@ -32,6 +32,7 @@ const char* formatter_t::level_description[] = {
 
 std::string
 formatter_t::format(logging::log_record_t&& record) const {
+    record.properties["source"] = record.source;
     record.properties["time"] = format_time(record.time);
     record.properties["level"] = format_level(record.level);
     record.properties["message"] = record.msg;
