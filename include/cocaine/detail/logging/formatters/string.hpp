@@ -38,6 +38,7 @@ class string_t : public api::formatter_t {
 public:
     string_t(const formatter_config_t& config);
 
+protected:
     std::string
     format_message(const properties_t& properties) const;
 
