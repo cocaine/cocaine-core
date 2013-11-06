@@ -32,10 +32,17 @@ const char* formatter_t::level_description[] = {
 
 std::string
 formatter_t::format(logging::log_record_t&& record) const {
+#if defined(__clang__) || defined(HAVE_GCC46)
+    record.properties.emplace("source", std::move(record.source));
+    record.properties.emplace("time", format_time(record.time));
+    record.properties.emplace("level", format_level(record.level));
+    record.properties.emplace("message", std::move(record.msg));
+#else
     record.properties["source"] = record.source;
     record.properties["time"] = format_time(record.time);
     record.properties["level"] = format_level(record.level);
     record.properties["message"] = record.msg;
+#endif
     return format_message(record.properties);
 }
 
