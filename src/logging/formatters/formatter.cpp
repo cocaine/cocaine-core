@@ -22,6 +22,7 @@
 
 using namespace cocaine::api;
 
+const char* UNKNOWN_LEVEL = "UNKNOWN";
 const char* formatter_t::level_description[] = {
     nullptr,
     "ERROR",
@@ -50,6 +51,8 @@ formatter_t::format_time(const std::time_t& time) const {
 
 const char*
 formatter_t::format_level(logging::priorities level) const {
-    return level_description[level];
+    if (level > 0 && level < logging::priorities::COUNT)
+        return level_description[level];
+    return UNKNOWN_LEVEL;
 }
 

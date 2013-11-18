@@ -98,7 +98,8 @@ enum priorities: int {
     error,
     warning,
     info,
-    debug
+    debug,
+    COUNT
 };
 
 struct logger_concept_t;
