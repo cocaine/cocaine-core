@@ -24,7 +24,8 @@
 #include "cocaine/api/service.hpp"
 
 #include "cocaine/dispatch.hpp"
-#include "cocaine/rpc/tags.hpp"
+
+#include "cocaine/idl/logging.hpp"
 
 #include "cocaine/detail/logging/property.hpp"
 
@@ -32,14 +33,10 @@ namespace cocaine { namespace service {
 
 class logging_t:
     public api::service_t,
-    public implementation<io::logging_tag>
+    public implements<io::logging_tag>
 {
     public:
-        logging_t(context_t& context, io::reactor_t& reactor, const std::string& name, const Json::Value& args);
-
-        virtual dispatch_t& prototype() {
-            return *this;
-        }
+        logging_t(context_t& context, io::reactor_t& reactor, const std::string& name, const dynamic_t& args);
 
     private:
         void
@@ -47,6 +44,10 @@ class logging_t:
              const std::string& source,
              const std::string& message,
              const logging::properties_t& properties) const;
+
+        virtual
+        auto
+        prototype() -> dispatch_t&;
 
     private:
         logging::logger_concept_t& m_logger;

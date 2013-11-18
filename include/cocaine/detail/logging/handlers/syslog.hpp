@@ -29,7 +29,7 @@ class syslog_t:
     public api::logger_t
 {
     public:
-        syslog_t(const Json::Value& args);
+        syslog_t(const dynamic_t& args);
 
         virtual
         void

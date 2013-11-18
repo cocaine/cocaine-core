@@ -22,19 +22,19 @@
 
 #include "cocaine/context.hpp"
 #include "cocaine/logging.hpp"
-#include "cocaine/messages.hpp"
 
 #include "cocaine/traits/enum.hpp"
 #include "cocaine/traits/log.hpp"
 
-using namespace std::placeholders;
-
+using namespace cocaine::io;
 using namespace cocaine::service;
 using namespace cocaine::logging;
 
-logging_t::logging_t(context_t& context, io::reactor_t& reactor, const std::string& name, const Json::Value& args):
+using namespace std::placeholders;
+
+logging_t::logging_t(context_t& context, reactor_t& reactor, const std::string& name, const dynamic_t& args):
     api::service_t(context, reactor, name, args),
-    implementation<io::logging_tag>(context, name),
+    implements<io::logging_tag>(context, name),
     m_logger(context.logger()),
     m_formatter(context.formatter())
 {
@@ -54,4 +54,9 @@ logging_t::emit(priorities level,
     log_record_t record(level, source, message, std::move(p));
     std::string msg = m_formatter.format(std::move(record));
     m_logger.emit(level, msg);
+}
+
+auto
+logging_t::prototype() -> dispatch_t& {
+    return *this;
 }

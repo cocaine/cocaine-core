@@ -30,7 +30,7 @@ const char DEFAULT_FORMAT[] = "[%(time)s] [%(level)s] %(source)s: %(message)s";
 string_t::string_t(const cocaine::formatter_config_t& config) :
     api::formatter_t(config),
     rx("%\\((\\w+)\\)"),
-    m_format(config.args.get("format", DEFAULT_FORMAT).asString()),
+    m_format(config.args.as_object().at("format", DEFAULT_FORMAT).as_string()),
     m_keys(string_t::extract_keys(m_format, rx)),
     m_extracted_format(boost::regex_replace(m_format, rx, "%"))
 {

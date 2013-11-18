@@ -95,16 +95,16 @@ public:
     }
 };
 
-socket_t::socket_t(const Json::Value& args) :
+socket_t::socket_t(const dynamic_t& args) :
     category_type(args),
-    handler(socket_handler_factory::get(args.get("protocol", "udp").asString()))
+    handler(socket_handler_factory::get(args.as_object().at("protocol", "udp").as_string()))
 {
-    if(args["port"].empty()) {
+    if(args.as_object().at("port").is_null()) {
         throw cocaine::error_t("no logging server port has been specified");
     }
 
-    const auto host = args.get("host", "127.0.0.1").asString();
-    const auto port = args["port"].asUInt();
+    const auto host = args.as_object().at("host", "127.0.0.1").as_string();
+    const auto port = args.as_object().at("port").as_uint();
 
     handler->resolve(host, port);
 }

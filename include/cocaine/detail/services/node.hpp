@@ -21,35 +21,39 @@
 #ifndef COCAINE_NODE_SERVICE_HPP
 #define COCAINE_NODE_SERVICE_HPP
 
+#include "cocaine/detail/services/node/forwards.hpp"
+
 #include "cocaine/api/service.hpp"
+#include "cocaine/api/storage.hpp"
 
 #include "cocaine/dispatch.hpp"
-#include "cocaine/rpc/tags.hpp"
+
+#include "cocaine/idl/node.hpp"
 
 namespace cocaine { namespace service {
 
 class node_t:
     public api::service_t,
-    public implementation<io::node_tag>
+    public implements<io::node_tag>
 {
     public:
-        node_t(context_t& context, io::reactor_t& reactor, const std::string& name, const Json::Value& args);
+        node_t(context_t& context, io::reactor_t& reactor, const std::string& name, const dynamic_t& args);
 
         virtual
        ~node_t();
 
-        virtual dispatch_t& prototype() {
-            return *this;
-        }
+        virtual
+        auto
+        prototype() -> dispatch_t&;
 
     private:
-        Json::Value
+        dynamic_t
         on_start_app(const std::map<std::string, std::string>& runlist);
 
-        Json::Value
+        dynamic_t
         on_pause_app(const std::vector<std::string>& applist);
 
-        Json::Value
+        dynamic_t
         on_list() const;
 
     private:

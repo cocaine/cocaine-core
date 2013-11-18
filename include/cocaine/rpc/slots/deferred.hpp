@@ -25,7 +25,16 @@
 
 #include <mutex>
 
-namespace cocaine { namespace io {
+#include <boost/variant/apply_visitor.hpp>
+#include <boost/variant/get.hpp>
+#include <boost/variant/static_visitor.hpp>
+#include <boost/variant/variant.hpp>
+
+namespace cocaine {
+
+template<class T> struct deferred;
+
+namespace io {
 
 // Deferred slot
 
@@ -34,7 +43,11 @@ struct deferred_slot:
     public function_slot<R, Event>
 {
     typedef function_slot<R, Event> parent_type;
+
     typedef typename parent_type::callable_type callable_type;
+    typedef typename parent_type::upstream_type upstream_type;
+
+    typedef io::streaming<upstream_type> protocol;
 
     deferred_slot(callable_type callable):
         parent_type(callable)
@@ -42,111 +55,226 @@ struct deferred_slot:
 
     virtual
     std::shared_ptr<dispatch_t>
-    operator()(const msgpack::object& unpacked, const api::stream_ptr_t& upstream) {
-        this->call(unpacked).attach(upstream);
+    operator()(const msgpack::object& unpacked, const std::shared_ptr<upstream_t>& upstream) {
+        typedef deferred<upstream_type> expected_type;
+
+        try {
+            // This cast is needed to ensure the correct deferred type.
+            static_cast<expected_type>(this->call(unpacked)).attach(upstream);
+        } catch(const std::system_error& e) {
+            upstream->send<typename protocol::error>(e.code().value(), std::string(e.code().message()));
+            upstream->seal<typename protocol::choke>();
+        } catch(const std::exception& e) {
+            upstream->send<typename protocol::error>(invocation_error, std::string(e.what()));
+            upstream->seal<typename protocol::choke>();
+        }
 
         // Return an empty protocol dispatch.
         return std::shared_ptr<dispatch_t>();
     }
 };
 
-} // namespace io
+namespace aux {
 
-namespace detail {
-    struct state_t {
-        state_t();
+struct unassigned { };
 
-        template<class T>
+template<class T>
+struct value_type {
+    value_type(const T& value_): value(value_) { }
+    value_type(T&& value_): value(std::move(value_)) { }
+
+    value_type(const value_type& o): value(o.value) { }
+    value_type(value_type&& o): value(std::move(o.value)) { }
+
+    value_type&
+    operator=(const value_type& rhs) { value = rhs.value; return *this; }
+
+    value_type&
+    operator=(value_type&& rhs) { value = std::move(rhs.value); return *this; }
+
+    const T value;
+};
+
+template<>
+struct value_type<void>;
+
+struct error_type {
+    error_type(int code_, std::string reason_):
+        code(code_),
+        reason(reason_)
+    { }
+
+    int code;
+    std::string reason;
+};
+
+struct empty_type { };
+
+template<class T>
+struct variations {
+    typedef boost::variant<unassigned, value_type<T>, error_type, empty_type> type;
+};
+
+template<>
+struct variations<void> {
+    typedef boost::variant<unassigned, error_type, empty_type> type;
+};
+
+template<class T, class Impl>
+struct enable_write {
+    void
+    write(T&& value) {
+        auto impl = static_cast<Impl*>(this);
+
+        std::lock_guard<std::mutex> guard(impl->mutex);
+
+        if(!boost::get<unassigned>(&impl->result)) return;
+
+        impl->result = value_type<T>(std::forward<T>(value));
+        impl->flush();
+    }
+};
+
+template<class Impl>
+struct enable_write<void, Impl> { };
+
+template<class T>
+struct future_state:
+    public enable_write<T, future_state<T>>
+{
+    friend struct enable_write<T, future_state<T>>;
+
+    void
+    abort(int code, const std::string& reason) {
+        std::lock_guard<std::mutex> guard(mutex);
+
+        if(!boost::get<unassigned>(&result)) return;
+
+        result = error_type(code, reason);
+        flush();
+    }
+
+    void
+    close() {
+        std::lock_guard<std::mutex> guard(mutex);
+
+        if(!boost::get<unassigned>(&result)) return;
+
+        result = empty_type();
+        flush();
+    }
+
+    void
+    attach(const std::shared_ptr<upstream_t>& upstream_) {
+        std::lock_guard<std::mutex> guard(mutex);
+
+        upstream = upstream_;
+
+        if(!boost::get<unassigned>(&result)) {
+            flush();
+        }
+    }
+
+private:
+    void
+    flush() {
+        if(upstream) {
+            boost::apply_visitor(result_visitor_t(upstream), result);
+        }
+    }
+
+private:
+    typename variations<T>::type result;
+
+    struct result_visitor_t:
+        public boost::static_visitor<void>
+    {
+        result_visitor_t(const std::shared_ptr<upstream_t>& upstream_):
+            upstream(upstream_)
+        { }
+
         void
-        write(const T& value) {
-            std::lock_guard<std::mutex> guard(m_mutex);
-
-            if(m_completed) {
-                return;
-            }
-
-            io::type_traits<T>::pack(m_packer, value);
-
-            if(m_upstream) {
-                m_upstream->write(m_buffer.data(), m_buffer.size());
-                m_upstream->close();
-            }
-
-            m_completed = true;
+        operator()(const unassigned&) const {
+            // Empty.
         }
 
         void
-        abort(int code, const std::string& reason);
+        operator()(const value_type<T>& result) const {
+            upstream->send<typename io::streaming<T>::chunk>(result.value);
+            upstream->seal<typename io::streaming<T>::choke>();
+        }
 
         void
-        close();
+        operator()(const error_type& error) const {
+            upstream->send<typename io::streaming<T>::error>(error.code, error.reason);
+            upstream->seal<typename io::streaming<T>::choke>();
+        }
 
         void
-        attach(const api::stream_ptr_t& upstream);
+        operator()(const empty_type&) const {
+            upstream->seal<typename io::streaming<T>::choke>();
+        }
 
     private:
-        msgpack::sbuffer m_buffer;
-        msgpack::packer<msgpack::sbuffer> m_packer;
-
-        int m_code;
-        std::string m_reason;
-
-        bool m_completed,
-             m_failed;
-
-        api::stream_ptr_t m_upstream;
-        std::mutex m_mutex;
+        const std::shared_ptr<upstream_t>& upstream;
     };
-}
+
+    // The upstream might be attached during state method invocation, so it has to be synchronized
+    // with a mutex - the atomicicity guarantee of the shared_ptr is not enough.
+    std::shared_ptr<upstream_t> upstream;
+    std::mutex mutex;
+};
+
+}} // namespace io::aux
 
 template<class T>
 struct deferred {
     deferred():
-        m_state(new detail::state_t())
+        state(new io::aux::future_state<T>())
     { }
 
     void
-    attach(const api::stream_ptr_t& upstream) {
-        m_state->attach(upstream);
+    attach(const std::shared_ptr<upstream_t>& upstream) {
+        state->attach(upstream);
     }
 
     void
     write(const T& value) {
-        m_state->write(value);
+        state->write(value);
     }
 
     void
     abort(int code, const std::string& reason) {
-        m_state->abort(code, reason);
+        state->abort(code, reason);
     }
 
 private:
-    const std::shared_ptr<detail::state_t> m_state;
+    const std::shared_ptr<io::aux::future_state<T>> state;
 };
 
 template<>
 struct deferred<void> {
     deferred():
-        m_state(new detail::state_t())
+        state(new io::aux::future_state<void>())
     { }
 
     void
-    attach(const api::stream_ptr_t& upstream) {
-        m_state->attach(upstream);
+    attach(const std::shared_ptr<upstream_t>& upstream) {
+        state->attach(upstream);
     }
 
     void
     close() {
-        m_state->close();
+        state->close();
     }
 
     void
     abort(int code, const std::string& reason) {
-        m_state->abort(code, reason);
+        state->abort(code, reason);
     }
 
 private:
-    const std::shared_ptr<detail::state_t> m_state;
+    const std::shared_ptr<io::aux::future_state<void>> state;
 };
 
 } // namespace cocaine

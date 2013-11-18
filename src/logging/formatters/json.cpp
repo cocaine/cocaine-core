@@ -18,22 +18,29 @@
     along with this program. If not, see <http://www.gnu.org/licenses/>.
 */
 
-#include <json/json.h>
+#include <rapidjson/document.h>
+#include <rapidjson/stringbuffer.h>
+#include <rapidjson/writer.h>
 
 #include "cocaine/detail/logging/formatters/json.hpp"
 
 using namespace cocaine::logging::formatters;
 
 class json_visitor : public boost::static_visitor<> {
-    Json::Value& root;
+    rapidjson::Document document;
+    rapidjson::Value& root;
 public:
-    json_visitor(Json::Value& root) :
+    json_visitor(rapidjson::Value& root) :
         root(root)
     { }
 
+    void operator ()(const std::string& name, const std::string& property) {
+        root.AddMember(name.c_str(), property.c_str(), document.GetAllocator());
+    }
+
     template<typename P>
     void operator ()(const std::string& name, const P& property) {
-        root[name] = property;
+        root.AddMember(name.c_str(), property, document.GetAllocator());
     }
 };
 
@@ -44,7 +51,7 @@ json_t::json_t(const cocaine::formatter_config_t& config) :
 
 std::string
 json_t::format_message(const properties_t& properties) const {
-    Json::Value root;
+    rapidjson::Value root;
     json_visitor visitor(root);
     for(auto it = properties.begin(); it != properties.end(); ++it) {
         boost::variant<std::string> name = it->first;
@@ -52,6 +59,7 @@ json_t::format_message(const properties_t& properties) const {
         boost::apply_visitor(visitor, name, property);
     }
 
-    Json::FastWriter writer;
-    return writer.write(root);
+    rapidjson::GenericStringBuffer<rapidjson::UTF8<>> buffer;
+    rapidjson::Writer<rapidjson::GenericStringBuffer<rapidjson::UTF8<>>> writer(buffer);
+    return std::string(buffer.GetString());
 }

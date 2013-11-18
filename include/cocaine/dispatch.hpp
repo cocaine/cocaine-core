@@ -26,15 +26,19 @@
 #include "cocaine/rpc/slots/blocking.hpp"
 #include "cocaine/rpc/slots/deferred.hpp"
 
+#include "cocaine/rpc/graph.hpp"
 #include "cocaine/rpc/traversal.hpp"
-#include "cocaine/rpc/tree.hpp"
+
+#include "cocaine/utility.hpp"
 
 #include <boost/mpl/apply.hpp>
 #include <boost/mpl/empty.hpp>
 
-namespace cocaine { namespace io {
+namespace cocaine {
 
-namespace aux {
+class upstream_t;
+
+namespace io { namespace aux {
 
 template<class T>
 struct is_slot:
@@ -71,11 +75,11 @@ class dispatch_t {
 
     public:
         std::shared_ptr<dispatch_t>
-        invoke(const message_t& message, const api::stream_ptr_t& upstream) const;
+        invoke(const message_t& message, const std::shared_ptr<upstream_t>& upstream) const;
 
         virtual
         auto
-        protocol() const -> const dispatch_tree_t& = 0;
+        protocol() const -> const dispatch_graph_t& = 0;
 
         virtual
         int
@@ -85,7 +89,7 @@ class dispatch_t {
         name() const;
 
     private:
-        const std::unique_ptr<cocaine::logging::log_t> m_log;
+        const std::unique_ptr<logging::log_t> m_log;
 
         typedef std::map<
             int,
@@ -124,10 +128,8 @@ struct select<deferred<R>> {
 template<class Event, class F>
 void
 dispatch_t::on(const F& callable, typename std::enable_if<!aux::is_slot<F>::value>::type*) {
-    typedef typename detail::result_of<F>::type result_type;
-
     typedef typename boost::mpl::apply<
-        aux::select<result_type>,
+        aux::select<typename result_of<F>::type>,
         Event
     >::type slot_type;
 
@@ -151,19 +153,26 @@ dispatch_t::on(const std::shared_ptr<detail::slot_concept_t>& ptr) {
 template<class Event>
 void
 dispatch_t::forget() {
+    const int id = event_traits<Event>::id;
+
     std::lock_guard<std::mutex> guard(m_mutex);
-    m_slots.erase(event_traits<Event>::id);
+
+    if(m_slots.find(id) == m_slots.end()) {
+        throw cocaine::error_t("slot %d does not exist", id);
+    }
+
+    m_slots.erase(id);
 }
 
 } // namespace io
 
 template<class Tag>
-struct implementation:
+struct implements:
     public io::dispatch_t
 {
-    implementation(context_t& context, const std::string& name):
+    implements(context_t& context, const std::string& name):
         dispatch_t(context, name),
-        protograph(io::traverse<Tag>().get())
+        graph(io::traverse<Tag>().get())
     {
         static_assert(
             !boost::mpl::empty<typename io::protocol<Tag>::type>::value,
@@ -173,8 +182,8 @@ struct implementation:
 
     virtual
     auto
-    protocol() const -> const dispatch_tree_t& {
-        return protograph;
+    protocol() const -> const io::dispatch_graph_t& {
+        return graph;
     }
 
     virtual
@@ -184,7 +193,7 @@ struct implementation:
     }
 
 private:
-    const dispatch_tree_t protograph;
+    const io::dispatch_graph_t graph;
 };
 
 } // namespace cocaine

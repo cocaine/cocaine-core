@@ -18,72 +18,81 @@
     along with this program. If not, see <http://www.gnu.org/licenses/>.
 */
 
-#include "cocaine/detail/session.hpp"
+#include "cocaine/rpc/session.hpp"
 
-#include "cocaine/messages.hpp"
+#include "cocaine/dispatch.hpp"
 
-#include "cocaine/traits/literal.hpp"
+#include "cocaine/rpc/upstream.hpp"
 
-using namespace cocaine::engine;
+using namespace cocaine;
 using namespace cocaine::io;
 
-session_t::session_t(uint64_t id_, const api::event_t& event_, const api::stream_ptr_t& upstream_):
-    id(id_),
-    event(event_),
-    upstream(upstream_),
-    m_state(state::open)
-{
-    m_encoder.reset(new encoder<writable_stream<io::socket<local>>>());
+class session_t::downstream_t {
+    // Active protocol for this downstream.
+    std::shared_ptr<dispatch_t> dispatch;
 
-    // Cache the invocation command right away.
-    send<rpc::invoke>(event.name);
-}
+    // As of now, all clients are considered using the streaming protocol template, and it means that
+    // upstreams don't change when the downstream protocol is switched over.
+    std::shared_ptr<upstream_t> upstream;
 
-void
-session_t::attach(const std::shared_ptr<writable_stream<io::socket<local>>>& downstream) {
-    // Flush all the cached messages into the downstream.
-    m_encoder->attach(downstream);
-}
+public:
+    downstream_t(const std::shared_ptr<dispatch_t>& dispatch_, const std::shared_ptr<upstream_t>& upstream_):
+        dispatch(dispatch_),
+        upstream(upstream_)
+    { }
 
-void
-session_t::detach() {
-    close();
+    void
+    invoke(const message_t& message) {
+        if(!dispatch) {
+            // TODO: COCAINE-82 adds a 'client' error category.
+            throw cocaine::error_t("downstream has been deactivated");
+        }
 
-    // Disable the session.
-    m_encoder.reset();
-}
-
-void
-session_t::close() {
-    std::lock_guard<std::mutex> lock(m_mutex);
-
-    if(m_state == state::open) {
-        m_encoder->write<rpc::choke>(id);
-
-        // There shouldn't be any other chunks after that.
-        m_state = state::closed;
+        dispatch = dispatch->invoke(message, upstream);
     }
-}
+};
 
-session_t::downstream_t::downstream_t(const std::shared_ptr<session_t>& parent_):
-    parent(parent_)
-{ }
+void
+session_t::invoke(const message_t& message) {
+    std::shared_ptr<downstream_t> downstream;
 
-session_t::downstream_t::~downstream_t() {
-    close();
+    {
+        std::lock_guard<std::mutex> guard(mutex);
+
+        auto index = message.band();
+        auto it    = downstreams.find(index);
+
+        if(it == downstreams.end()) {
+            std::tie(it, std::ignore) = downstreams.insert({ index, std::make_shared<downstream_t>(
+                prototype,
+                std::make_shared<upstream_t>(shared_from_this(), index)
+            )});
+        }
+
+        // NOTE: The downstream pointer is copied here so that if the slot decides to close the
+        // downstream, it won't destroy it inside the downstream_t::invoke(). Instead, it will
+        // be destroyed when this function scope is exited, liberating us from thinking of some
+        // voodoo magic to handle it.
+        downstream = it->second;
+    }
+
+    downstream->invoke(message);
 }
 
 void
-session_t::downstream_t::write(const char* chunk, size_t size) {
-    parent->send<rpc::chunk>(literal { chunk, size });
+session_t::revoke() {
+    std::lock_guard<std::mutex> guard(mutex);
+
+    // This closes all the downstreams.
+    downstreams.clear();
+
+    // NOTE: This invalidates and closes the internal channel pointer, but the session itself
+    // might still be accessible via upstreams in other threads, but that's okay.
+    ptr.reset();
 }
 
 void
-session_t::downstream_t::error(int code, const std::string& reason) {
-    parent->send<rpc::error>(code, reason);
+session_t::detach(uint64_t index) {
+    downstreams.erase(index);
 }
 
-void
-session_t::downstream_t::close() {
-    parent->close();
-}

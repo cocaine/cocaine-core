@@ -18,14 +18,19 @@
     along with this program. If not, see <http://www.gnu.org/licenses/>.
 */
 
-struct locator_t::synchronize_slot_t:
-    public io::basic_slot<io::locator::synchronize>
+#include "cocaine/traits/graph.hpp"
+#include "cocaine/traits/tuple.hpp"
+
+struct context_t::synchronization_t:
+    public basic_slot<io::locator::synchronize>
 {
-    synchronize_slot_t(locator_t& self);
+    typedef io::event_traits<io::locator::synchronize>::result_type upstream_type;
+
+    synchronization_t(context_t& self);
 
     virtual
     std::shared_ptr<dispatch_t>
-    operator()(const msgpack::object& unpacked, const api::stream_ptr_t& upstream);
+    operator()(const msgpack::object& unpacked, const std::shared_ptr<upstream_t>& upstream);
 
     void
     announce();
@@ -34,29 +39,23 @@ struct locator_t::synchronize_slot_t:
     shutdown();
 
 private:
-    bool
-    dump(const api::stream_ptr_t& upstream);
+    auto
+    dump() const -> upstream_type;
 
 private:
-    msgpack::sbuffer buffer;
-    msgpack::packer<msgpack::sbuffer> packer;
+    context_t& self;
 
-    locator_t& self;
-
-    std::vector<api::stream_ptr_t> upstreams;
+    // Remote clients for future updates.
+    std::vector<std::shared_ptr<upstream_t>> upstreams;
 };
 
-locator_t::synchronize_slot_t::synchronize_slot_t(locator_t& self_):
-    packer(buffer),
+context_t::synchronization_t::synchronization_t(context_t& self_):
     self(self_)
 { }
 
 std::shared_ptr<dispatch_t>
-locator_t::synchronize_slot_t::operator()(const msgpack::object& unpacked, const api::stream_ptr_t& upstream) {
-    io::detail::invoke<io::event_traits<io::locator::synchronize>::tuple_type>::apply(
-        std::bind(&synchronize_slot_t::dump, this, upstream),
-        unpacked
-    );
+context_t::synchronization_t::operator()(const msgpack::object& /* unpacked */, const std::shared_ptr<upstream_t>& upstream) {
+    upstream->send<io::streaming<upstream_type>::chunk>(dump());
 
     // Save this upstream for the future notifications.
     upstreams.push_back(upstream);
@@ -66,37 +65,32 @@ locator_t::synchronize_slot_t::operator()(const msgpack::object& unpacked, const
 }
 
 void
-locator_t::synchronize_slot_t::announce() {
-    auto disconnected = std::partition(
-        upstreams.begin(),
-        upstreams.end(),
-        std::bind(&synchronize_slot_t::dump, this, _1)
-    );
+context_t::synchronization_t::announce() {
+    upstream_type value = dump();
 
-    upstreams.erase(disconnected, upstreams.end());
+    for(auto it = upstreams.begin(); it != upstreams.end(); ++it) {
+        (*it)->send<io::streaming<upstream_type>::chunk>(value);
+    }
 }
 
 void
-locator_t::synchronize_slot_t::shutdown() {
-    std::for_each(
-        upstreams.begin(),
-        upstreams.end(),
-        std::bind(&api::stream_t::close, _1)
-    );
+context_t::synchronization_t::shutdown() {
+    for(auto it = upstreams.begin(); it != upstreams.end(); ++it) {
+        (*it)->seal<io::streaming<upstream_type>::choke>();
+    }
 
     upstreams.clear();
 }
 
-bool
-locator_t::synchronize_slot_t::dump(const api::stream_ptr_t& upstream) {
-    buffer.clear();
+auto
+context_t::synchronization_t::dump() const -> upstream_type {
+    upstream_type value;
 
-    io::type_traits<synchronize_result_type>::pack(
-        packer,
-        self.dump()
-    );
+    std::lock_guard<std::mutex> guard(self.m_mutex);
 
-    upstream->write(buffer.data(), buffer.size());
+    for(auto it = self.m_services.begin(); it != self.m_services.end(); ++it) {
+        value[it->first] = it->second->metadata();
+    }
 
-    return true;
+    return value;
 }

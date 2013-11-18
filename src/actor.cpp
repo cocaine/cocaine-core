@@ -21,23 +21,15 @@
 #include "cocaine/detail/actor.hpp"
 
 #include "cocaine/api/service.hpp"
-#include "cocaine/api/stream.hpp"
 
 #include "cocaine/asio/acceptor.hpp"
 #include "cocaine/asio/connector.hpp"
 #include "cocaine/asio/reactor.hpp"
-#include "cocaine/asio/socket.hpp"
-#include "cocaine/asio/tcp.hpp"
 
 #include "cocaine/context.hpp"
 #include "cocaine/dispatch.hpp"
 #include "cocaine/logging.hpp"
 #include "cocaine/memory.hpp"
-#include "cocaine/messages.hpp"
-
-#include "cocaine/rpc/channel.hpp"
-
-#include "cocaine/traits/literal.hpp"
 
 #if defined(__linux__)
     #include <sys/prctl.h>
@@ -47,161 +39,6 @@ using namespace cocaine;
 using namespace cocaine::io;
 
 using namespace std::placeholders;
-
-struct actor_t::session_t {
-    friend class actor_t;
-
-    session_t(std::unique_ptr<io::channel<io::socket<io::tcp>>>&& ptr_, const std::shared_ptr<dispatch_t>& prototype_):
-        ptr(std::move(ptr_)),
-        prototype(prototype_)
-    { }
-
-    void
-    detach(uint64_t tag) {
-        downstreams.erase(tag);
-    }
-
-private:
-    void
-    invoke(const message_t& message, const std::shared_ptr<session_t>& self) {
-        std::shared_ptr<downstream_t> downstream;
-
-        {
-            std::lock_guard<std::mutex> guard(mutex);
-
-            auto it = downstreams.find(message.band());
-
-            if(it == downstreams.end()) {
-                std::tie(it, std::ignore) = downstreams.insert({ message.band(), std::make_shared<downstream_t>(
-                    prototype,
-                    std::make_shared<upstream_t>(self, message.band())
-                )});
-            }
-
-            // NOTE: The downstream pointer is copied here so that if the slot decides to close the
-            // downstream, it won't destroy it inside the downstream_t::invoke(). Instead, it will
-            // be destroyed when this function scope is exited, liberating us from thinking of some
-            // voodoo magic to handle it.
-            downstream = it->second;
-        }
-
-        downstream->invoke(message);
-    }
-
-    void
-    destroy() {
-        std::lock_guard<std::mutex> guard(mutex);
-
-        // This closes all the downstreams.
-        downstreams.clear();
-
-        // NOTE: This invalidates the internal channel pointer, but the wrapping lockable state
-        // might still be accessible via upstreams in other threads.
-        ptr.reset();
-    }
-
-private:
-    std::unique_ptr<io::channel<io::socket<io::tcp>>> ptr;
-    std::mutex mutex;
-
-    // Root dispatch
-
-    const std::shared_ptr<dispatch_t> prototype;
-
-    // Downstreams
-
-    struct downstream_t {
-        downstream_t(const std::shared_ptr<dispatch_t>& d, const std::shared_ptr<upstream_t>& u):
-            dispatch(d),
-            upstream(u)
-        { }
-
-        void
-        invoke(const message_t& message);
-
-        // Active protocol for this downstream.
-        std::shared_ptr<dispatch_t> dispatch;
-
-        // As of now, all clients are considered using the single streaming protocol, so upstreams
-        // don't change when the downstream protocol is switched over.
-        std::shared_ptr<upstream_t> upstream;
-    };
-
-    std::map<uint64_t, std::shared_ptr<downstream_t>> downstreams;
-};
-
-struct actor_t::upstream_t:
-    public api::stream_t
-{
-    upstream_t(const std::shared_ptr<session_t>& session, uint64_t tag):
-        m_state(state::open),
-        m_session(session),
-        m_tag(tag)
-    { }
-
-    virtual
-    void
-    write(const char* chunk, size_t size) {
-        std::lock_guard<std::mutex> guard(m_session->mutex);
-
-        if(m_state == state::open && m_session->ptr) {
-            m_session->ptr->wr->write<rpc::chunk>(m_tag, literal { chunk, size });
-        }
-    }
-
-    virtual
-    void
-    error(int code, const std::string& reason) {
-        std::lock_guard<std::mutex> guard(m_session->mutex);
-
-        if(m_state == state::open && m_session->ptr) {
-            m_session->ptr->wr->write<rpc::error>(m_tag, code, reason);
-        }
-    }
-
-    virtual
-    void
-    close() {
-        std::lock_guard<std::mutex> guard(m_session->mutex);
-
-        if(m_state == state::open) {
-            if(m_session->ptr) {
-                m_session->ptr->wr->write<rpc::choke>(m_tag);
-            }
-
-            // Destroys the session with the given tag in the stream, so that new requests might
-            // reuse the tag in the future.
-            m_session->detach(m_tag);
-
-            m_state = state::closed;
-        }
-    }
-
-private:
-    struct state {
-        enum value: int { open, closed };
-    };
-
-    // Upstream state.
-    state::value m_state;
-
-    const std::shared_ptr<session_t> m_session;
-    const uint64_t m_tag;
-};
-
-void
-actor_t::session_t::downstream_t::invoke(const message_t& message) {
-    try {
-        if(!dispatch)
-            // TODO: COCAINE-82 changes to 'client' error category.
-            throw cocaine::error_t("downstream has been closed");
-        dispatch = dispatch->invoke(message, upstream);
-    } catch(const std::exception& e) {
-        // TODO: COCAINE-82 changes to a category-based exception serialization.
-        upstream->error(invocation_error, e.what());
-        upstream->close();
-    }
-}
 
 actor_t::actor_t(context_t& context, std::shared_ptr<reactor_t> reactor, std::unique_ptr<dispatch_t>&& prototype):
     m_context(context),
@@ -227,8 +64,8 @@ actor_t::~actor_t() {
     m_prototype.reset();
 
     for(auto it = m_sessions.cbegin(); it != m_sessions.cend(); ++it) {
-        // Synchronously close the channels.
-        it->second->destroy();
+        // Synchronously close the connections.
+        it->second->revoke();
     }
 }
 
@@ -252,7 +89,7 @@ struct named_runnable {
     const std::shared_ptr<reactor_t>& reactor;
 };
 
-}
+} // namespace
 
 void
 actor_t::run(std::vector<tcp::endpoint> endpoints) {
@@ -264,7 +101,7 @@ actor_t::run(std::vector<tcp::endpoint> endpoints) {
             std::make_unique<acceptor<tcp>>(*it)
         );
 
-        m_connectors.back().bind(std::bind(&actor_t::on_connection, this, _1));
+        m_connectors.back().bind(std::bind(&actor_t::on_connect, this, _1));
     }
 
     m_thread.reset(new std::thread(named_runnable {
@@ -331,7 +168,7 @@ actor_t::counters() const -> counters_t {
 }
 
 void
-actor_t::on_connection(const std::shared_ptr<io::socket<tcp>>& socket_) {
+actor_t::on_connect(const std::shared_ptr<io::socket<tcp>>& socket_) {
     const int fd = socket_->fd();
 
     BOOST_ASSERT(m_channels.find(fd) == m_channels.end());
@@ -349,7 +186,7 @@ actor_t::on_connection(const std::shared_ptr<io::socket<tcp>>& socket_) {
         std::bind(&actor_t::on_failure, this, fd, _1)
     );
 
-    m_sessions[fd] = std::make_unique<session_t>(std::move(ptr), m_prototype);
+    m_sessions[fd] = std::make_shared<session_t>(std::move(ptr), m_prototype);
 }
 
 void
@@ -358,17 +195,25 @@ actor_t::on_message(int fd, const message_t& message) {
 
     BOOST_ASSERT(it != m_sessions.end());
 
-    it->second->invoke(message, it->second);
+    try {
+        it->second->invoke(message);
+    } catch(const std::exception& e) {
+        COCAINE_LOG_ERROR(m_log, "dropping client on fd %d: %s", fd, e.what());
+
+        // NOTE: This destroys the connection but not necessarily the session itself, as it might be
+        // still in use by shared upstreams even in other threads. In other words, this doesn't guarantee
+        // that the session will be actually deleted, but it's fine, since the connection is closed.
+        it->second->revoke();
+        m_sessions.erase(it);
+    }
 }
 
 void
 actor_t::on_failure(int fd, const std::error_code& ec) {
-    auto it = m_sessions.find(fd);
-
-    if(it == m_sessions.end()) {
+    if(m_sessions.find(fd) == m_sessions.end()) {
         // TODO: COCAINE-75 fixes this via cancellation.
-        // Check whether the channel actually exists, in case multiple errors were queued up in the
-        // reactor and it was already dropped.
+        // Check whether the connection actually exists, in case multiple errors were queued up in
+        // the reactor and it was already dropped.
         return;
     } else if(ec) {
         COCAINE_LOG_ERROR(m_log, "client on fd %d has disappeared - [%d] %s", fd, ec.value(), ec.message());
@@ -376,10 +221,6 @@ actor_t::on_failure(int fd, const std::error_code& ec) {
         COCAINE_LOG_DEBUG(m_log, "client on fd %d has disconnected", fd);
     }
 
-    // This destroys the channel but not the wrapping lockable state.
-    it->second->destroy();
-
-    // This doesn't guarantee that the wrapping lockable state will be deleted, as it can be shared
-    // with other threads via upstreams, but it's fine since the channel is destroyed.
-    m_sessions.erase(it);
+    m_sessions[fd]->revoke();
+    m_sessions.erase(fd);
 }

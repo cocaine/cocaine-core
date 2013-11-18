@@ -22,22 +22,24 @@
 #define COCAINE_STORAGE_SERVICE_HPP
 
 #include "cocaine/api/service.hpp"
+#include "cocaine/api/storage.hpp"
 
 #include "cocaine/dispatch.hpp"
-#include "cocaine/rpc/tags.hpp"
+
+#include "cocaine/idl/storage.hpp"
 
 namespace cocaine { namespace service {
 
 class storage_t:
     public api::service_t,
-    public implementation<io::storage_tag>
+    public implements<io::storage_tag>
 {
     public:
-        storage_t(context_t& context, io::reactor_t& reactor, const std::string& name, const Json::Value& args);
+        storage_t(context_t& context, io::reactor_t& reactor, const std::string& name, const dynamic_t& args);
 
-        virtual dispatch_t& prototype() {
-            return *this;
-        }
+        virtual
+        auto
+        prototype() -> dispatch_t&;
 };
 
 }} // namespace cocaine::service

@@ -30,7 +30,7 @@ class socket_t : public api::logger_t {
     std::unique_ptr<socket_handler_t> handler;
 
 public:
-    socket_t(const Json::Value& args);
+    socket_t(const dynamic_t& args);
 
     void
     emit(logging::priorities level, const std::string& message);

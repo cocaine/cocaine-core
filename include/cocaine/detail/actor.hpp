@@ -23,10 +23,12 @@
 
 #include "cocaine/common.hpp"
 
-#include "cocaine/asio/reactor.hpp"
 #include "cocaine/asio/tcp.hpp"
 
-#include "cocaine/messages.hpp"
+// TODO: Drop this.
+#include "cocaine/idl/locator.hpp"
+
+#include "cocaine/rpc/session.hpp"
 
 #include <list>
 #include <thread>
@@ -69,7 +71,7 @@ class actor_t {
 
     private:
         void
-        on_connection(const std::shared_ptr<io::socket<io::tcp>>& socket);
+        on_connect(const std::shared_ptr<io::socket<io::tcp>>& socket);
 
         void
         on_message(int fd, const io::message_t& message);
@@ -84,9 +86,6 @@ class actor_t {
         const std::shared_ptr<io::reactor_t> m_reactor;
 
         // Actor I/O sessions
-
-        struct session_t;
-        struct upstream_t;
 
         std::map<
             int,

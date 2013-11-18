@@ -43,11 +43,11 @@
 #include <boost/assert.hpp>
 #include <boost/version.hpp>
 
-#define COCAINE_DECLARE_NONCOPYABLE(_name_)     \
-    _name_(const _name_& other) = delete;       \
-                                                \
-    _name_&                                     \
-    operator=(const _name_& other) = delete;
+#define COCAINE_DECLARE_NONCOPYABLE(type)   \
+    type(const type& other) = delete;       \
+                                            \
+    type&                                   \
+    operator=(const type& other) = delete;
 
 #include "cocaine/config.hpp"
 #include "cocaine/exceptions.hpp"

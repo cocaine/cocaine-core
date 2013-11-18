@@ -32,30 +32,32 @@ struct blocking_slot:
     public function_slot<R, Event>
 {
     typedef function_slot<R, Event> parent_type;
+
     typedef typename parent_type::callable_type callable_type;
+    typedef typename parent_type::upstream_type upstream_type;
+
+    typedef io::streaming<upstream_type> protocol;
 
     blocking_slot(callable_type callable):
-        parent_type(callable),
-        m_packer(m_buffer)
+        parent_type(callable)
     { }
 
     virtual
     std::shared_ptr<dispatch_t>
-    operator()(const msgpack::object& unpacked, const api::stream_ptr_t& upstream) {
-        type_traits<R>::pack(m_packer, this->call(unpacked));
+    operator()(const msgpack::object& unpacked, const std::shared_ptr<upstream_t>& upstream) {
+        try {
+            upstream->send<typename protocol::chunk>(this->call(unpacked));
+        } catch(const std::system_error& e) {
+            upstream->send<typename protocol::error>(e.code().value(), std::string(e.code().message()));
+        } catch(const std::exception& e) {
+            upstream->send<typename protocol::error>(invocation_error, std::string(e.what()));
+        }
 
-        upstream->write(m_buffer.data(), m_buffer.size());
-        upstream->close();
-
-        m_buffer.clear();
+        upstream->seal<typename io::streaming<upstream_type>::choke>();
 
         // Return an empty protocol dispatch.
         return std::shared_ptr<dispatch_t>();
     }
-
-private:
-    msgpack::sbuffer m_buffer;
-    msgpack::packer<msgpack::sbuffer> m_packer;
 };
 
 // Blocking slot specialization for void functions
@@ -65,7 +67,11 @@ struct blocking_slot<void, Event>:
     public function_slot<void, Event>
 {
     typedef function_slot<void, Event> parent_type;
+
     typedef typename parent_type::callable_type callable_type;
+    typedef typename parent_type::upstream_type upstream_type;
+
+    typedef io::streaming<upstream_type> protocol;
 
     blocking_slot(callable_type callable):
         parent_type(callable)
@@ -73,11 +79,17 @@ struct blocking_slot<void, Event>:
 
     virtual
     std::shared_ptr<dispatch_t>
-    operator()(const msgpack::object& unpacked, const api::stream_ptr_t& upstream) {
-        this->call(unpacked);
+    operator()(const msgpack::object& unpacked, const std::shared_ptr<upstream_t>& upstream) {
+        try {
+            this->call(unpacked);
+        } catch(const std::system_error& e) {
+            upstream->send<typename protocol::error>(e.code().value(), std::string(e.code().message()));
+        } catch(const std::exception& e) {
+            upstream->send<typename protocol::error>(invocation_error, std::string(e.what()));
+        }
 
         // This is needed so that service clients could detect operation completion.
-        upstream->close();
+        upstream->seal<typename io::streaming<upstream_type>::choke>();
 
         // Return an empty protocol dispatch.
         return std::shared_ptr<dispatch_t>();

@@ -29,11 +29,11 @@
 
 using namespace cocaine::logging::handlers;
 
-files_t::files_t(const Json::Value& args):
+files_t::files_t(const dynamic_t& args):
     category_type(args),
     m_file(nullptr)
 {
-    const std::string path = args["path"].asString();
+    const std::string path = args.as_object()["path"].as_string();
 
     m_file = std::fopen(path.c_str(), "a");
 

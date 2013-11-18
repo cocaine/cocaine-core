@@ -18,10 +18,10 @@
     along with this program. If not, see <http://www.gnu.org/licenses/>.
 */
 
-#ifndef COCAINE_IO_TYPE_TAGS_HPP
-#define COCAINE_IO_TYPE_TAGS_HPP
+#ifndef COCAINE_IO_TAGS_HPP
+#define COCAINE_IO_TAGS_HPP
 
-#include "cocaine/rpc/protocol.hpp"
+#include <type_traits>
 
 namespace cocaine { namespace io {
 
@@ -37,15 +37,12 @@ struct optional_with_default;
 
 struct recursive_tag;
 
-struct app_tag;
-struct locator_tag;
-struct logging_tag;
-struct node_tag;
-struct rpc_tag;
-struct storage_tag;
-struct streaming_tag;
-
 namespace detail {
+
+template<class T>
+struct is_required:
+    public std::true_type
+{ };
 
 template<class T>
 struct is_required<optional<T>>:
@@ -56,6 +53,11 @@ template<class T, T Default>
 struct is_required<optional_with_default<T, Default>>:
     public std::false_type
 { };
+
+template<class T>
+struct unwrap_type {
+    typedef T type;
+};
 
 template<class T>
 struct unwrap_type<optional<T>> {

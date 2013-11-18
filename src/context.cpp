@@ -41,9 +41,165 @@
 
 #include <netdb.h>
 
+#include "rapidjson/reader.h"
+
 using namespace cocaine;
+using namespace cocaine::io;
+
+using namespace std::placeholders;
 
 namespace fs = boost::filesystem;
+
+#include "report.inl"
+#include "synchronization.inl"
+
+namespace {
+
+struct dynamic_reader_t {
+    void
+    Null() {
+        m_stack.emplace(dynamic_t::null);
+    }
+
+    void
+    Bool(bool v) {
+        m_stack.emplace(v);
+    }
+
+    void
+    Int(int v) {
+        m_stack.emplace(v);
+    }
+
+    void
+    Uint(unsigned v) {
+        m_stack.emplace(dynamic_t::uint_t(v));
+    }
+
+    void
+    Int64(int64_t v) {
+        m_stack.emplace(v);
+    }
+
+    void
+    Uint64(uint64_t v) {
+        m_stack.emplace(dynamic_t::uint_t(v));
+    }
+
+    void
+    Double(double v) {
+        m_stack.emplace(v);
+    }
+
+    void
+    String(const char* data, size_t size, bool) {
+        m_stack.emplace(dynamic_t::string_t(data, size));
+    }
+
+    void
+    StartObject() {
+        // Empty.
+    }
+
+    void
+    EndObject(size_t size) {
+        dynamic_t::object_t object;
+
+        for(size_t i = 0; i < size; ++i) {
+            dynamic_t value = std::move(m_stack.top());
+            m_stack.pop();
+
+            std::string key = std::move(m_stack.top().as_string());
+            m_stack.pop();
+
+            object[key] = std::move(value);
+        }
+
+        m_stack.emplace(std::move(object));
+    }
+
+    void
+    StartArray() {
+        // Empty.
+    }
+
+    void
+    EndArray(size_t size) {
+        dynamic_t::array_t array(size);
+
+        for(size_t i = size; i != 0; --i) {
+            array[i - 1] = std::move(m_stack.top());
+            m_stack.pop();
+        }
+
+        m_stack.emplace(std::move(array));
+    }
+
+    dynamic_t
+    Result() {
+        return std::move(m_stack.top());
+    }
+
+private:
+    std::stack<dynamic_t> m_stack;
+};
+
+struct rapidjson_ifstream_t {
+    rapidjson_ifstream_t(fs::ifstream* backend) :
+        m_backend(backend)
+    {
+        // Empty.
+    }
+
+    char
+    Peek() const {
+        int next = m_backend->peek();
+
+        if(next == std::char_traits<char>::eof()) {
+            return '\0';
+        } else {
+            return next;
+        }
+    }
+
+    char
+    Take() {
+        int next = m_backend->get();
+
+        if(next == std::char_traits<char>::eof()) {
+            return '\0';
+        } else {
+            return next;
+        }
+    }
+
+    size_t
+    Tell() const {
+        return m_backend->gcount();
+    }
+
+    char*
+    PutBegin() {
+        assert(false);
+        return 0;
+    }
+
+    void
+    Put(char) {
+        assert(false);
+    }
+
+    size_t
+    PutEnd(char*) {
+        assert(false);
+        return 0;
+    }
+
+private:
+    fs::ifstream* m_backend;
+};
+
+} // namespace
 
 const bool defaults::log_output              = false;
 const float defaults::heartbeat_timeout      = 30.0f;
@@ -72,60 +228,85 @@ namespace parser {
 
 template<typename T>
 T
-parse(const Json::Value&);
+parse(const dynamic_t&);
 
 template<typename T>
 T
-parse_log_item(const Json::Value &config, const std::string &default_type) {
+parse_log_item(const dynamic_t& config, const std::string &default_type) {
     T component;
-    component.type = config.get("type", default_type).asString();
-
-    const Json::Value::Members names(config.getMemberNames());
-    for(auto it = names.begin(); it != names.end(); ++it)
-        component.args[*it] = config[*it];
-
+    component.type = config.as_object().at("type", default_type).as_string();
+    component.args = config.as_object();
     return component;
 }
 
 template<>
 formatter_config_t
-parse(const Json::Value& config) {
+parse(const dynamic_t& config) {
     return parse_log_item<formatter_config_t>(config, "string");
 }
 
 template<>
 handler_config_t
-parse(const Json::Value& config) {
+parse(const dynamic_t& config) {
     return parse_log_item<handler_config_t>(config, "unspecified");
 }
 
 template<>
 config_t::log_config_t
-parse(const Json::Value& config) {
+parse(const dynamic_t& config) {
     config_t::log_config_t component = {
-        parser::parse<formatter_config_t>(config["formatter"]),
-        parser::parse<handler_config_t>(config["handler"])
+        parser::parse<formatter_config_t>(config.as_object().at("formatter")),
+        parser::parse<handler_config_t>(config.as_object().at("handler"))
     };
     return component;
 }
 
 template<>
 config_t::log_config_map_t
-parse(const Json::Value &config) {
+parse(const dynamic_t &config) {
     config_t::log_config_map_t components;
-    if(config.empty()) {
+    if(config.is_null()) {
         return components;
     }
 
-    const Json::Value::Members names(config.getMemberNames());
-    for(auto it = names.begin(); it != names.end(); ++it) {
-        components[*it] = parser::parse<config_t::log_config_t>(config[*it]);
+    const dynamic_t::object_t& names = config.as_object();
+    for (auto it = names.begin(); it != names.end(); ++it) {
+        components[it->first] = parser::parse<config_t::log_config_t>(it->second);
     }
 
     return components;
 }
 
 }
+
+namespace cocaine {
+
+template<>
+struct dynamic_converter<cocaine::config_t::component_t, void> {
+    typedef cocaine::config_t::component_t result_type;
+
+    static
+    result_type
+    convert(const dynamic_t& from) {
+        return cocaine::config_t::component_t {
+            from.as_object().at("type", "unspecified").as_string(),
+            from.as_object().at("args", dynamic_t::empty_object)
+        };
+    }
+};
+
+template<>
+struct dynamic_converter<cocaine::config_t::log_config_map_t> {
+    typedef cocaine::config_t::log_config_map_t result_type;
+
+    static
+    result_type
+    convert(const dynamic_t& from) {
+        return parser::parse<result_type>(from);
+    }
+};
+
+} // namespace cocaine
 
 config_t::config_t(const std::string& config_path) {
     path.config = config_path;
@@ -142,23 +323,35 @@ config_t::config_t(const std::string& config_path) {
         throw cocaine::error_t("unable to read the configuration file");
     }
 
-    Json::Reader reader(Json::Features::strictMode());
-    Json::Value root;
+    rapidjson::MemoryPoolAllocator<> json_allocator;
+    rapidjson::Reader json_reader(&json_allocator);
+    rapidjson_ifstream_t config_stream(&stream);
+    dynamic_reader_t config_constructor;
 
-    if(!reader.parse(stream, root)) {
-        throw cocaine::error_t("the configuration file is corrupted - %s", reader.getFormattedErrorMessages());
+    if(!json_reader.Parse<rapidjson::kParseDefaultFlags>(config_stream, config_constructor)) {
+        if(json_reader.HasParseError()) {
+            throw cocaine::error_t("the configuration file is corrupted - %s", json_reader.GetParseError());
+        } else {
+            throw cocaine::error_t("the configuration file is corrupted");
+        }
     }
+
+    const dynamic_t root(config_constructor.Result());
+
+    const auto &path_config    = root.as_object().at("paths", dynamic_t::empty_object).as_object();
+    const auto &locator_config = root.as_object().at("locator", dynamic_t::empty_object).as_object();
+    const auto &network_config = root.as_object().at("network", dynamic_t::empty_object).as_object();
 
     // Validation
 
-    if(root.get("version", 0).asUInt() != 2) {
+    if(root.as_object().at("version", 0).to<unsigned int>() != 2) {
         throw cocaine::error_t("the configuration file version is invalid");
     }
 
     // Paths
 
-    path.plugins = root["paths"].get("plugins", defaults::plugins_path).asString();
-    path.runtime = root["paths"].get("runtime", defaults::runtime_path).asString();
+    path.plugins = path_config.at("plugins", defaults::plugins_path).as_string();
+    path.runtime = path_config.at("runtime", defaults::runtime_path).as_string();
 
     const auto runtime_path_status = fs::status(path.runtime);
 
@@ -186,66 +379,46 @@ config_t::config_t(const std::string& config_path) {
     const int rv = getaddrinfo(hostname, nullptr, &hints, &result);
 
     if(rv != 0) {
-        throw std::system_error(rv, io::gai_category(), "unable to determine the hostname");
+        throw std::system_error(rv, gai_category(), "unable to determine the hostname");
     }
 
-    network.hostname = root["locator"].get("hostname", result->ai_canonname).asString();
+    network.hostname = locator_config.at("hostname", std::string(result->ai_canonname)).as_string();
     network.uuid     = unique_id_t().string();
 
     freeaddrinfo(result);
 
     // Locator configuration
 
-    network.endpoint = root["locator"].get("endpoint", defaults::endpoint).asString();
-    network.locator = root["locator"].get("port", defaults::locator_port).asUInt();
+    network.endpoint = locator_config.at("endpoint", defaults::endpoint).as_string();
+    network.locator = locator_config.at("port", defaults::locator_port).to<uint16_t>();
 
-    if(!root["locator"]["port-range"].empty()) {
-        network.ports = std::make_tuple(
-            root["locator"]["port-range"].get(0u, defaults::min_port).asUInt(),
-            root["locator"]["port-range"].get(1u, defaults::max_port).asUInt()
-        );
+    // WARNING: Now only arrays of two items are allowed.
+    auto ports = locator_config.find("port-range");
+
+    if(ports != locator_config.end()) {
+        network.ports = ports->second.to<std::tuple<uint16_t, uint16_t>>();
     }
 
     // Cluster configuration
 
-    if(!root["network"].empty()) {
-        if(!root["network"]["group"].empty()) {
-            network.group = root["network"]["group"].asString();
+    if(!network_config.empty()) {
+        if(network_config.count("group") == 1) {
+            network.group = network_config["group"].as_string();
         }
 
-        if(!root["network"]["gateway"].empty()) {
+        if(network_config.count("gateway") == 1) {
             network.gateway = {
-                root["network"]["gateway"].get("type", "adhoc").asString(),
-                root["network"]["gateway"]["args"]
+                network_config["gateway"].as_object().at("type", "adhoc").as_string(),
+                network_config["gateway"].as_object().at("args", dynamic_t::empty_object)
             };
         }
     }
 
     // Component configuration
 
-    services = parse(root["services"]);
-    storages = parse(root["storages"]);
-    logging = parser::parse<log_config_map_t>(root["logging"]);
-}
-
-config_t::component_map_t
-config_t::parse(const Json::Value& config) {
-    component_map_t components;
-
-    if(config.empty()) {
-        return components;
-    }
-
-    const Json::Value::Members names(config.getMemberNames());
-
-    for(auto it = names.begin(); it != names.end(); ++it) {
-        components[*it] = {
-            config[*it].get("type", "unspecified").asString(),
-            config[*it]["args"]
-        };
-    }
-
-    return components;
+    logging  = root.as_object().at("logging",  dynamic_t::empty_object).to<config_t::log_config_map_t>();
+    services = root.as_object().at("services", dynamic_t::empty_object).to<config_t::component_map_t>();
+    storages = root.as_object().at("storages", dynamic_t::empty_object).to<config_t::component_map_t>();
 }
 
 int
@@ -277,7 +450,6 @@ context_t::context_t(config_t config_, const std::string& logger):
     const config_t::log_config_t log_config = it->second;
     m_formatter = get<api::formatter_t>(log_config.formatter.type, log_config.formatter);
     m_logger = get<api::logger_t>(log_config.handler.type, log_config.handler.args);
-    m_locator = std::make_unique<locator_t>(*this);
 
     bootstrap();
 }
@@ -296,7 +468,6 @@ context_t::context_t(config_t config_, std::unique_ptr<logging::logger_concept_t
     // NOTE: The context takes the ownership of the passed logger, so it will become invalid at the
     // calling site after this call.
     m_logger = std::move(logger);
-    m_locator = std::make_unique<locator_t>(*this);
 
     bootstrap();
 }
@@ -304,30 +475,144 @@ context_t::context_t(config_t config_, std::unique_ptr<logging::logger_concept_t
 context_t::~context_t() {
     auto blog = std::make_unique<logging::log_t>(*this, "bootstrap");
 
-    COCAINE_LOG_INFO(blog, "stopping the locators");
+    m_synchronization->shutdown();
+    m_synchronization.reset();
 
-    m_locator->terminate();
+    COCAINE_LOG_INFO(blog, "stopping the service locator");
+
+    m_services.front().second->terminate();
+    m_services.pop_front();
 
     COCAINE_LOG_INFO(blog, "stopping the services");
 
     for(auto it = config.services.rbegin(); it != config.services.rend(); ++it) {
         detach(it->first);
     }
+
+    // Any services which haven't been explicitly detached by their owners must be terminated here,
+    // because otherwise their threads' destructors will terminate the whole program (13.3.1.3).
+
+    while(!m_services.empty()) {
+        m_services.back().second->terminate();
+        m_services.pop_back();
+    }
 }
+
+namespace {
+
+struct match {
+    template<class T>
+    bool
+    operator()(const T& service) const {
+        return name == service.first;
+    }
+
+    const std::string& name;
+};
+
+} // namespace
 
 void
 context_t::attach(const std::string& name, std::unique_ptr<actor_t>&& service) {
-    m_locator->attach(name, std::move(service));
+    uint16_t port = 0;
+
+    std::lock_guard<std::mutex> guard(m_mutex);
+
+    auto existing = std::find_if(m_services.cbegin(), m_services.cend(), match {
+        name
+    });
+
+    BOOST_VERIFY(existing == m_services.end());
+
+    if(config.network.ports) {
+        if(m_ports.empty()) {
+            throw cocaine::error_t("no ports left for allocation");
+        }
+
+        port = m_ports.top();
+
+        // NOTE: Remove the taken port from the free pool. If, for any reason, this port is unavailable
+        // for binding, it's okay to keep it removed forever.
+        m_ports.pop();
+    }
+
+    const std::vector<io::tcp::endpoint> endpoints = {{
+        boost::asio::ip::address::from_string(config.network.endpoint),
+        port
+    }};
+
+    service->run(endpoints);
+
+    auto blog = std::make_unique<logging::log_t>(*this, "bootstrap");
+
+    COCAINE_LOG_INFO(blog, "service '%s' published on %d", name, service->location().front());
+
+    m_services.emplace_back(name, std::move(service));
+
+    if(m_synchronization) {
+        m_synchronization->announce();
+    }
 }
 
 auto
 context_t::detach(const std::string& name) -> std::unique_ptr<actor_t> {
-    return m_locator->detach(name);
+    std::lock_guard<std::mutex> guard(m_mutex);
+
+    auto it = std::find_if(m_services.begin(), m_services.end(), match {
+        name
+    });
+
+    BOOST_VERIFY(it != m_services.end());
+
+    // Release the service's actor ownership.
+    std::unique_ptr<actor_t> service = std::move(it->second);
+    m_services.erase(it);
+
+    const std::vector<io::tcp::endpoint> endpoints = service->location();
+
+    service->terminate();
+
+    auto blog = std::make_unique<logging::log_t>(*this, "bootstrap");
+
+    COCAINE_LOG_INFO(blog, "service '%s' withdrawn from %d", name, endpoints.front());
+
+    if(config.network.ports) {
+        m_ports.push(endpoints.front().port());
+    }
+
+    if(m_synchronization) {
+        m_synchronization->announce();
+    }
+
+    return service;
+}
+
+auto
+context_t::locate(const std::string& name) const -> boost::optional<actor_t&> {
+    std::lock_guard<std::mutex> guard(m_mutex);
+
+    auto it = std::find_if(m_services.begin(), m_services.end(), match {
+        name
+    });
+
+    return boost::optional<actor_t&>(it != m_services.end(), *it->second);
 }
 
 void
 context_t::bootstrap() {
     auto blog = std::make_unique<logging::log_t>(*this, "bootstrap");
+
+    if(config.network.ports) {
+        uint16_t min, max;
+
+        std::tie(min, max) = config.network.ports.get();
+
+        COCAINE_LOG_INFO(blog, "%u ports available, %u through %u", max - min, min, max);
+
+        while(min != max) {
+            m_ports.push(--max);
+        }
+    }
 
     COCAINE_LOG_INFO(
         blog,
@@ -337,22 +622,22 @@ context_t::bootstrap() {
     );
 
     for(auto it = config.services.begin(); it != config.services.end(); ++it) {
-        auto reactor = std::make_shared<io::reactor_t>();
+        auto reactor = std::make_shared<reactor_t>();
 
         COCAINE_LOG_INFO(blog, "starting service '%s'", it->first);
 
         try {
-            attach(it->first, std::make_unique<actor_t>(
+            attach(it->first, std::make_unique<actor_t>(*this, reactor, get<api::service_t>(
+                it->second.type,
                 *this,
-                reactor,
-                get<api::service_t>(
-                    it->second.type,
-                    *this,
-                    *reactor,
-                    cocaine::format("service/%s", it->first),
-                    it->second.args
-                )
-            ));
+                *reactor,
+                cocaine::format("service/%s", it->first),
+                it->second.args
+            )));
+        } catch(const std::system_error& e) {
+            COCAINE_LOG_ERROR(blog, "unable to initialize service '%s' - %s - [%d] %s", it->first, e.what(),
+                e.code().value(), e.code().message());
+            throw;
         } catch(const std::exception& e) {
             COCAINE_LOG_ERROR(blog, "unable to initialize service '%s' - %s", it->first, e.what());
             throw;
@@ -362,12 +647,38 @@ context_t::bootstrap() {
         }
     }
 
-    COCAINE_LOG_INFO(blog, "starting the locators");
+    // NOTE: Start the locator thread last, so that we won't needlessly send node updates to
+    // the peers which managed to connect during the bootstrap.
+
+    const std::vector<io::tcp::endpoint> endpoints = {{
+        boost::asio::ip::address::from_string(config.network.endpoint),
+        config.network.locator
+    }};
+
+    COCAINE_LOG_INFO(blog, "starting the service locator on %s", endpoints.front());
+
+    auto reactor = std::make_shared<reactor_t>();
+    auto locator = std::make_unique<locator_t>(*this, *reactor);
+
+    m_synchronization = std::make_shared<synchronization_t>(*this);
+
+    // NOTE: Some of the locator methods are better implemented in the Context, to avoid unnecessary
+    // copying intermediate structures around.
+
+    locator->on<io::locator::synchronize>(m_synchronization);
+    // locator->on<io::locator::reports>(memusage_action_t { *this });
+
+    m_services.emplace_front("locator", std::make_unique<actor_t>(
+        *this,
+        reactor,
+        std::unique_ptr<dispatch_t>(std::move(locator))
+    ));
 
     try {
-        m_locator->run();
+        m_services.front().second->run(endpoints);
     } catch(const std::system_error& e) {
-        COCAINE_LOG_ERROR(blog, "unable to initialize the locator - %s - [%d] %s", e.what(), e.code().value(), e.code().message());
+        COCAINE_LOG_ERROR(blog, "unable to initialize the locator - %s - [%d] %s", e.what(),
+            e.code().value(), e.code().message());
         throw;
     } catch(const std::exception& e) {
         COCAINE_LOG_ERROR(blog, "unable to initialize the locator - %s", e.what());
