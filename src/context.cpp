@@ -228,53 +228,11 @@ namespace parser {
 
 template<typename T>
 T
-parse(const dynamic_t&);
-
-template<typename T>
-T
 parse_log_item(const dynamic_t& config, const std::string &default_type) {
     T component;
     component.type = config.as_object().at("type", default_type).as_string();
     component.args = config.as_object();
     return component;
-}
-
-template<>
-formatter_config_t
-parse(const dynamic_t& config) {
-    return parse_log_item<formatter_config_t>(config, "string");
-}
-
-template<>
-handler_config_t
-parse(const dynamic_t& config) {
-    return parse_log_item<handler_config_t>(config, "unspecified");
-}
-
-template<>
-config_t::log_config_t
-parse(const dynamic_t& config) {
-    config_t::log_config_t component = {
-        parser::parse<formatter_config_t>(config.as_object().at("formatter")),
-        parser::parse<handler_config_t>(config.as_object().at("handler"))
-    };
-    return component;
-}
-
-template<>
-config_t::log_config_map_t
-parse(const dynamic_t &config) {
-    config_t::log_config_map_t components;
-    if(config.is_null()) {
-        return components;
-    }
-
-    const dynamic_t::object_t& names = config.as_object();
-    for (auto it = names.begin(); it != names.end(); ++it) {
-        components[it->first] = parser::parse<config_t::log_config_t>(it->second);
-    }
-
-    return components;
 }
 
 }
@@ -296,13 +254,59 @@ struct dynamic_converter<cocaine::config_t::component_t, void> {
 };
 
 template<>
+struct dynamic_converter<cocaine::formatter_config_t> {
+    typedef cocaine::formatter_config_t result_type;
+
+    static
+    result_type
+    convert(const dynamic_t& from) {
+        return parser::parse_log_item<result_type>(from, "string");
+    }
+};
+
+template<>
+struct dynamic_converter<cocaine::handler_config_t> {
+    typedef cocaine::handler_config_t result_type;
+
+    static
+    result_type
+    convert(const dynamic_t& from) {
+        return parser::parse_log_item<result_type>(from, "unspecified");
+    }
+};
+
+template<>
+struct dynamic_converter<cocaine::config_t::log_config_t> {
+    typedef cocaine::config_t::log_config_t result_type;
+
+    static
+    result_type
+    convert(const dynamic_t& from) {
+        return cocaine::config_t::log_config_t {
+            from.as_object().at("formatter").to<formatter_config_t>(),
+            from.as_object().at("handler").to<handler_config_t>(),
+        };
+    }
+};
+
+template<>
 struct dynamic_converter<cocaine::config_t::log_config_map_t> {
     typedef cocaine::config_t::log_config_map_t result_type;
 
     static
     result_type
     convert(const dynamic_t& from) {
-        return parser::parse<result_type>(from);
+        config_t::log_config_map_t components;
+        if(from.is_null()) {
+            return components;
+        }
+
+        const dynamic_t::object_t& names = from.as_object();
+        for (auto it = names.begin(); it != names.end(); ++it) {
+            components[it->first] = it->second.to<config_t::log_config_t>();
+        }
+
+        return components;
     }
 };
 
