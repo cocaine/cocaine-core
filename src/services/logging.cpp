@@ -50,8 +50,12 @@ logging_t::emit(priorities level,
                 const std::string& source,
                 const std::string& message,
                 const properties_t& properties) const {
-    properties_t p = property::merge({m_properties, properties});
-    log_record_t record(level, source, message, std::move(p));
+    if (level > m_logger.verbosity()) {
+        return;
+    }
+
+    properties_t summary_properties = property::merge({m_properties, properties});
+    log_record_t record(level, source, message, std::move(summary_properties));
     std::string msg = m_formatter.format(std::move(record));
     m_logger.emit(level, msg);
 }
