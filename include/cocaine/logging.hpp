@@ -65,7 +65,7 @@ struct log_t {
     }
 
     void
-    set_property(const std::string& name, const log_property_value_t& property);
+    set_property(const std::string& name, const dynamic_t& property);
 
     template<typename... Args>
     void
@@ -79,10 +79,10 @@ private:
     template<typename... Args>
     log_record_t
     make_record(priorities level, const std::string& message, const Args&... args) {
-        const std::string& source = boost::get<std::string>(m_properties["source"]);
-        properties_t p = property::merge({property::extract(args...), m_properties});
+        const std::string& source = m_properties.at("source").as_string();
+        properties_t summary_properties = property::merge({property::extract(args...), m_properties});
         std::string msg = cocaine::format(message, args...);
-        return log_record_t(level, source, std::move(msg), std::move(p));
+        return log_record_t(level, source, std::move(msg), std::move(summary_properties));
     }
 
 private:

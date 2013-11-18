@@ -25,34 +25,27 @@
 #include <tuple>
 #include <unordered_map>
 
-#include <boost/variant.hpp>
+#include "cocaine/dynamic.hpp"
 
 namespace cocaine { namespace logging {
-
-// Log property value is meant to be indexed entity, that contains some strong typed value.
-//!@todo: This should be replaced by andrusha97 dynamic class.
-typedef boost::variant<
-    int,
-    std::string
-> log_property_value_t;
 
 // Simple key-value property, where key represents property name.
 typedef std::pair<
     std::string,
-    log_property_value_t
+    dynamic_t
 > log_property_t;
 
 // Log property collection.
 typedef std::unordered_map<
-    std::string,
-    log_property_value_t
+    typename log_property_t::first_type,
+    typename log_property_t::second_type
 > properties_t;
 
 namespace property {
 
 inline
 logging::log_property_t
-make(const std::string& name, const logging::log_property_value_t& property) {
+make(const std::string& name, const dynamic_t& property) {
     return std::make_pair(name, property);
 }
 

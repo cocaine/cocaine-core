@@ -19,6 +19,7 @@
 */
 
 #include "cocaine/context.hpp"
+#include <iostream>
 
 #include "cocaine/detail/logging/exceptions.hpp"
 #include "cocaine/detail/logging/formatters/string.hpp"
@@ -45,8 +46,9 @@ string_t::format_message(const properties_t& properties) const  {
         if(property_it == properties.end()) {
             throw cocaine::logging::error_t("bad format string '%s' - key '%s' was not provided", m_format, property_name);
         }
-        message % property_it->second;
+        message % boost::lexical_cast<std::string>(property_it->second);
     }
+
     return message.str();
 }
 

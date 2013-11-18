@@ -18,37 +18,9 @@
     along with this program. If not, see <http://www.gnu.org/licenses/>.
 */
 
-#include <rapidjson/document.h>
-#include <rapidjson/stringbuffer.h>
-#include <rapidjson/writer.h>
-
 #include "cocaine/detail/logging/formatters/json.hpp"
 
 using namespace cocaine::logging::formatters;
-
-class json_visitor : public boost::static_visitor<> {
-    rapidjson::Value::AllocatorType allocator;
-    rapidjson::Value& root;
-public:
-    json_visitor(rapidjson::Value& root) :
-        root(root)
-    { }
-
-    void operator ()(const std::string& name, const std::string& property) {
-        //!@note: Force rapidjson to copy raw strings.
-        rapidjson::GenericValue<rapidjson::UTF8<>> json_name(name.c_str(), name.size(), allocator);
-        rapidjson::GenericValue<rapidjson::UTF8<>> json_property(property.c_str(), property.size(), allocator);
-        root.AddMember(json_name, json_property, allocator);
-    }
-
-    template<typename P>
-    void operator ()(const std::string& name, const P& property) {
-        //!@note: Force rapidjson to copy raw strings.
-        rapidjson::GenericValue<rapidjson::UTF8<>> json_name(name.c_str(), name.size(), allocator);
-        rapidjson::GenericValue<rapidjson::UTF8<>> json_property(property);
-        root.AddMember(json_name, json_property, allocator);
-    }
-};
 
 json_t::json_t(const cocaine::formatter_config_t& config) :
     api::formatter_t(config)
@@ -57,17 +29,10 @@ json_t::json_t(const cocaine::formatter_config_t& config) :
 
 std::string
 json_t::format_message(const properties_t& properties) const {
-    rapidjson::Value root;
-    root.SetObject();
-    json_visitor visitor(root);
+    dynamic_t::object_t root_object;
     for(auto it = properties.begin(); it != properties.end(); ++it) {
-        boost::variant<std::string> name = it->first;
-        const log_property_value_t& property = it->second;
-        boost::apply_visitor(visitor, name, property);
+        root_object[it->first] = it->second;
     }
-
-    rapidjson::GenericStringBuffer<rapidjson::UTF8<>> buffer;
-    rapidjson::Writer<rapidjson::GenericStringBuffer<rapidjson::UTF8<>>> writer(buffer);
-    root.Accept(writer);
-    return std::string(buffer.GetString(), buffer.Size());
+    dynamic_t root = std::move(root_object);
+    return boost::lexical_cast<std::string>(root);
 }

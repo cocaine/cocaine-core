@@ -35,7 +35,7 @@ std::string
 formatter_t::format(logging::log_record_t&& record) const {
     record.properties["source"] = record.source;
     record.properties["time"] = format_time(record.time);
-    record.properties["level"] = format_level(record.level);
+    record.properties["level"] = std::string(format_level(record.level));
     record.properties["message"] = record.msg;
     return format_message(record.properties);
 }
