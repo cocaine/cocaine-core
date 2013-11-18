@@ -29,10 +29,10 @@ json_t::json_t(const cocaine::formatter_config_t& config) :
 
 std::string
 json_t::format_message(const properties_t& properties) const {
-    dynamic_t::object_t root_object;
+    dynamic_t::object_t object;
     for(auto it = properties.begin(); it != properties.end(); ++it) {
-        root_object[it->first] = it->second;
+        object[it->first] = it->second;
     }
-    dynamic_t root = std::move(root_object);
+    dynamic_t root = std::move(object);
     return boost::lexical_cast<std::string>(root);
 }
