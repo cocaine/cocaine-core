@@ -20,7 +20,7 @@
 
 #include "cocaine/context.hpp"
 
-#include "cocaine/api/logger.hpp"
+#include "cocaine/api/logging/handler.hpp"
 #include "cocaine/api/service.hpp"
 
 #include "cocaine/asio/reactor.hpp"
@@ -224,6 +224,19 @@ const uint16_t defaults::max_port            = 61000;
 
 // Config
 
+namespace parser {
+
+template<typename T>
+T
+parse_log_item(const dynamic_t& config, const std::string &default_type) {
+    T component;
+    component.type = config.as_object().at("type", default_type).as_string();
+    component.args = config.as_object();
+    return component;
+}
+
+}
+
 namespace cocaine {
 
 template<>
@@ -237,6 +250,63 @@ struct dynamic_converter<cocaine::config_t::component_t, void> {
             from.as_object().at("type", "unspecified").as_string(),
             from.as_object().at("args", dynamic_t::empty_object)
         };
+    }
+};
+
+template<>
+struct dynamic_converter<cocaine::formatter_config_t> {
+    typedef cocaine::formatter_config_t result_type;
+
+    static
+    result_type
+    convert(const dynamic_t& from) {
+        return parser::parse_log_item<result_type>(from, "string");
+    }
+};
+
+template<>
+struct dynamic_converter<cocaine::handler_config_t> {
+    typedef cocaine::handler_config_t result_type;
+
+    static
+    result_type
+    convert(const dynamic_t& from) {
+        return parser::parse_log_item<result_type>(from, "unspecified");
+    }
+};
+
+template<>
+struct dynamic_converter<cocaine::config_t::log_config_t> {
+    typedef cocaine::config_t::log_config_t result_type;
+
+    static
+    result_type
+    convert(const dynamic_t& from) {
+        return cocaine::config_t::log_config_t {
+            from.as_object().at("formatter").to<formatter_config_t>(),
+            from.as_object().at("handler").to<handler_config_t>(),
+        };
+    }
+};
+
+template<>
+struct dynamic_converter<cocaine::config_t::log_config_map_t> {
+    typedef cocaine::config_t::log_config_map_t result_type;
+
+    static
+    result_type
+    convert(const dynamic_t& from) {
+        config_t::log_config_map_t components;
+        if(from.is_null()) {
+            return components;
+        }
+
+        const dynamic_t::object_t& names = from.as_object();
+        for (auto it = names.begin(); it != names.end(); ++it) {
+            components[it->first] = it->second.to<config_t::log_config_t>();
+        }
+
+        return components;
     }
 };
 
@@ -350,7 +420,7 @@ config_t::config_t(const std::string& config_path) {
 
     // Component configuration
 
-    loggers  = root.as_object().at("loggers",  dynamic_t::empty_object).to<config_t::component_map_t>();
+    logging  = root.as_object().at("logging",  dynamic_t::empty_object).to<config_t::log_config_map_t>();
     services = root.as_object().at("services", dynamic_t::empty_object).to<config_t::component_map_t>();
     storages = root.as_object().at("storages", dynamic_t::empty_object).to<config_t::component_map_t>();
 }
@@ -373,15 +443,17 @@ context_t::context_t(config_t config_, const std::string& logger):
     // Load the plugins.
     m_repository->load(config.path.plugins);
 
-    const auto it = config.loggers.find(logger);
+    const auto it = config.logging.find(logger);
 
-    if(it == config.loggers.end()) {
+    if(it == config.logging.end()) {
         throw cocaine::error_t("the '%s' logger is not configured", logger);
     }
 
     // Try to initialize the logger. If this fails, there's no way to report the failure, unfortunately,
     // except printing it to the standart output.
-    m_logger = get<api::logger_t>(it->second.type, config, it->second.args);
+    const config_t::log_config_t log_config = it->second;
+    m_formatter = get<api::formatter_t>(log_config.formatter.type, log_config.formatter);
+    m_logger = get<api::logger_t>(log_config.handler.type, log_config.handler.args);
 
     bootstrap();
 }
@@ -416,7 +488,7 @@ context_t::~context_t() {
     m_services.pop_front();
 
     COCAINE_LOG_INFO(blog, "stopping the services");
-    
+
     for(auto it = config.services.rbegin(); it != config.services.rend(); ++it) {
         detach(it->first);
     }

@@ -60,6 +60,19 @@ struct defaults {
 };
 
 // Configuration
+struct formatter_config_t {
+    formatter_config_t() :
+        type("string")
+    {}
+
+    std::string type;
+    dynamic_t args;
+};
+
+struct handler_config_t {
+    std::string type;
+    dynamic_t args;
+};
 
 struct config_t {
     config_t(const std::string& config_path);
@@ -96,9 +109,16 @@ struct config_t {
         component_t
     > component_map_t;
 
-    component_map_t loggers;
+    struct log_config_t {
+        formatter_config_t formatter;
+        handler_config_t handler;
+    };
+
+    typedef std::map<std::string, log_config_t> log_config_map_t;
+
     component_map_t services;
     component_map_t storages;
+    log_config_map_t logging;
 
 public:
     static
@@ -139,6 +159,11 @@ class context_t {
             return *m_logger;
         }
 
+        api::formatter_t&
+        formatter() {
+            return *m_formatter;
+        }
+
         // Services
 
         void
@@ -164,6 +189,7 @@ class context_t {
 
         // NOTE: As the loggers themselves are components, the repository has to be initialized
         // first without a logger, unfortunately.
+        std::unique_ptr<api::formatter_t> m_formatter;
         std::unique_ptr<logging::logger_concept_t> m_logger;
 
         // Ports available for allocation.

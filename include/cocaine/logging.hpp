@@ -22,9 +22,10 @@
 #define COCAINE_LOGGING_HPP
 
 #include "cocaine/common.hpp"
+#include "cocaine/api/logging/formatter.hpp"
 
 #define COCAINE_LOG(_log_, _level_, ...) \
-    if(_log_->verbosity() >= _level_) _log_->emit(_level_, __VA_ARGS__);
+    do { if(_log_->verbosity() >= _level_) _log_->emit(_level_, __VA_ARGS__); } while (false)
 
 #define COCAINE_LOG_DEBUG(_log_, ...) \
     COCAINE_LOG(_log_, ::cocaine::logging::debug, __VA_ARGS__)
@@ -52,7 +53,7 @@ struct logger_concept_t {
 
     virtual
     void
-    emit(priorities priority, const std::string& source, const std::string& message) = 0;
+    emit(priorities priority, const std::string& message) = 0;
 };
 
 struct log_t {
@@ -63,24 +64,33 @@ struct log_t {
         return m_logger.verbosity();
     }
 
+    void
+    set_property(const std::string& name, const dynamic_t& property);
+
     template<typename... Args>
     void
-    emit(priorities level, const std::string& format, const Args&... args) {
-        m_logger.emit(level, m_source, cocaine::format(format, args...));
+    emit(priorities level, const std::string& message, const Args&... args) {
+        log_record_t record = make_record(level, message, args...);
+        std::string msg = m_formatter.format(std::move(record));
+        m_logger.emit(level, msg);
     }
 
-    void
-    emit(priorities level, const std::string& message) {
-        m_logger.emit(level, m_source, message);
+private:
+    template<typename... Args>
+    log_record_t
+    make_record(priorities level, const std::string& message, const Args&... args) {
+        const std::string& source = m_properties.at("source").as_string();
+        properties_t summary_properties = property::merge({property::extract(args...), m_properties});
+        std::string msg = cocaine::format(message, args...);
+        return log_record_t(level, source, std::move(msg), std::move(summary_properties));
     }
 
 private:
     logger_concept_t& m_logger;
-
-    // The name of this log, to be used as the logging source.
-    const std::string m_source;
+    api::formatter_t& m_formatter;
+    properties_t m_properties;
 };
 
-}}
+} } // namespace cocaine::logging
 
 #endif

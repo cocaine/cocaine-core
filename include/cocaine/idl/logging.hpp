@@ -22,6 +22,7 @@
 #define COCAINE_LOGGING_SERVICE_INTERFACE_HPP
 
 #include "cocaine/rpc/protocol.hpp"
+#include "cocaine/detail/logging/property.hpp" //!@todo: remove!
 
 namespace cocaine { namespace io {
 
@@ -51,7 +52,9 @@ struct emit {
         std::string,
      /* Log message. Some meaningful string, with no explicit limits on its length, although
         underlying loggers might silently truncate it. */
-        std::string
+        std::string,
+    /* Log properties. */
+       optional<cocaine::logging::properties_t>
     > tuple_type;
 };
 

@@ -89,9 +89,14 @@ ADD_LIBRARY(cocaine-core SHARED
     src/isolates/process/archive
     src/isolates/process/spooler
     src/locator
-    src/loggers/files
-    src/loggers/syslog
-    src/logging
+    src/logging/formatters/formatter
+    src/logging/formatters/string
+    src/logging/formatters/msgpack
+    src/logging/formatters/json
+    src/logging/handlers/files
+    src/logging/handlers/syslog
+    src/logging/handlers/socket
+    src/logging.cpp
     src/repository
     src/services/logging
     src/services/node.cpp
@@ -111,6 +116,7 @@ TARGET_LINK_LIBRARIES(cocaine-core
     archive
     boost_system-mt
     boost_filesystem-mt
+    boost_regex-mt
     ${LIBCGROUP_LIBRARY}
     ${LIBCRYPTO_LIBRARY}
     ev

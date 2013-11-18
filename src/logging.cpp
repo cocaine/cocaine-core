@@ -20,10 +20,20 @@
 
 #include "cocaine/logging.hpp"
 #include "cocaine/context.hpp"
+#include "cocaine/traits/log.hpp"
 
 using namespace cocaine::logging;
 
 log_t::log_t(context_t& context, const std::string& source):
     m_logger(context.logger()),
-    m_source(source)
-{ }
+    m_formatter(context.formatter())
+{
+    set_property("uuid", context.config.network.uuid);
+    set_property("source", source);
+    set_property("source_host", context.config.network.hostname);
+}
+
+void
+log_t::set_property(const std::string& name, const dynamic_t& property) {
+    m_properties[name] = property;
+}

@@ -18,7 +18,7 @@
     along with this program. If not, see <http://www.gnu.org/licenses/>.
 */
 
-#include "cocaine/detail/loggers/files.hpp"
+#include "cocaine/detail/logging/handlers/files.hpp"
 
 #include <cerrno>
 #include <cstring>
@@ -27,10 +27,10 @@
 
 #include <sys/uio.h>
 
-using namespace cocaine::logger;
+using namespace cocaine::logging::handlers;
 
-files_t::files_t(const config_t& config, const dynamic_t& args):
-    category_type(config, args),
+files_t::files_t(const dynamic_t& args):
+    category_type(args),
     m_file(nullptr)
 {
     const std::string path = args.as_object()["path"].as_string();
@@ -48,49 +48,11 @@ files_t::~files_t() {
     }
 }
 
-namespace {
-
-const char* describe[] = {
-    nullptr,
-    "ERROR",
-    "WARNING",
-    "INFO",
-    "DEBUG"
-};
-
-} // namespace
-
 void
-files_t::emit(logging::priorities priority, const std::string& source, const std::string& message) {
-    time_t time = 0;
-    tm timeinfo;
-
-    std::memset(&timeinfo, 0, sizeof(timeinfo));
-
-    std::time(&time);
-    ::localtime_r(&time, &timeinfo);
-
-    char timestamp[128];
-
-    if(std::strftime(timestamp, 128, "%c", &timeinfo) == 0) {
-        return;
-    }
-
-    const std::string out = cocaine::format(
-        "[%s] [%s] %s: %s\n",
-        timestamp,
-        describe[priority],
-        source,
-        message
-    );
-
+files_t::emit(logging::priorities /*priority*/, const std::string& message) {
+    const std::string out = cocaine::format("%s\n", message);
     char* buffer = new char[out.size()];
-
-    std::memcpy(
-        buffer,
-        out.data(),
-        out.size()
-    );
+    std::memcpy(buffer, out.data(), out.size());
 
     iovec io[] = {
         { buffer, out.size() }

@@ -1,5 +1,5 @@
 /*
-    Copyright (c) 2011-2013 Andrey Sibiryov <me@kobology.ru>
+    Copyright (c) 2013 Evgeny Safronov <division494@gmail.com>
     Copyright (c) 2011-2013 Other contributors as noted in the AUTHORS file.
 
     This file is part of Cocaine.
@@ -18,30 +18,22 @@
     along with this program. If not, see <http://www.gnu.org/licenses/>.
 */
 
-#ifndef COCAINE_FILE_LOGGER_HPP
-#define COCAINE_FILE_LOGGER_HPP
+#ifndef COCAINE_DETAIL_LOGGING_FORMATTERS_JSON_HPP
+#define COCAINE_DETAIL_LOGGING_FORMATTERS_JSON_HPP
 
-#include "cocaine/api/logger.hpp"
+#include "cocaine/api/logging/formatter.hpp"
 
-namespace cocaine { namespace logger {
+namespace cocaine { namespace logging { namespace formatters {
 
-class files_t:
-    public api::logger_t
-{
-    public:
-        files_t(const config_t& config, const dynamic_t& args);
+class json_t : public api::formatter_t {
+public:
+    json_t(const cocaine::formatter_config_t& config);
 
-        virtual
-       ~files_t();
-
-        virtual
-        void
-        emit(logging::priorities level, const std::string& source, const std::string& message);
-
-    private:
-        FILE* m_file;
+protected:
+    std::string
+    format_message(const properties_t& properties) const;
 };
 
-}} // namespace cocaine::logger
+} } } // namespace cocaine::logging::formatters
 
 #endif

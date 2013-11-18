@@ -18,14 +18,14 @@
     along with this program. If not, see <http://www.gnu.org/licenses/>.
 */
 
-#include "cocaine/detail/loggers/syslog.hpp"
+#include "cocaine/detail/logging/handlers/syslog.hpp"
 
 #include <syslog.h>
 
-using namespace cocaine::logger;
+using namespace cocaine::logging::handlers;
 
-syslog_t::syslog_t(const config_t& config, const dynamic_t& args):
-    category_type(config, args),
+syslog_t::syslog_t(const dynamic_t& args):
+    category_type(args),
     m_identity(args.as_object().at("identity", "").as_string())
 {
     if(m_identity.empty()) {
@@ -36,22 +36,22 @@ syslog_t::syslog_t(const config_t& config, const dynamic_t& args):
 }
 
 void
-syslog_t::emit(logging::priorities priority, const std::string& source, const std::string& message) {
+syslog_t::emit(logging::priorities priority, const std::string& message) {
     switch(priority) {
     case logging::debug:
-        syslog(LOG_DEBUG, "%s: %s", source.c_str(), message.c_str());
+        syslog(LOG_DEBUG, "%s", message.c_str());
         break;
 
     case logging::info:
-        syslog(LOG_INFO, "%s: %s", source.c_str(), message.c_str());
+        syslog(LOG_INFO, "%s", message.c_str());
         break;
 
     case logging::warning:
-        syslog(LOG_WARNING, "%s: %s", source.c_str(), message.c_str());
+        syslog(LOG_WARNING, "%s", message.c_str());
         break;
 
     case logging::error:
-        syslog(LOG_ERR, "%s: %s", source.c_str(), message.c_str());
+        syslog(LOG_ERR, "%s", message.c_str());
         break;
 
     default:

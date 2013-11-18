@@ -58,7 +58,7 @@ struct logger_t:
     }
 
 protected:
-    logger_t(const config_t&, const dynamic_t& args):
+    logger_t(const dynamic_t& args):
         m_verbosity(logmask(args))
     { }
 
@@ -73,15 +73,15 @@ struct category_traits<logger_t> {
     struct factory_type: public basic_factory<logger_t> {
         virtual
         ptr_type
-        get(const config_t& config, const dynamic_t& args) = 0;
+        get(const dynamic_t& args) = 0;
     };
 
     template<class T>
     struct default_factory: public factory_type {
         virtual
         ptr_type
-        get(const config_t& config, const dynamic_t& args) {
-            return ptr_type(new T(config, args));
+        get(const dynamic_t& args) {
+            return ptr_type(new T(args));
         }
     };
 };

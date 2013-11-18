@@ -23,6 +23,9 @@
 
 namespace cocaine {
 
+// Runtime configuration.
+struct formatter_config_t;
+struct handler_config_t;
 struct config_t;
 class context_t;
 
@@ -30,6 +33,7 @@ class context_t;
 
 namespace cocaine { namespace api {
 
+struct formatter_t;
 struct gateway_t;
 struct isolate_t;
 struct logger_t;
@@ -94,7 +98,8 @@ enum priorities: int {
     error,
     warning,
     info,
-    debug
+    debug,
+    COUNT
 };
 
 struct logger_concept_t;

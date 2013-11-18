@@ -1,5 +1,5 @@
 /*
-    Copyright (c) 2011-2013 Andrey Sibiryov <me@kobology.ru>
+    Copyright (c) 2013 Evgeny Safronov <division494@gmail.com>
     Copyright (c) 2011-2013 Other contributors as noted in the AUTHORS file.
 
     This file is part of Cocaine.
@@ -18,27 +18,27 @@
     along with this program. If not, see <http://www.gnu.org/licenses/>.
 */
 
-#ifndef COCAINE_SYSLOG_LOGGER_HPP
-#define COCAINE_SYSLOG_LOGGER_HPP
+#include <msgpack.hpp>
 
-#include "cocaine/api/logger.hpp"
+#include "cocaine/detail/logging/formatters/msgpack.hpp"
+#include "cocaine/traits/dynamic.hpp"
 
-namespace cocaine { namespace logger {
+using namespace cocaine::logging::formatters;
 
-class syslog_t:
-    public api::logger_t
+msgpack_t::msgpack_t(const cocaine::formatter_config_t &config) :
+    category_type(config)
 {
-    public:
-        syslog_t(const config_t& config, const dynamic_t& args);
+}
 
-        virtual
-        void
-        emit(logging::priorities level, const std::string& source, const std::string& message);
+std::string
+msgpack_t::format_message(const properties_t& properties) const {
+    msgpack::sbuffer buffer;
+    msgpack::packer<msgpack::sbuffer> packer(&buffer);
+    packer.pack_map(properties.size());
+    for(auto it = properties.begin(); it != properties.end(); ++it) {
+        io::type_traits<std::string>::pack(packer, it->first);
+        io::type_traits<dynamic_t>::pack(packer, it->second);
+    }
 
-    private:
-        const std::string m_identity;
-};
-
-}} // namespace cocaine::logger
-
-#endif
+    return std::string(buffer.data(), buffer.size());
+}

@@ -27,6 +27,8 @@
 
 #include "cocaine/idl/logging.hpp"
 
+#include "cocaine/detail/logging/property.hpp"
+
 namespace cocaine { namespace service {
 
 class logging_t:
@@ -36,9 +38,21 @@ class logging_t:
     public:
         logging_t(context_t& context, io::reactor_t& reactor, const std::string& name, const dynamic_t& args);
 
+    private:
+        void
+        emit(logging::priorities priority,
+             const std::string& source,
+             const std::string& message,
+             const logging::properties_t& properties) const;
+
         virtual
         auto
         prototype() -> dispatch_t&;
+
+    private:
+        logging::logger_concept_t& m_logger;
+        api::formatter_t& m_formatter;
+        logging::properties_t m_properties;
 };
 
 }} // namespace cocaine::service
