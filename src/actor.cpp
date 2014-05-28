@@ -82,8 +82,12 @@ struct actor_t::upstream_t:
     write(const char* chunk, size_t size) {
         std::lock_guard<std::mutex> guard(m_channel->mutex);
 
-        if(m_state == state::open && m_channel->ptr) {
-            m_channel->ptr->wr->write<rpc::chunk>(m_tag, literal { chunk, size });
+        if(m_state == state::open) {
+            if(m_channel->ptr) {
+                m_channel->ptr->wr->write<rpc::chunk>(m_tag, literal { chunk, size });
+            } else {
+                throw error_t("channel has been disconnected");
+            }
         }
     }
 
@@ -92,8 +96,12 @@ struct actor_t::upstream_t:
     error(int code, const std::string& reason) {
         std::lock_guard<std::mutex> guard(m_channel->mutex);
 
-        if(m_state == state::open && m_channel->ptr) {
-            m_channel->ptr->wr->write<rpc::error>(m_tag, code, reason);
+        if(m_state == state::open) {
+            if(m_channel->ptr) {
+                m_channel->ptr->wr->write<rpc::error>(m_tag, code, reason);
+            } else {
+                throw error_t("channel has been disconnected");
+            }
         }
     }
 
