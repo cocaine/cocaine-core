@@ -79,7 +79,7 @@ basic_client_t::operator=(const basic_client_t& rhs) {
 }
 
 void
-basic_client_t::on_interrupt(const boost::system::error_code& __attribute__((unused)) ec) {
+basic_client_t::on_interrupt(const boost::system::error_code& COCAINE_UNUSED(ec)) {
     m_session->detach();
     m_session.reset();
 }
@@ -129,7 +129,7 @@ private:
     }
 
     void
-    on_error(int code, const std::string& __attribute__((unused)) reason) {
+    on_error(int code, const std::string& COCAINE_UNUSED(reason)) {
         parent->m_asio.post(std::bind(handle, static_cast<error::locator_errors>(code)));
     }
 

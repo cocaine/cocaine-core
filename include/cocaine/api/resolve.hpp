@@ -27,7 +27,7 @@
 namespace cocaine { namespace api {
 
 class resolve_t {
-    COCAINE_DECLARE_NONCOPYABLE(resolve_t);
+    COCAINE_DECLARE_NONCOPYABLE(resolve_t)
 
     typedef boost::asio::ip::tcp::endpoint endpoint_type;
     typedef std::function<void(const boost::system::error_code&)> handler_type;
