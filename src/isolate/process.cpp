@@ -89,7 +89,7 @@ private:
 struct cgroup_configurator_t:
     public boost::static_visitor<void>
 {
-    cgroup_configurator_t(cgroup_controller* impl_, const char* name_, const char* parameter_):
+    cgroup_configurator_t(cgroup_controller* impl_, const char* parameter_):
         impl(impl_),
         parameter(parameter_)
     { }
