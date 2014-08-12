@@ -123,7 +123,7 @@ locator_t::remote_client_t::on_link(const boost::system::error_code& ec) {
 
 void
 locator_t::remote_client_t::discard(const boost::system::error_code& ec) const {
-    COCAINE_LOG_ERROR(impl->m_log, "remote node has unexpectedly disappeared: [%d] %s",
+    COCAINE_LOG_ERROR(impl->m_log, "remote node has been unexpectedly detached: [%d] %s",
         ec.value(), ec.message()
     )("uuid", uuid);
 
