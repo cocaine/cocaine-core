@@ -178,7 +178,7 @@ public:
 void
 locator_t::cleanup_action_t::operator()() {
     if(!impl->m_remotes.empty()) {
-        COCAINE_LOG_DEBUG(impl->m_log, "cleaning up %d remote node clients", impl->m_remotes.size());
+        COCAINE_LOG_DEBUG(impl->m_log, "cleaning up %d remote node client(s)", impl->m_remotes.size());
 
         // Disconnect all the remote nodes.
         impl->m_remotes.clear();
@@ -419,7 +419,7 @@ locator_t::on_service(const actor_t& actor) {
     };
 
     if(!ptr->streams.empty()) {
-        COCAINE_LOG_DEBUG(m_log, "synchronizing service state with %d remote nodes", ptr->streams.size())(
+        COCAINE_LOG_DEBUG(m_log, "synchronizing service state with %d remote node(s)", ptr->streams.size())(
             "service", actor.prototype().name()
         );
 
@@ -444,7 +444,7 @@ locator_t::on_context_shutdown() {
     auto ptr = m_locals.synchronize();
 
     if(!ptr->streams.empty()) {
-        COCAINE_LOG_DEBUG(m_log, "closing %d remote node synchronization streams", ptr->streams.size());
+        COCAINE_LOG_DEBUG(m_log, "closing %d remote node synchronization stream(s)", ptr->streams.size());
 
         for(auto it = ptr->streams.begin(); it != ptr->streams.end(); ++it) {
             it->second.close();
