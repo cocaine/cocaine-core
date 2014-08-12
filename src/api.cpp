@@ -202,7 +202,7 @@ public:
 private:
     void
     finalize(const boost::system::error_code& ec, iterator_type COCAINE_UNUSED_(endpoint)) {
-        if(ec != boost::system::errc::success) {
+        if(ec == boost::system::errc::success) {
             try {
                 client.connect(std::move(socket));
             } catch(const boost::system::system_error& e) {
