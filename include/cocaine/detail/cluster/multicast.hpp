@@ -23,7 +23,6 @@
 
 #include "cocaine/api/cluster.hpp"
 
-#include <boost/asio/io_service.hpp>
 #include <boost/asio/deadline_timer.hpp>
 #include <boost/asio/ip/tcp.hpp>
 #include <boost/asio/ip/udp.hpp>
@@ -39,8 +38,6 @@ public:
 class multicast_t:
     public api::cluster_t
 {
-    struct packet_t;
-
     context_t& m_context;
 
     typedef api::cluster_t::interface interface;
@@ -53,14 +50,13 @@ class multicast_t:
 
     const multicast_config_t m_config;
 
-    boost::asio::io_service m_reactor;
     boost::asio::ip::udp::socket m_socket;
     boost::asio::deadline_timer m_timer;
 
     // Announce expiration timeouts.
     std::map<std::string, std::unique_ptr<boost::asio::deadline_timer>> m_expirations;
 
-    std::unique_ptr<std::thread> m_thread;
+    struct packet_t;
 
 public:
     multicast_t(context_t& context, interface& locator, const std::string& name, const dynamic_t& args);

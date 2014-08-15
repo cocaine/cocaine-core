@@ -31,9 +31,9 @@ using namespace cocaine::io;
 using namespace cocaine::logging;
 using namespace cocaine::service;
 
-logging_t::logging_t(context_t& context, reactor_t& reactor, const std::string& name, const dynamic_t& args):
-    api::service_t(context, reactor, name, args),
-    dispatch<io::log_tag>(name)
+logging_t::logging_t(context_t& context, boost::asio::io_service& asio, const std::string& name, const dynamic_t& args):
+    api::service_t(context, asio, name, args),
+    dispatch<log_tag>(name)
 {
     typedef logger_t logger_type;
 
@@ -51,9 +51,9 @@ logging_t::logging_t(context_t& context, reactor_t& reactor, const std::string& 
     auto getter = static_cast<priorities(logger_type::*)()const>(&logger_type::verbosity);
     auto setter = static_cast<void(logger_type::*)(priorities)>(&logger_type::verbosity);
 
-    on<io::log::emit>(std::bind(&logging_t::emit, this, _1, _2, _3, _4));
-    on<io::log::verbosity>(std::bind(getter, std::ref(*m_logger)));
-    on<io::log::set_verbosity>(std::bind(setter, std::ref(*m_logger), _1));
+    on<log::emit>(std::bind(&logging_t::emit, this, _1, _2, _3, _4));
+    on<log::verbosity>(std::bind(getter, std::ref(*m_logger)));
+    on<log::set_verbosity>(std::bind(setter, std::ref(*m_logger), _1));
 }
 
 auto

@@ -73,6 +73,7 @@ struct function_slot:
 
     typedef std::function<function_type> callable_type;
 
+    explicit
     function_slot(callable_type callable_):
         callable(callable_)
     { }

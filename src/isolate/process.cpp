@@ -18,7 +18,7 @@
     along with this program. If not, see <http://www.gnu.org/licenses/>.
 */
 
-#include "cocaine/detail/isolates/process.hpp"
+#include "cocaine/detail/isolate/process.hpp"
 
 #include "cocaine/context.hpp"
 #include "cocaine/logging.hpp"
@@ -35,7 +35,7 @@
 #include <boost/filesystem/operations.hpp>
 
 #ifdef COCAINE_ALLOW_CGROUPS
-#include <boost/lexical_cast.hpp>
+    #include <boost/lexical_cast.hpp>
 #endif
 
 #include <fcntl.h>
@@ -44,7 +44,7 @@
 #include <unistd.h>
 
 #ifdef COCAINE_ALLOW_CGROUPS
-#include <libcgroup.h>
+    #include <libcgroup.h>
 #endif
 
 using namespace cocaine;

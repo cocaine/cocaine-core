@@ -24,8 +24,6 @@
 #include "cocaine/api/gateway.hpp"
 #include "cocaine/api/storage.hpp"
 
-#include "cocaine/asio/reactor.hpp"
-
 #include "cocaine/context.hpp"
 
 #include "cocaine/detail/actor.hpp"
@@ -36,34 +34,52 @@
 #include "cocaine/logging.hpp"
 #include "cocaine/memory.hpp"
 
-#include "cocaine/rpc/channel.hpp"
+#include "cocaine/rpc/asio/channel.hpp"
+
 #include "cocaine/rpc/session.hpp"
 
+#include "cocaine/traits/endpoint.hpp"
 #include "cocaine/traits/graph.hpp"
 #include "cocaine/traits/tuple.hpp"
+#include "cocaine/traits/vector.hpp"
 
 #define BOOST_BIND_NO_PLACEHOLDERS
 #include <boost/bind/bind.hpp>
+
+using namespace boost::asio;
+using namespace boost::asio::ip;
 
 using namespace cocaine;
 using namespace cocaine::io;
 using namespace cocaine::service;
 
-using namespace std::placeholders;
-
 #include "locator/routing.inl"
 
-locator_t::locator_t(context_t& context, reactor_t& reactor, const std::string& name, const dynamic_t& root):
-    api::service_t(context, reactor, name, root),
-    dispatch<io::locator_tag>(name),
+struct locator_t::request_t {
+    explicit
+    request_t(const std::string uuid_):
+        uuid(uuid_)
+    { }
+
+    io::decoder_t::message_type message;
+
+    // Node UUID.
+    const std::string uuid;
+};
+
+locator_t::locator_t(context_t& context, io_service& asio, const std::string& name, const dynamic_t& root):
+    api::service_t(context, asio, name, root),
+    dispatch<locator_tag>(name),
     m_context(context),
     m_log(context.log(name)),
-    m_reactor(reactor),
+    m_asio(asio),
     m_router(new router_t(*m_log.get()))
 {
-    on<io::locator::resolve>(std::bind(&locator_t::resolve, this, _1));
-    on<io::locator::connect>(std::bind(&locator_t::connect, this, _1));
-    on<io::locator::refresh>(std::bind(&locator_t::refresh, this, _1));
+    using namespace std::placeholders;
+
+    on<locator::resolve>(std::bind(&locator_t::resolve, this, _1));
+    on<locator::connect>(std::bind(&locator_t::connect, this, _1));
+    on<locator::refresh>(std::bind(&locator_t::refresh, this, _1));
 
     // It's here to keep the reference alive.
     const auto storage = api::storage(m_context, "core");
@@ -84,9 +100,9 @@ locator_t::locator_t(context_t& context, reactor_t& reactor, const std::string& 
     }
 
     if(root.as_object().count("discovery")) {
-        const auto cluster_conf = root.as_object().at("discovery").as_object();
-        const auto cluster_type = cluster_conf.at("type", "unspecified").as_string();
-        const auto cluster_args = cluster_conf.at("args", dynamic_t::object_t());
+        const auto& cluster_conf = root.as_object().at("discovery").as_object();
+        const auto& cluster_type = cluster_conf.at("type", "unspecified").as_string();
+        const auto& cluster_args = cluster_conf.at("args", dynamic_t::object_t());
 
         COCAINE_LOG_INFO(m_log, "using '%s' for cluster discovery", cluster_type);
 
@@ -94,9 +110,9 @@ locator_t::locator_t(context_t& context, reactor_t& reactor, const std::string& 
     }
 
     if(root.as_object().count("gateway")) {
-        const auto gateway_conf = root.as_object().at("gateway").as_object();
-        const auto gateway_type = gateway_conf.at("type", "unspecified").as_string();
-        const auto gateway_args = gateway_conf.at("args", dynamic_t::object_t());
+        const auto& gateway_conf = root.as_object().at("gateway").as_object();
+        const auto& gateway_type = gateway_conf.at("type", "unspecified").as_string();
+        const auto& gateway_args = gateway_conf.at("args", dynamic_t::object_t());
 
         COCAINE_LOG_INFO(m_log, "using '%s' as a cluster accessor", gateway_type);
 
@@ -105,7 +121,11 @@ locator_t::locator_t(context_t& context, reactor_t& reactor, const std::string& 
 }
 
 locator_t::~locator_t() {
-    // Empty.
+    for(auto it = m_streams.begin(); it != m_streams.end(); ++it) {
+        it->second.close();
+    }
+
+    m_streams.clear();
 }
 
 auto
@@ -113,47 +133,27 @@ locator_t::prototype() const -> const basic_dispatch_t& {
     return *this;
 }
 
-namespace {
-
-template<class Container>
-struct deferred_erase_action {
-    typedef Container container_type;
-    typedef typename container_type::key_type key_type;
-
-    void
-    operator()() {
-        container.erase(key);
-    }
-
-    container_type& container;
-    const key_type  key;
-};
-
-} // namespace
-
 class locator_t::remote_client_t:
-    public dispatch<io::event_traits<io::locator::connect>::upstream_type>
+    public dispatch<event_traits<locator::connect>::upstream_type>
 {
     locator_t& impl;
     const std::string uuid;
 
 public:
     remote_client_t(locator_t& impl_, const std::string& uuid_):
-        dispatch<io::event_traits<io::locator::connect>::upstream_type>(impl_.name()),
+        dispatch<event_traits<locator::connect>::upstream_type>(impl_.name()),
         impl(impl_),
         uuid(uuid_)
     {
-        typedef io::protocol<
-            io::event_traits<io::locator::connect>::upstream_type
-        >::scope protocol;
+        typedef io::protocol<event_traits<locator::connect>::upstream_type>::scope protocol;
 
-        on<protocol::chunk>(std::bind(&remote_client_t::announce, this, _1));
+        on<protocol::chunk>(std::bind(&remote_client_t::announce, this, std::placeholders::_1));
         on<protocol::choke>(std::bind(&remote_client_t::shutdown, this));
     }
 
 private:
     void
-    announce(const result_of<io::locator::connect>::type& dump) {
+    announce(const result_of<locator::connect>::type& dump) {
         COCAINE_LOG_INFO(impl.m_log, "remote node has been updated")(
             "uuid", uuid
         );
@@ -175,37 +175,41 @@ private:
             "uuid", uuid
         );
 
-        auto removed = impl.m_router->remove_remote(uuid);
-
-        for(auto it = removed.begin(); it != removed.end(); ++it) {
-            impl.m_gateway->cleanup(uuid, it->first);
-        }
-
-        // NOTE: It is dangerous to disconnect the remote while the message is still being
-        // processed, so we defer it via reactor_t::post().
-        impl.m_reactor.post(deferred_erase_action<decltype(impl.m_remotes)>{impl.m_remotes, uuid});
+        impl.m_remotes[uuid]->detach();
     }
 };
 
+io_service&
+locator_t::asio() {
+    return m_asio;
+}
+
 void
-locator_t::link_node_impl(const std::string& uuid, const std::vector<boost::asio::ip::tcp::endpoint>& endpoints) {
-    std::unique_ptr<io::channel<io::socket<io::tcp>>> channel;
+locator_t::link_node(const std::string& uuid, const std::vector<tcp::endpoint>& endpoints) {
+    std::unique_ptr<channel<tcp>> channel;
+    std::shared_ptr<request_t> request;
 
     if(!m_gateway || m_remotes.find(uuid) != m_remotes.end()) {
         return;
     }
 
     for(auto it = endpoints.begin(); it != endpoints.end(); ++it) {
+        auto socket = std::make_unique<tcp::socket>(m_asio);
+
         try {
-            channel = std::make_unique<io::channel<io::socket<io::tcp>>>(
-                m_reactor,
-                std::make_shared<io::socket<io::tcp>>(*it)
-            );
-        } catch(const std::system_error& e) {
+            socket->connect(*it);
+        } catch(const boost::system::system_error& e) {
             continue;
         }
 
-        COCAINE_LOG_DEBUG(m_log, "starting synchronization with remote node via %s", *it)(
+        request = std::make_shared<request_t>(uuid);
+
+        channel = std::make_unique<io::channel<tcp>>(std::move(socket),
+            std::bind(&locator_t::handle_read, this, std::placeholders::_1, request),
+            std::bind(&locator_t::handle_sent, this, std::placeholders::_1, uuid)
+        );
+
+        COCAINE_LOG_INFO(m_log, "starting synchronization with remote node via %s", *it)(
             "uuid", uuid
         );
 
@@ -214,7 +218,7 @@ locator_t::link_node_impl(const std::string& uuid, const std::vector<boost::asio
 
     if(!channel) {
         std::ostringstream stream;
-        std::ostream_iterator<boost::asio::ip::tcp::endpoint> builder(stream, ", ");
+        std::ostream_iterator<tcp::endpoint> builder(stream, ", ");
 
         std::copy(endpoints.begin(), endpoints.end(), builder);
 
@@ -225,30 +229,23 @@ locator_t::link_node_impl(const std::string& uuid, const std::vector<boost::asio
         return;
     }
 
-    channel->rd->bind(
-        std::bind(&locator_t::on_message, this, uuid, std::placeholders::_1),
-        std::bind(&locator_t::on_failure, this, uuid, std::placeholders::_1)
-    );
-
-    channel->wr->bind(
-        std::bind(&locator_t::on_failure, this, uuid, std::placeholders::_1)
+    m_remotes[uuid] = std::make_shared<session_t>(
+        std::move(channel),
+        std::make_shared<remote_client_t>(*this, uuid)
     );
 
     // Start the synchronization with a random UUID.
-
-    auto service = std::make_shared<remote_client_t>(*this, uuid);
-
-    m_remotes[uuid] = std::make_shared<session_t>(std::move(channel));
-    m_remotes[uuid]->invoke(service)->send<io::locator::connect>(unique_id_t().string());
+    m_remotes[uuid]->send(encoded<locator::connect>(1, unique_id_t().string()));
+    m_remotes[uuid]->recv(request->message);
 }
 
 void
-locator_t::drop_node_impl(const std::string& uuid) {
+locator_t::drop_node(const std::string& uuid) {
     if(!m_gateway || m_remotes.find(uuid) == m_remotes.end()) {
         return;
     }
 
-    COCAINE_LOG_DEBUG(m_log, "stopping synchronization with remote node")(
+    COCAINE_LOG_INFO(m_log, "stopping synchronization with remote node")(
         "uuid", uuid
     );
 
@@ -262,16 +259,6 @@ locator_t::drop_node_impl(const std::string& uuid) {
     m_remotes.erase(uuid);
 }
 
-void
-locator_t::link_node(const std::string& uuid, const std::vector<boost::asio::ip::tcp::endpoint>& endpoints) {
-    m_reactor.post(std::bind(&locator_t::link_node_impl, this, uuid, endpoints));
-}
-
-void
-locator_t::drop_node(const std::string& uuid) {
-    m_reactor.post(std::bind(&locator_t::drop_node_impl, this, uuid));
-}
-
 auto
 locator_t::resolve(const std::string& name) const -> resolve_result_t {
     auto basename = m_router->select_service(name);
@@ -282,9 +269,14 @@ locator_t::resolve(const std::string& name) const -> resolve_result_t {
             "service", name
         );
 
-        // TODO: Might be a good idea to return an endpoint suitable for the interface which the
-        // client used to connect to the Locator.
-        return provided.get().metadata();
+        const std::vector<tcp::endpoint> endpoints = provided.get().endpoints();
+        const basic_dispatch_t& prototype = provided.get().prototype();
+
+        if(endpoints.empty()) {
+            throw cocaine::error_t("service '%s' is not reachable", name);
+        }
+
+        return resolve_result_t(endpoints, prototype.versions(), prototype.protocol());
     }
 
     if(m_gateway) {
@@ -341,31 +333,35 @@ locator_t::refresh(const std::string& name) -> refresh_result_t {
 }
 
 void
-locator_t::on_message(const std::string& uuid, const message_t& message) {
-    auto it = m_remotes.find(uuid);
+locator_t::handle_read(const boost::system::error_code& ec, const std::shared_ptr<request_t>& request) {
+    if(ec) {
+        COCAINE_LOG_ERROR(m_log, "remote node has disconnected: [%d] %s", ec.value(), ec.message())(
+            "uuid", request->uuid
+        );
 
-    if(it == m_remotes.end()) {
-        return;
+        return drop_node(request->uuid);
     }
 
-    it->second->invoke(message);
+    auto it = m_remotes.find(request->uuid);
+
+    BOOST_ASSERT(it != m_remotes.end());
+
+    try {
+        it->second->invoke(request->message);
+    } catch(const std::exception& e) {
+        // Ignore.
+    }
+
+    it->second->recv(request->message);
 }
 
 void
-locator_t::on_failure(const std::string& uuid, const std::error_code& ec) {
-    if(m_remotes.find(uuid) == m_remotes.end()) {
-        return;
-    }
-
+locator_t::handle_sent(const boost::system::error_code& ec, const std::string& uuid) {
     if(ec) {
-        COCAINE_LOG_WARNING(m_log, "remote node has unexpectedly disconnected: [%d] %s", ec.value(), ec.message())(
+        COCAINE_LOG_ERROR(m_log, "remote node has disconnected: [%d] %s", ec.value(), ec.message())(
             "uuid", uuid
         );
-    } else {
-        COCAINE_LOG_WARNING(m_log, "remote node has unexpectedly disconnected")(
-            "uuid", uuid
-        );
-    }
 
-    drop_node_impl(uuid);
+        return drop_node(uuid);
+    }
 }

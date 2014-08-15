@@ -62,12 +62,6 @@ public:
     virtual
     boost::optional<std::shared_ptr<const dispatch_type>>
     operator()(tuple_type&& args, upstream_type&& upstream) = 0;
-
-public:
-    std::string
-    name() const {
-        return event_type::alias();
-    }
 };
 
 }} // namespace cocaine::io

@@ -25,7 +25,6 @@
 #include "cocaine/locked_ptr.hpp"
 
 #include "cocaine/rpc/graph.hpp"
-#include "cocaine/rpc/message.hpp"
 
 #include "cocaine/rpc/slot/blocking.hpp"
 #include "cocaine/rpc/slot/deferred.hpp"
@@ -55,6 +54,7 @@ class basic_dispatch_t {
     const std::string m_name;
 
 public:
+    explicit
     basic_dispatch_t(const std::string& name);
 
     virtual
@@ -69,7 +69,7 @@ public:
 
     virtual
     transition_t
-    call(const message_t& message, const std::shared_ptr<basic_upstream_t>& upstream) const = 0;
+    call(const decoder_t::message_type& message, const std::shared_ptr<basic_upstream_t>& upstream) const = 0;
 
     virtual
     auto
@@ -124,6 +124,7 @@ class dispatch:
     { };
 
 public:
+    explicit
     dispatch(const std::string& name):
         basic_dispatch_t(name),
         graph(io::traverse<Tag>().get())
@@ -148,7 +149,7 @@ public:
 public:
     virtual
     io::transition_t
-    call(const io::message_t& message, const std::shared_ptr<io::basic_upstream_t>& upstream) const;
+    call(const io::decoder_t::message_type& message, const std::shared_ptr<io::basic_upstream_t>& upstream) const;
 
     virtual
     auto
@@ -231,8 +232,10 @@ template<class Tag>
 template<class Event>
 dispatch<Tag>&
 dispatch<Tag>::on(const std::shared_ptr<io::basic_slot<Event>>& ptr) {
-    if(!m_slots->insert(std::make_pair(io::event_traits<Event>::id, ptr)).second) {
-        throw cocaine::error_t("duplicate type %d slot: %s", io::event_traits<Event>::id, ptr->name());
+    typedef io::event_traits<Event> traits;
+
+    if(!m_slots->insert(std::make_pair(traits::id, ptr)).second) {
+        throw cocaine::error_t("duplicate type %d slot: %s", traits::id, Event::alias());
     }
 
     return *this;
@@ -276,8 +279,8 @@ dispatch<Tag>::forget() {
 
 template<class Tag>
 io::transition_t
-dispatch<Tag>::call(const io::message_t& message, const std::shared_ptr<io::basic_upstream_t>& upstream) const {
-    return invoke(message.id(), aux::calling_visitor_t(message.args(), upstream));
+dispatch<Tag>::call(const io::decoder_t::message_type& message, const std::shared_ptr<io::basic_upstream_t>& upstream) const {
+    return invoke(message.type(), aux::calling_visitor_t(message.args(), upstream));
 }
 
 } // namespace cocaine

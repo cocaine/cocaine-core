@@ -40,17 +40,17 @@ typedef std::map<std::string, std::string> runlist_t;
 
 } // namespace
 
-node_t::node_t(context_t& context, reactor_t& reactor, const std::string& name, const dynamic_t& args):
-    api::service_t(context, reactor, name, args),
-    dispatch<io::node_tag>(name),
+node_t::node_t(context_t& context, boost::asio::io_service& asio, const std::string& name, const dynamic_t& args):
+    api::service_t(context, asio, name, args),
+    dispatch<node_tag>(name),
     m_context(context),
     m_log(context.log(name))
 {
     using namespace std::placeholders;
 
-    on<io::node::start_app>(std::bind(&node_t::on_start_app, this, _1));
-    on<io::node::pause_app>(std::bind(&node_t::on_pause_app, this, _1));
-    on<io::node::list>(std::bind(&node_t::on_list, this));
+    on<node::start_app>(std::bind(&node_t::on_start_app, this, _1));
+    on<node::pause_app>(std::bind(&node_t::on_pause_app, this, _1));
+    on<node::list>(std::bind(&node_t::on_list, this));
 
     const auto runlist_id = args.as_object().at("runlist", "default").as_string();
 

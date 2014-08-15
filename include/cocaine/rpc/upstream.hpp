@@ -21,11 +21,7 @@
 #ifndef COCAINE_IO_UPSTREAM_HPP
 #define COCAINE_IO_UPSTREAM_HPP
 
-#include "cocaine/asio/socket.hpp"
-#include "cocaine/asio/tcp.hpp"
-
 #include "cocaine/rpc/session.hpp"
-#include "cocaine/rpc/channel.hpp"
 
 namespace cocaine {
 
@@ -57,7 +53,7 @@ public:
     send(Args&&... args);
 
     void
-    revoke();
+    drop();
 };
 
 template<class Event, typename... Args>
@@ -71,16 +67,12 @@ basic_upstream_t::send(Args&&... args) {
         state = states::sealed;
     }
 
-    std::lock_guard<std::mutex> guard(session->mutex);
-
-    if(session->ptr) {
-        session->ptr->wr->write<Event>(index, std::forward<Args>(args)...);
-    }
+    session->send(encoded<Event>(index, std::forward<Args>(args)...));
 }
 
 inline
 void
-basic_upstream_t::revoke() {
+basic_upstream_t::drop() {
     session->revoke(index);
 }
 

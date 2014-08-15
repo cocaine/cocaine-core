@@ -23,8 +23,6 @@
 
 #include "cocaine/api/service.hpp"
 
-#include "cocaine/asio/reactor.hpp"
-
 #include "cocaine/detail/actor.hpp"
 #include "cocaine/detail/bootstrap/logging.hpp"
 #include "cocaine/detail/engine.hpp"
@@ -38,6 +36,8 @@
 
 #include "cocaine/logging.hpp"
 #include "cocaine/memory.hpp"
+
+#include <numeric>
 
 #include <boost/asio/io_service.hpp>
 #include <boost/asio/ip/host_name.hpp>
@@ -483,7 +483,7 @@ context_t::context_t(config_t config_, std::unique_ptr<logging::logger_t> logger
 context_t::~context_t() {
     blackhole::scoped_attributes_t guard(
         *m_logger,
-        blackhole::log::attributes_t({ logging::keyword::source() = "bootstrap" })
+        blackhole::log::attributes_t({logging::keyword::source() = "bootstrap"})
     );
 
     // COCAINE_LOG_INFO(m_logger, "stopping the synchronization");
@@ -500,7 +500,11 @@ context_t::~context_t() {
     std::vector<std::unique_ptr<actor_t>> actors;
 
     for(auto it = config.services.rbegin(); it != config.services.rend(); ++it) {
-        actors.push_back(remove(it->first));
+        try {
+            actors.push_back(remove(it->first));
+        } catch(const cocaine::error_t& e) {
+            continue;
+        }
     }
 
     // There should be no outstanding services left.
@@ -538,8 +542,8 @@ struct match {
 void
 context_t::insert(const std::string& name, std::unique_ptr<actor_t> service) {
     blackhole::scoped_attributes_t guard(
-        *m_logger,
-        blackhole::log::attributes_t({ logging::keyword::source() = "bootstrap" })
+       *m_logger,
+        blackhole::log::attributes_t({logging::keyword::source() = "bootstrap"})
     );
 
     {
@@ -552,14 +556,14 @@ context_t::insert(const std::string& name, std::unique_ptr<actor_t> service) {
         // Assign a port to this service. The port might be pinned.
         const auto port = m_port_mapping.assign(name);
 
-        const std::vector<io::tcp::endpoint> endpoints = {{
+        const std::vector<boost::asio::ip::tcp::endpoint> endpoints = {{
             boost::asio::ip::address::from_string(config.network.endpoint),
             port
         }};
 
         service->run(endpoints);
 
-        COCAINE_LOG_INFO(m_logger, "service has been published on %s", service->location().front())(
+        COCAINE_LOG_INFO(m_logger, "service has been published on port %d", service->endpoints().front().port())(
             "service", name
         );
 
@@ -574,8 +578,8 @@ context_t::insert(const std::string& name, std::unique_ptr<actor_t> service) {
 auto
 context_t::remove(const std::string& name) -> std::unique_ptr<actor_t> {
     blackhole::scoped_attributes_t guard(
-        *m_logger,
-        blackhole::log::attributes_t({ logging::keyword::source() = "bootstrap" })
+       *m_logger,
+        blackhole::log::attributes_t({logging::keyword::source() = "bootstrap"})
     );
 
     std::unique_ptr<actor_t> service;
@@ -588,18 +592,15 @@ context_t::remove(const std::string& name) -> std::unique_ptr<actor_t> {
             throw cocaine::error_t("service '%s' doesn't exist", name);
         }
 
-        // Release the service's actor ownership.
         service = std::move(it->second);
 
-        const std::vector<io::tcp::endpoint> endpoints = service->location();
+        m_port_mapping.retain(name, service->endpoints().front().port());
 
         service->terminate();
 
-        COCAINE_LOG_INFO(m_logger, "service has been withdrawn from %s", endpoints.front())(
+        COCAINE_LOG_INFO(m_logger, "service has been terminated")(
             "service", name
         );
-
-        m_port_mapping.retain(name, endpoints.front().port());
 
         locked->erase(it);
     }
@@ -620,15 +621,15 @@ context_t::locate(const std::string& name) const -> boost::optional<actor_t&> {
 }
 
 void
-context_t::attach(const std::shared_ptr<io::socket<io::tcp>>& ptr, const std::shared_ptr<const io::basic_dispatch_t>& dispatch) {
-    m_pool[ptr->fd() % m_pool.size()]->attach(ptr, dispatch);
+context_t::attach(const std::shared_ptr<boost::asio::ip::tcp::socket>& ptr, const std::shared_ptr<const io::basic_dispatch_t>& dispatch) {
+    m_pool[ptr->native_handle() % m_pool.size()]->attach(ptr, dispatch);
 }
 
 void
 context_t::bootstrap() {
     blackhole::scoped_attributes_t guard(
-        *m_logger,
-        blackhole::log::attributes_t({ logging::keyword::source() = "bootstrap" })
+       *m_logger,
+        blackhole::log::attributes_t({logging::keyword::source() = "bootstrap"})
     );
 
     COCAINE_LOG_INFO(m_logger, "bootstrapping");
@@ -648,38 +649,34 @@ context_t::bootstrap() {
     COCAINE_LOG_INFO(m_logger, "growing the execution unit pool to %d units", config.network.pool);
 
     while(m_pool.size() != config.network.pool) {
-        m_pool.emplace_back(std::make_unique<execution_unit_t>(*this, "cocaine/io-pool"));
+        m_pool.emplace_back(std::make_unique<execution_unit_t>(*this));
     }
 
     COCAINE_LOG_INFO(m_logger, "starting %d service(s)", config.services.size());
 
     for(auto it = config.services.begin(); it != config.services.end(); ++it) {
-        auto reactor = std::make_shared<reactor_t>();
+        auto asio = std::make_shared<boost::asio::io_service>();
 
         COCAINE_LOG_INFO(m_logger, "starting service")(
             "service", it->first
         );
 
         try {
-            insert(it->first, std::make_unique<actor_t>(*this, reactor, get<api::service_t>(
+            insert(it->first, std::make_unique<actor_t>(*this, asio, get<api::service_t>(
                 it->second.type,
                 *this,
-                *reactor,
+                *asio,
                 cocaine::format("service/%s", it->first),
                 it->second.args
             )));
-        } catch(const std::system_error& e) {
-            COCAINE_LOG_ERROR(m_logger, "unable to initialize service: %s", e.code())(
-                "service", it->first
-            ); throw;
         } catch(const std::exception& e) {
             COCAINE_LOG_ERROR(m_logger, "unable to initialize service: %s", e.what())(
                 "service", it->first
-            ); throw;
+            );
         } catch(...) {
             COCAINE_LOG_ERROR(m_logger, "unable to initialize service")(
                 "service", it->first
-            ); throw;
+            );
         }
     }
 

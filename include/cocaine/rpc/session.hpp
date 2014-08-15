@@ -24,7 +24,12 @@
 #include "cocaine/common.hpp"
 #include "cocaine/locked_ptr.hpp"
 
+#include "cocaine/rpc/asio/encoder.hpp"
+#include "cocaine/rpc/asio/decoder.hpp"
+
 #include <mutex>
+
+#include <boost/asio/ip/tcp.hpp>
 
 namespace cocaine {
 
@@ -33,43 +38,67 @@ class session_t:
 {
     class channel_t;
 
+    typedef std::map<uint64_t, std::shared_ptr<channel_t>> channel_map_t;
+
     // NOTE: The underlying connection and session mutex. Upstreams use this mutex to synchronize
-    // their state when sending messages, however it does not seem to be under contention.
-    std::unique_ptr<io::channel<io::socket<io::tcp>>> ptr;
-    std::mutex mutex;
+    // their state when sending messages, however it does not seem to be under contention. Mutable
+    // to allow remote_endpoint() to stay const.
+    std::unique_ptr<io::channel<boost::asio::ip::tcp>> ptr;
+    mutable std::mutex mutex;
 
     // Initial dispatch.
     const std::shared_ptr<const io::basic_dispatch_t> prototype;
-
-    // Virtual channels.
-    typedef std::map<uint64_t, std::shared_ptr<channel_t>> channel_map_t;
 
     // Incoming channels counter. It stores the maximum channel id processed by the session. The
     // session assumes that ids of incoming channels are strongly increasing and discards messages
     // with old channel ids.
     uint64_t max_channel;
 
+    // Virtual channels.
     // NOTE: Virtual channels use their own synchronization to decouple invocation and messaging.
     synchronized<channel_map_t> channels;
 
 public:
-    friend class io::basic_upstream_t;
+    session_t(std::unique_ptr<io::channel<boost::asio::ip::tcp>> ptr,
+              const std::shared_ptr<const io::basic_dispatch_t>& prototype);
 
-    session_t(std::unique_ptr<io::channel<io::socket<io::tcp>>>&& ptr,
-              const std::shared_ptr<const io::basic_dispatch_t>& prototype = std::shared_ptr<const io::basic_dispatch_t>());
+    // Upstreams
 
     void
-    invoke(const io::message_t& message);
+    invoke(const io::decoder_t::message_type& message);
 
     std::shared_ptr<io::basic_upstream_t>
-    invoke(const std::shared_ptr<const io::basic_dispatch_t>& dispatch);
+    inject(const std::shared_ptr<const io::basic_dispatch_t>& dispatch);
+
+    void
+    revoke(uint64_t index);
+
+    // Channel I/O
+
+    void
+    recv(io::decoder_t::message_type& message);
+
+    void
+    send(const io::encoder_t::message_type& message);
+
+    // Session information
+
+    auto
+    remote_endpoint() const -> boost::asio::ip::tcp::endpoint;
+
+    auto
+    name() const -> std::string;
+
+    auto
+    active_channels() const -> std::map<uint64_t, std::string>;
+
+    // NOTE: Detaching a session destroys the connection but not necessarily the session itself, as
+    // it might be still in use by shared upstreams even in other threads. In other words, this does
+    // not guarantee that the session will be actually deleted, but it's fine, since the connection
+    // is closed.
 
     void
     detach();
-
-private:
-    void
-    revoke(uint64_t index);
 };
 
 } // namespace cocaine

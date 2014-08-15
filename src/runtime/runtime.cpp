@@ -81,7 +81,7 @@ void stacktrace(int signal, siginfo_t* /* info */, void* context) {
 
 struct runtime_t {
     runtime_t():
-        m_signals(m_reactor, SIGINT, SIGTERM, SIGQUIT)
+        m_signals(m_asio, SIGINT, SIGTERM, SIGQUIT)
     {
         using namespace std::placeholders;
 
@@ -136,7 +136,7 @@ struct runtime_t {
 
     int
     run() {
-        m_reactor.run();
+        m_asio.run();
 
         // There's no way it can actually go wrong.
         return EXIT_SUCCESS;
@@ -149,11 +149,11 @@ private:
             return;
         }
 
-        m_reactor.stop();
+        m_asio.stop();
     }
 
 private:
-    boost::asio::io_service m_reactor;
+    boost::asio::io_service m_asio;
     boost::asio::signal_set m_signals;
 
     // An alternative signal stack for SIGSEGV handling.

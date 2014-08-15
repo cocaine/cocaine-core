@@ -52,7 +52,7 @@ class locator_t:
     const std::unique_ptr<logging::log_t> m_log;
 
     // Cluster interconnections.
-    io::reactor_t& m_reactor;
+    boost::asio::io_service& m_asio;
 
     typedef result_of<io::locator::resolve>::type resolve_result_t;
     typedef result_of<io::locator::connect>::type connect_result_t;
@@ -70,8 +70,10 @@ class locator_t:
     // Used to resolve service names against service groups based on weights and other metrics.
     std::unique_ptr<router_t> m_router;
 
+    struct request_t;
+
 public:
-    locator_t(context_t& context, io::reactor_t& reactor, const std::string& name, const dynamic_t& args);
+    locator_t(context_t& context, boost::asio::io_service& asio, const std::string& name, const dynamic_t& args);
 
     virtual
    ~locator_t();
@@ -80,7 +82,11 @@ public:
     auto
     prototype() const -> const io::basic_dispatch_t&;
 
-    // Cartel API
+    // Cluster API
+
+    virtual
+    boost::asio::io_service&
+    asio();
 
     virtual
     void
@@ -91,28 +97,22 @@ public:
     drop_node(const std::string& uuid);
 
 private:
-    void
-    link_node_impl(const std::string& uuid, const std::vector<boost::asio::ip::tcp::endpoint>& endpoints);
-
-    void
-    drop_node_impl(const std::string& uuid);
-
     auto
     resolve(const std::string& name) const -> resolve_result_t;
 
     auto
-    connect(const std::string& node) -> streamed<connect_result_t>;
+    connect(const std::string& uuid) -> streamed<connect_result_t>;
 
     auto
     refresh(const std::string& name) -> refresh_result_t;
 
-    // Synchronization
+    // Channel I/O
 
     void
-    on_message(const std::string& node, const io::message_t& message);
+    handle_read(const boost::system::error_code& ec, const std::shared_ptr<request_t>& request);
 
     void
-    on_failure(const std::string& node, const std::error_code& ec);
+    handle_sent(const boost::system::error_code& ec, const std::string& uuid);
 };
 
 }} // namespace cocaine::service

@@ -33,6 +33,10 @@ struct cluster_t {
 
     struct interface {
         virtual
+        boost::asio::io_service&
+        asio() = 0;
+
+        virtual
         void
         link_node(const std::string& uuid, const std::vector<boost::asio::ip::tcp::endpoint>& endpoints) = 0;
 

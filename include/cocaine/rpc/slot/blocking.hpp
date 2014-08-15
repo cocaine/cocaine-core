@@ -35,13 +35,12 @@ struct blocking_slot:
     typedef function_slot<Event, R> parent_type;
 
     typedef typename parent_type::callable_type callable_type;
-
     typedef typename parent_type::dispatch_type dispatch_type;
     typedef typename parent_type::tuple_type tuple_type;
     typedef typename parent_type::upstream_type upstream_type;
-
     typedef typename parent_type::protocol protocol;
 
+    explicit
     blocking_slot(callable_type callable):
         parent_type(callable)
     { }
@@ -72,13 +71,12 @@ struct blocking_slot<Event, void>:
     typedef function_slot<Event, void> parent_type;
 
     typedef typename parent_type::callable_type callable_type;
-
     typedef typename parent_type::dispatch_type dispatch_type;
     typedef typename parent_type::tuple_type tuple_type;
     typedef typename parent_type::upstream_type upstream_type;
-
     typedef typename parent_type::protocol protocol;
 
+    explicit
     blocking_slot(callable_type callable):
         parent_type(callable)
     { }
@@ -109,13 +107,12 @@ struct blocking_slot<Event, terminal_slot_tag>:
     typedef function_slot<Event, void> parent_type;
 
     typedef typename parent_type::callable_type callable_type;
-
     typedef typename parent_type::dispatch_type dispatch_type;
     typedef typename parent_type::tuple_type tuple_type;
     typedef typename parent_type::upstream_type upstream_type;
-
     typedef typename parent_type::protocol protocol;
 
+    explicit
     blocking_slot(callable_type callable):
         parent_type(callable)
     { }

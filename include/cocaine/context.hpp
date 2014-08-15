@@ -28,6 +28,8 @@
 
 #include <queue>
 
+#include <boost/asio/ip/tcp.hpp>
+
 #include <boost/optional.hpp>
 
 #define BOOST_BIND_NO_PLACEHOLDERS
@@ -108,6 +110,7 @@ class port_mapping_t {
     queue_type m_shared;
 
 public:
+    explicit
     port_mapping_t(const config_t& config);
 
     port_t
@@ -191,7 +194,7 @@ public:
     // I/O
 
     void
-    attach(const std::shared_ptr<io::socket<io::tcp>>& ptr, const std::shared_ptr<const io::basic_dispatch_t>& dispatch);
+    attach(const std::shared_ptr<boost::asio::ip::tcp::socket>& ptr, const std::shared_ptr<const io::basic_dispatch_t>& dispatch);
 
 private:
     void

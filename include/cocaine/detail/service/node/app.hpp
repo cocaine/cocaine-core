@@ -42,6 +42,20 @@ struct profile_t;
 
 }} // namespace cocaine::engine
 
+namespace cocaine { namespace io {
+
+struct reactor_t;
+
+template<class>
+struct socket;
+
+template<class>
+struct connector;
+
+struct local;
+
+}} // namespace cocaine::io
+
 namespace cocaine {
 
 class app_t {
