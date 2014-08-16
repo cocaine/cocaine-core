@@ -55,7 +55,6 @@ INCLUDE_DIRECTORIES(
     ${Boost_INCLUDE_DIRS}
     ${LIBCGROUP_INCLUDE_DIRS}
     ${OPENSSL_INCLUDE_DIR}
-    ${LIBEV_INCLUDE_DIRS}
     ${LIBMHASH_INCLUDE_DIRS}
     ${LIBMSGPACK_INCLUDE_DIRS}
     ${LIBARCHIVE_INCLUDE_DIRS}
@@ -70,7 +69,6 @@ INCLUDE_DIRECTORIES(BEFORE
 LINK_DIRECTORIES(
     ${Boost_LIBRARY_DIRS}
     ${LIBCGROUP_LIBRARY_DIRS}
-    ${LIBEV_LIBRARY_DIRS}
     ${LIBMHASH_LIBRARY_DIRS}
     ${LIBMSGPACK_LIBRARY_DIRS}
     ${LIBARCHIVE_LIBRARY_DIRS}
@@ -79,7 +77,7 @@ LINK_DIRECTORIES(
 IF(COCAINE_ALLOW_RAFT)
     ADD_LIBRARY(cocaine-raft STATIC
         src/raft.cpp
-        src/services/counter.cpp)
+        src/service/counter.cpp)
 
     SET_TARGET_PROPERTIES(cocaine-raft PROPERTIES
         COMPILE_FLAGS "-std=c++0x -W -Wall -Werror -pedantic -fPIC")
@@ -141,7 +139,7 @@ TARGET_LINK_LIBRARIES(cocaine-core
     ${LIBUUID_LIBRARY})
 
 SET_TARGET_PROPERTIES(cocaine-core PROPERTIES
-    VERSION 2)
+    VERSION 3)
 
 ADD_EXECUTABLE(cocaine-runtime
     src/runtime/pid_file.cpp
