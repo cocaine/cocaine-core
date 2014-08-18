@@ -43,6 +43,8 @@
 #include "cocaine/traits/tuple.hpp"
 #include "cocaine/traits/vector.hpp"
 
+#include <boost/asio/connect.hpp>
+
 #define BOOST_BIND_NO_PLACEHOLDERS
 #include <boost/bind/bind.hpp>
 
@@ -186,48 +188,37 @@ locator_t::asio() {
 
 void
 locator_t::link_node(const std::string& uuid, const std::vector<tcp::endpoint>& endpoints) {
-    std::unique_ptr<channel<tcp>> channel;
-    std::shared_ptr<request_t> request;
-
     if(!m_gateway || m_remotes.find(uuid) != m_remotes.end()) {
         return;
     }
 
-    for(auto it = endpoints.begin(); it != endpoints.end(); ++it) {
-        auto socket = std::make_unique<tcp::socket>(m_asio);
+    auto socket = std::make_unique<tcp::socket>(m_asio);
 
-        try {
-            socket->connect(*it);
-        } catch(const boost::system::system_error& e) {
-            continue;
-        }
+    try {
+        auto endpoint = boost::asio::connect(*socket, endpoints.begin());
 
-        request = std::make_shared<request_t>(uuid);
-
-        channel = std::make_unique<io::channel<tcp>>(std::move(socket),
-            std::bind(&locator_t::handle_read, this, std::placeholders::_1, request),
-            std::bind(&locator_t::handle_sent, this, std::placeholders::_1, uuid)
-        );
-
-        COCAINE_LOG_INFO(m_log, "starting synchronization with remote node via %s", *it)(
+        COCAINE_LOG_INFO(m_log, "starting synchronization with remote node via %s", *endpoint)(
             "uuid", uuid
         );
-
-        break;
-    }
-
-    if(!channel) {
+    } catch(const boost::system::error_code& e) {
         std::ostringstream stream;
         std::ostream_iterator<tcp::endpoint> builder(stream, ", ");
 
         std::copy(endpoints.begin(), endpoints.end(), builder);
 
-        COCAINE_LOG_ERROR(m_log, "remote node is unreachable, tried: %s", endpoints.size(), stream.str())(
+        COCAINE_LOG_ERROR(m_log, "remote node is unreachable, tried: %s", stream.str())(
             "uuid", uuid
         );
 
         return;
     }
+
+    auto request = std::make_shared<request_t>(uuid);
+
+    auto channel = std::make_unique<io::channel<tcp>>(std::move(socket),
+        std::bind(&locator_t::handle_read, this, std::placeholders::_1, request),
+        std::bind(&locator_t::handle_sent, this, std::placeholders::_1, uuid)
+    );
 
     m_remotes[uuid] = std::make_shared<session_t>(
         std::move(channel),

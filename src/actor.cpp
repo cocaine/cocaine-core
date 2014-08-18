@@ -83,7 +83,7 @@ actor_t::run(std::vector<tcp::endpoint> endpoints) {
 
         auto connection = std::make_shared<connection_t>(*m_asio);
 
-        m_connectors.back().async_accept(*connection->peer, connection->origin, 
+        m_connectors.back().async_accept(*connection->peer, connection->origin,
             std::bind(&actor_t::on_accept, this, std::placeholders::_1, connection)
         );
     }
@@ -141,7 +141,7 @@ actor_t::on_accept(const boost::system::error_code& ec, const std::shared_ptr<co
 
     auto connection = std::make_shared<connection_t>(*m_asio);
 
-    m_connectors.back().async_accept(*connection->peer, connection->origin, 
+    m_connectors.back().async_accept(*connection->peer, connection->origin,
         std::bind(&actor_t::on_accept, this, std::placeholders::_1, connection)
     );
 }
