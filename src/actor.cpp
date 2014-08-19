@@ -35,18 +35,6 @@ using namespace boost::asio::ip;
 
 using namespace cocaine;
 
-struct actor_t::connection_t {
-    explicit
-    connection_t(io_service& asio):
-        peer(std::make_shared<tcp::socket>(asio))
-    { }
-
-    std::shared_ptr<tcp::socket> peer;
-
-    // Remote peer endpoint address.
-    tcp::endpoint origin;
-};
-
 // Actor
 
 actor_t::actor_t(context_t& context, std::shared_ptr<io_service> asio, std::unique_ptr<io::basic_dispatch_t> prototype):
@@ -74,16 +62,32 @@ actor_t::~actor_t() {
     // Empty.
 }
 
+struct actor_t::connection_t {
+    explicit
+    connection_t(io_service& asio):
+        socket(std::make_shared<tcp::socket>(asio))
+    { }
+
+    std::shared_ptr<tcp::socket> socket;
+
+    // Remote peer endpoint address.
+    tcp::endpoint origin;
+};
+
 void
 actor_t::run(std::vector<tcp::endpoint> endpoints) {
     BOOST_ASSERT(!m_chamber);
 
     for(auto it = endpoints.begin(); it != endpoints.end(); ++it) {
+        COCAINE_LOG_DEBUG(m_log, "exposing service on %s", *it)(
+            "service", m_prototype->name()
+        );
+
         m_connectors.emplace_back(*m_asio, *it);
 
         auto connection = std::make_shared<connection_t>(*m_asio);
 
-        m_connectors.back().async_accept(*connection->peer, connection->origin,
+        m_connectors.back().async_accept(*connection->socket, connection->origin,
             std::bind(&actor_t::on_accept, this, std::placeholders::_1, connection)
         );
     }
@@ -95,12 +99,20 @@ void
 actor_t::terminate() {
     BOOST_ASSERT(m_chamber);
 
-    m_chamber.reset();
+    for(auto it = m_connectors.begin(); it != m_connectors.end(); ++it) {
+        it->cancel();
+    }
+
     m_connectors.clear();
+    m_chamber.reset();
 }
 
 auto
 actor_t::endpoints() const -> std::vector<tcp::endpoint> {
+    if(!is_active()) {
+        return std::vector<tcp::endpoint>();
+    }
+
     tcp::resolver::iterator it, end;
 
     try {
@@ -122,6 +134,11 @@ actor_t::prototype() const -> const io::basic_dispatch_t& {
     return *m_prototype;
 }
 
+bool
+actor_t::is_active() const {
+    return m_chamber && !m_connectors.empty();
+}
+
 void
 actor_t::on_accept(const boost::system::error_code& ec, const std::shared_ptr<connection_t>& ptr) {
     if(!ec) {
@@ -132,8 +149,12 @@ actor_t::on_accept(const boost::system::error_code& ec, const std::shared_ptr<co
 
         // This won't attach the socket immediately, instead it will post a new action to the designated
         // unit's event loop queue. It could probably be done with some locking, but whatever.
-        m_context.attach(ptr->peer, m_prototype);
+        m_context.attach(std::move(ptr->socket), m_prototype);
     } else {
+        if(ec == error::operation_aborted) {
+            return;
+        }
+
         COCAINE_LOG_ERROR(m_log, "unable to accept a new client connection: %s", ec)(
             "service", m_prototype->name()
         );
@@ -141,7 +162,7 @@ actor_t::on_accept(const boost::system::error_code& ec, const std::shared_ptr<co
 
     auto connection = std::make_shared<connection_t>(*m_asio);
 
-    m_connectors.back().async_accept(*connection->peer, connection->origin,
+    m_connectors.back().async_accept(*connection->socket, connection->origin,
         std::bind(&actor_t::on_accept, this, std::placeholders::_1, connection)
     );
 }

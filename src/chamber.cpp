@@ -52,11 +52,15 @@ struct chamber_t::named_runnable {
 chamber_t::chamber_t(const std::string& name_, const std::shared_ptr<boost::asio::io_service>& asio_):
     name(name_),
     asio(asio_),
-    idle(*asio),
+    work(std::make_unique<boost::asio::io_service::work>(*asio)),
     thread(std::make_unique<boost::thread>(named_runnable{name, asio}))
 { }
 
 chamber_t::~chamber_t() {
-    asio->stop();
+    // NOTE: Instead of calling io_service::stop() to terminate the reactor immediately, kill the
+    // work object and wait for all the outstanding operations to gracefully finish up.
+    work.reset();
+
+    // TODO: Check if this might hang forever because of the above.
     thread->join();
 }

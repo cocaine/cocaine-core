@@ -67,7 +67,7 @@ basic_upstream_t::send(Args&&... args) {
         state = states::sealed;
     }
 
-    session->send(encoded<Event>(index, std::forward<Args>(args)...));
+    session->push(encoded<Event>(index, std::forward<Args>(args)...));
 }
 
 inline

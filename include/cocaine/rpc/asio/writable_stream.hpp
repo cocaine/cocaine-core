@@ -24,10 +24,11 @@
 #include "cocaine/rpc/asio/error.hpp"
 
 #include <functional>
-#include <mutex>
 
 #include <boost/asio/io_service.hpp>
 #include <boost/asio/basic_stream_socket.hpp>
+
+#include <cstring>
 
 namespace cocaine { namespace io {
 
@@ -44,26 +45,24 @@ class writable_stream {
 
     const std::shared_ptr<channel_type> m_channel;
 
-    // Multiple threads can simultaneously try to write their messages.
     std::vector<char> m_ring;
     std::vector<char>::difference_type m_wr_offset;
 
     typedef std::function<void(const boost::system::error_code&)> handler_type;
 
-    handler_type m_handler;
     encoder_type m_encoder;
 
 public:
-    writable_stream(const std::shared_ptr<channel_type>& channel, handler_type handler):
-        m_channel(channel),
-        m_handler(handler)
+    explicit
+    writable_stream(const std::shared_ptr<channel_type>& channel):
+        m_channel(channel)
     {
         m_ring.resize(kDefaultRingSize);
         m_wr_offset = 0;
     }
 
     void
-    write(const message_type& message) {
+    write(const message_type& message, handler_type handler) {
         size_t sent = 0;
 
         if(!m_wr_offset) {
@@ -76,7 +75,7 @@ public:
             );
 
             if(!ec && sent == message.size()) {
-                m_channel->get_io_service().post(std::bind(m_handler, ec));
+                m_channel->get_io_service().post(std::bind(handler, ec));
                 return;
             }
         }
@@ -102,10 +101,12 @@ private:
 
     void
     flush(const boost::system::error_code& ec, size_t bytes_sent) {
-        if(ec) {
-            m_channel->get_io_service().post(std::bind(m_handler, ec));
-            return;
-        }
+        (void)ec;
+
+        // if(ec) {
+        //     m_channel->get_io_service().post(std::bind(m_handler, ec));
+        //     return;
+        // }
 
         const size_t bytes_pending = m_wr_offset - bytes_sent;
 

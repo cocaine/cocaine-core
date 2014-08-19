@@ -18,10 +18,10 @@
     along with this program. If not, see <http://www.gnu.org/licenses/>.
 */
 
-#include "cocaine/api/storage.hpp"
-
 #include "cocaine/detail/service/node.hpp"
 #include "cocaine/detail/service/node/app.hpp"
+
+#include "cocaine/api/storage.hpp"
 
 #include "cocaine/context.hpp"
 #include "cocaine/logging.hpp"
@@ -80,19 +80,19 @@ node_t::node_t(context_t& context, boost::asio::io_service& asio, const std::str
 }
 
 node_t::~node_t() {
-    auto& unlocked = m_apps.value();
+    auto ptr = m_apps.synchronize();
 
-    if(unlocked.empty()) {
+    if(!ptr->empty()) {
         return;
     }
 
     COCAINE_LOG_INFO(m_log, "stopping the apps");
 
-    for(auto it = unlocked.begin(); it != unlocked.end(); ++it) {
+    for(auto it = ptr->begin(); it != ptr->end(); ++it) {
         it->second->stop();
     }
 
-    unlocked.clear();
+    ptr->clear();
 }
 
 auto
@@ -112,11 +112,11 @@ node_t::on_start_app(const runlist_t& runlist) {
 
         COCAINE_LOG_INFO(m_log, "starting the app")("name", it->first);
 
-        auto locked = m_apps.synchronize();
-        auto app    = locked->end();
+        auto ptr = m_apps.synchronize();
+        auto app = ptr->end();
 
         try {
-            std::tie(app, std::ignore) = locked->insert({
+            std::tie(app, std::ignore) = ptr->insert({
                 it->first,
                 std::make_shared<app_t>(m_context, it->first, it->second)
             });
@@ -136,7 +136,7 @@ node_t::on_start_app(const runlist_t& runlist) {
                 "app", it->first,
                 "reason", e.what()
             );
-            locked->erase(app);
+            ptr->erase(app);
             result[it->first] = std::string(e.what());
             continue;
         }
@@ -159,11 +159,11 @@ node_t::on_pause_app(const std::vector<std::string>& applist) {
 
         COCAINE_LOG_INFO(m_log, "stopping the app")("name", *it);
 
-        auto locked = m_apps.synchronize();
-        auto app    = locked->find(*it);
+        auto ptr = m_apps.synchronize();
+        auto app = ptr->find(*it);
 
         app->second->stop();
-        locked->erase(app);
+        ptr->erase(app);
 
         result[*it] = "the app has been stopped";
     }
@@ -175,9 +175,9 @@ dynamic_t
 node_t::on_list() const {
     dynamic_t::array_t result;
 
-    auto locked = m_apps.synchronize();
+    auto ptr = m_apps.synchronize();
 
-    for(auto it = locked->begin(); it != locked->end(); ++it) {
+    for(auto it = ptr->begin(); it != ptr->end(); ++it) {
         result.push_back(it->first);
     }
 

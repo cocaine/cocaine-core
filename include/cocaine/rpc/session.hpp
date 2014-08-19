@@ -31,6 +31,9 @@
 
 #include <boost/asio/ip/tcp.hpp>
 
+#define BOOST_BIND_NO_PLACEHOLDERS
+#include <boost/signals2/signal.hpp>
+
 namespace cocaine {
 
 class session_t:
@@ -41,9 +44,10 @@ class session_t:
     typedef std::map<uint64_t, std::shared_ptr<channel_t>> channel_map_t;
 
     // NOTE: The underlying connection and session mutex. Upstreams use this mutex to synchronize
-    // their state when sending messages, however it does not seem to be under contention. Mutable
-    // to allow remote_endpoint() to stay const.
+    // their state when sending messages, however it does not seem to be under contention.
     std::unique_ptr<io::channel<boost::asio::ip::tcp>> ptr;
+
+    // Mutable to allow remote_endpoint() to be constant.
     mutable std::mutex mutex;
 
     // Initial dispatch.
@@ -54,15 +58,19 @@ class session_t:
     // with old channel ids.
     uint64_t max_channel;
 
-    // Virtual channels.
-    // NOTE: Virtual channels use their own synchronization to decouple invocation and messaging.
+    // Virtual channels. Separate synchronization to decouple invocation and messaging.
     synchronized<channel_map_t> channels;
+
+public:
+    struct {
+        boost::signals2::signal<void()> collect;
+    } signals;
 
 public:
     session_t(std::unique_ptr<io::channel<boost::asio::ip::tcp>> ptr,
               const std::shared_ptr<const io::basic_dispatch_t>& prototype);
 
-    // Upstreams
+    // Channels
 
     void
     invoke(const io::decoder_t::message_type& message);
@@ -73,15 +81,15 @@ public:
     void
     revoke(uint64_t index);
 
-    // Channel I/O
+    // I/O
 
     void
-    recv(io::decoder_t::message_type& message);
+    pull(io::decoder_t::message_type& message);
 
     void
-    send(const io::encoder_t::message_type& message);
+    push(const io::encoder_t::message_type& message);
 
-    // Session information
+    // Information
 
     auto
     remote_endpoint() const -> boost::asio::ip::tcp::endpoint;

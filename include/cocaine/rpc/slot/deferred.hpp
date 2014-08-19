@@ -112,10 +112,10 @@ struct deferred {
     template<class U>
     typename std::enable_if<std::is_convertible<typename pristine<U>::type, T>::value>::type
     write(U&& value) {
-        auto locked = (*queue).synchronize();
+        auto ptr = (*queue).synchronize();
 
-        locked->template append<typename protocol::chunk>(std::forward<U>(value));
-        locked->template append<typename protocol::choke>();
+        ptr->template append<typename protocol::chunk>(std::forward<U>(value));
+        ptr->template append<typename protocol::choke>();
     }
 
     void

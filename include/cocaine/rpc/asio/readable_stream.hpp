@@ -51,22 +51,21 @@ class readable_stream {
     typedef std::function<void(const boost::system::error_code&)> handler_type;
 
     decoder_type m_decoder;
-    handler_type m_handler;
 
 public:
-    readable_stream(const std::shared_ptr<channel_type>& channel, handler_type handler):
-        m_channel(channel),
-        m_handler(handler)
+    explicit
+    readable_stream(const std::shared_ptr<channel_type>& channel):
+        m_channel(channel)
     {
         m_ring.resize(kDefaultRingSize);
         m_rd_offset = 0;
     }
 
     void
-    read(message_type& message) {
+    read(message_type& message, handler_type handler) {
         boost::system::error_code ec;
 
-        const size_t 
+        const size_t
             bytes_parsed  = m_decoder.decode(m_ring.data(), m_rd_offset, message, ec),
             bytes_pending = m_rd_offset - bytes_parsed;
 
@@ -77,7 +76,7 @@ public:
                 m_rd_offset = bytes_pending;
             }
 
-            m_channel->get_io_service().post(std::bind(m_handler, ec));
+            m_channel->get_io_service().post(std::bind(handler, ec));
 
             return;
         }
@@ -92,21 +91,21 @@ public:
 
         m_channel->async_read_some(
             boost::asio::buffer(m_ring.data() + m_rd_offset, m_ring.size() - m_rd_offset),
-            std::bind(&readable_stream::fill, this, std::ref(message), _1, _2)
+            std::bind(&readable_stream::fill, this, std::ref(message), handler, _1, _2)
         );
     }
 
 private:
     void
-    fill(message_type& message, const boost::system::error_code& ec, size_t bytes_read) {
+    fill(message_type& message, handler_type handler, const boost::system::error_code& ec, size_t bytes_read) {
         if(ec) {
-            m_channel->get_io_service().post(std::bind(m_handler, ec));
+            m_channel->get_io_service().post(std::bind(handler, ec));
             return;
         }
 
         m_rd_offset += bytes_read;
 
-        read(std::ref(message));
+        read(std::ref(message), handler);
     }
 };
 

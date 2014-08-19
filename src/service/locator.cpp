@@ -35,7 +35,6 @@
 #include "cocaine/memory.hpp"
 
 #include "cocaine/rpc/asio/channel.hpp"
-
 #include "cocaine/rpc/session.hpp"
 
 #include "cocaine/traits/endpoint.hpp"
@@ -45,9 +44,6 @@
 
 #include <boost/asio/connect.hpp>
 
-#define BOOST_BIND_NO_PLACEHOLDERS
-#include <boost/bind/bind.hpp>
-
 using namespace boost::asio;
 using namespace boost::asio::ip;
 
@@ -56,18 +52,6 @@ using namespace cocaine::io;
 using namespace cocaine::service;
 
 #include "locator/routing.inl"
-
-struct locator_t::request_t {
-    explicit
-    request_t(const std::string uuid_):
-        uuid(uuid_)
-    { }
-
-    io::decoder_t::message_type message;
-
-    // Node UUID.
-    const std::string uuid;
-};
 
 locator_t::locator_t(context_t& context, io_service& asio, const std::string& name, const dynamic_t& root):
     api::service_t(context, asio, name, root),
@@ -120,14 +104,17 @@ locator_t::locator_t(context_t& context, io_service& asio, const std::string& na
 
         m_gateway = m_context.get<api::gateway_t>(gateway_type, m_context, name, gateway_args);
     }
+
+    // Connect service lifecycle signals.
+    context.signals.service.birth.connect(std::bind(&locator_t::handle_life_event, this, _1));
+    context.signals.service.death.connect(std::bind(&locator_t::handle_life_event, this, _1));
+
+    // Connect context lifecycle signals.
+    context.signals.shutdown.connect(std::bind(&locator_t::terminate, this));
 }
 
 locator_t::~locator_t() {
-    for(auto it = m_streams.begin(); it != m_streams.end(); ++it) {
-        it->second.close();
-    }
-
-    m_streams.clear();
+    // Empty.
 }
 
 auto
@@ -155,12 +142,12 @@ public:
 
 private:
     void
-    announce(const result_of<locator::connect>::type& dump) {
+    announce(const connect_result_t& update) {
         COCAINE_LOG_INFO(impl.m_log, "remote node has been updated")(
             "uuid", uuid
         );
 
-        auto diff = impl.m_router->update_remote(uuid, dump);
+        auto diff = impl.m_router->update_remote(uuid, update);
 
         for(auto it = diff.second.begin(); it != diff.second.end(); ++it) {
             impl.m_gateway->cleanup(uuid, it->first);
@@ -186,6 +173,18 @@ locator_t::asio() {
     return m_asio;
 }
 
+struct locator_t::request_t {
+    explicit
+    request_t(const std::string uuid_):
+        uuid(uuid_)
+    { }
+
+    io::decoder_t::message_type message;
+
+    // Node UUID.
+    const std::string uuid;
+};
+
 void
 locator_t::link_node(const std::string& uuid, const std::vector<tcp::endpoint>& endpoints) {
     if(!m_gateway || m_remotes.find(uuid) != m_remotes.end()) {
@@ -206,28 +205,33 @@ locator_t::link_node(const std::string& uuid, const std::vector<tcp::endpoint>& 
 
         std::copy(endpoints.begin(), endpoints.end(), builder);
 
-        COCAINE_LOG_ERROR(m_log, "remote node is unreachable, tried: %s", stream.str())(
+        COCAINE_LOG_ERROR(m_log, "unable to connect to remote node, tried: %s", stream.str())(
             "uuid", uuid
         );
 
         return;
     }
 
-    auto request = std::make_shared<request_t>(uuid);
-
-    auto channel = std::make_unique<io::channel<tcp>>(std::move(socket),
-        std::bind(&locator_t::handle_read, this, std::placeholders::_1, request),
-        std::bind(&locator_t::handle_sent, this, std::placeholders::_1, uuid)
-    );
-
     m_remotes[uuid] = std::make_shared<session_t>(
-        std::move(channel),
+        std::make_unique<io::channel<tcp>>(std::move(socket)),
         std::make_shared<remote_client_t>(*this, uuid)
     );
 
+    // auto connect = std::make_shared<connect_t>(uuid);
+
     // Start the synchronization with a random UUID.
-    m_remotes[uuid]->send(encoded<locator::connect>(1, unique_id_t().string()));
-    m_remotes[uuid]->recv(request->message);
+    // m_remotes[uuid]->push(
+    //     connect->message,
+    //     std::bind(&locator_t::handle_push, this, std::placeholders::_1, connect)
+    // );
+
+    // auto updates = std::make_shared<updates_t>(uuid);
+
+    // Asynchronously wait for the first message.
+    // m_remotes[uuid]->pull(
+    //     updates->message,
+    //     std::bind(&locator_t::handle_pull, this, std::placeholders::_1, updates)
+    // );
 }
 
 void
@@ -260,12 +264,14 @@ locator_t::resolve(const std::string& name) const -> resolve_result_t {
             "service", name
         );
 
-        const std::vector<tcp::endpoint> endpoints = provided.get().endpoints();
-        const basic_dispatch_t& prototype = provided.get().prototype();
+        const actor_t& actor = provided.get();
 
-        if(endpoints.empty()) {
+        if(!actor.is_active()) {
             throw cocaine::error_t("service '%s' is not reachable", name);
         }
+
+        const std::vector<tcp::endpoint> endpoints = actor.endpoints();
+        const basic_dispatch_t& prototype = actor.prototype();
 
         return resolve_result_t(endpoints, prototype.versions(), prototype.protocol());
     }
@@ -281,14 +287,16 @@ auto
 locator_t::connect(const std::string& uuid) -> streamed<connect_result_t> {
     streamed<connect_result_t> stream;
 
-    COCAINE_LOG_INFO(m_log, "connecting remote node into synchronization streams")(
-        "uuid", uuid
-    );
+    auto ptr = m_locals.synchronize();
 
-    if(!m_streams.insert({uuid, stream}).second) {
+    if(!m_cluster || !ptr->streams.insert({uuid, stream}).second) {
         stream.close();
     } else {
-        stream.write(connect_result_t());
+        COCAINE_LOG_INFO(m_log, "connecting remote node synchronization stream")(
+            "uuid", uuid
+        );
+
+        stream.write(ptr->snapshot);
     }
 
     return stream;
@@ -324,35 +332,120 @@ locator_t::refresh(const std::string& name) -> refresh_result_t {
 }
 
 void
-locator_t::handle_read(const boost::system::error_code& ec, const std::shared_ptr<request_t>& request) {
+locator_t::handle_pull(const boost::system::error_code& ec, const std::shared_ptr<request_t>& ptr) {
     if(ec) {
         COCAINE_LOG_ERROR(m_log, "remote node has disconnected: [%d] %s", ec.value(), ec.message())(
-            "uuid", request->uuid
+            "uuid", ptr->uuid
         );
 
-        return drop_node(request->uuid);
+        return drop_node(ptr->uuid);
     }
 
-    auto it = m_remotes.find(request->uuid);
+    auto it = m_remotes.find(ptr->uuid);
 
     BOOST_ASSERT(it != m_remotes.end());
 
     try {
-        it->second->invoke(request->message);
+        it->second->invoke(ptr->message);
     } catch(const std::exception& e) {
-        // Ignore.
+        COCAINE_LOG_ERROR(m_log, "unable to process remote node message: %s", e.what())(
+            "uuid", ptr->uuid
+        );
+
+        return drop_node(ptr->uuid);
     }
 
-    it->second->recv(request->message);
+    // Asynchronously wait for the next message.
+    // m_remotes[uuid]->read(
+    //     ptr->message,
+    //     std::bind(&locator_t::handle_pull, this, std::placeholders::_1, ptr)
+    // );
 }
 
 void
-locator_t::handle_sent(const boost::system::error_code& ec, const std::string& uuid) {
-    if(ec) {
-        COCAINE_LOG_ERROR(m_log, "remote node has disconnected: [%d] %s", ec.value(), ec.message())(
-            "uuid", uuid
+locator_t::handle_push(const boost::system::error_code& ec, const std::string& uuid) {
+    if(!ec) return;
+
+    COCAINE_LOG_ERROR(m_log, "remote node has disconnected: [%d] %s", ec.value(), ec.message())(
+        "uuid", uuid
+    );
+
+    drop_node(uuid);
+}
+
+void
+locator_t::handle_life_event(const actor_t& actor) {
+    auto ptr = m_locals.synchronize();
+
+    if(!m_cluster) {
+        // No cluster means there are no streams.
+        return;
+    }
+
+    auto metadata = resolve_result_t {
+        actor.endpoints(),
+        actor.prototype().versions(),
+        actor.prototype().protocol()
+    };
+
+    if(!ptr->streams.empty()) {
+        COCAINE_LOG_DEBUG(m_log, "synchronizing service state with %d remote nodes", ptr->streams.size())(
+            "service", actor.prototype().name()
         );
 
-        return drop_node(uuid);
+        auto update = connect_result_t {
+            { actor.prototype().name(), metadata }
+        };
+
+        for(auto it = ptr->streams.begin(); it != ptr->streams.end(); ++it) {
+            it->second.write(update);
+        }
     }
+
+    if(actor.is_active()) {
+        ptr->snapshot[actor.prototype().name()] = metadata;
+    } else {
+        ptr->snapshot.erase(actor.prototype().name());
+    }
+}
+
+struct locator_t::cleanup_action_t {
+    void
+    operator()() {
+        // Lock to avoid concurrent local state changes.
+        auto ptr = impl.m_locals.synchronize();
+
+        if(!impl.m_remotes.empty()) {
+            COCAINE_LOG_DEBUG(impl.m_log, "cleaning up %d remote node clients", impl.m_remotes.size());
+
+            // Disconnect all the remote nodes.
+            impl.m_remotes.clear();
+        }
+
+        COCAINE_LOG_DEBUG(impl.m_log, "shutting down the clustering infrastructure");
+
+        // Destroy the clustering stuff.
+        impl.m_gateway.reset();
+        impl.m_cluster.reset();
+    }
+
+    locator_t& impl;
+};
+
+void
+locator_t::terminate() {
+    auto ptr = m_locals.synchronize();
+
+    if(!ptr->streams.empty()) {
+        COCAINE_LOG_DEBUG(m_log, "closing %d remote node synchronization streams", ptr->streams.size());
+
+        for(auto it = ptr->streams.begin(); it != ptr->streams.end(); ++it) {
+            it->second.close();
+        }
+
+        ptr->streams.clear();
+    }
+
+    // Finish off the rest of internal state inside the reactor's event loop.
+    m_asio.post(cleanup_action_t{*this});
 }

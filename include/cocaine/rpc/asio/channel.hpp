@@ -34,14 +34,16 @@ struct channel {
     typedef Protocol protocol_type;
     typedef boost::asio::basic_stream_socket<protocol_type> socket_type;
 
-    template<class ReadHandler, class SentHandler>
-    channel(std::unique_ptr<socket_type> socket_, ReadHandler read_handler, SentHandler sent_handler):
+    explicit
+    channel(std::unique_ptr<socket_type> socket_):
         socket(std::move(socket_)),
-        reader(new readable_stream<protocol_type, decoder_t>(socket, read_handler)),
-        writer(new writable_stream<protocol_type, encoder_t>(socket, sent_handler))
+        reader(new readable_stream<protocol_type, decoder_t>(socket)),
+        writer(new writable_stream<protocol_type, encoder_t>(socket))
     { }
 
    ~channel() {
+        socket->cancel();
+
         try {
             socket->shutdown(socket_type::shutdown_both);
         } catch(const boost::system::system_error& e) {

@@ -37,7 +37,7 @@ class chamber_t {
     const std::shared_ptr<boost::asio::io_service>& asio;
 
     // Keeps reactor alive.
-    const boost::asio::io_service::work idle;
+    std::unique_ptr<const boost::asio::io_service::work> work;
 
     // This thread will run the reactor's event loop until terminated.
     const std::unique_ptr<boost::thread> thread;

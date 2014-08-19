@@ -53,8 +53,12 @@ class actor_t {
     struct connection_t;
 
 public:
-    actor_t(context_t& context, std::shared_ptr<boost::asio::io_service> asio, std::unique_ptr<io::basic_dispatch_t> prototype);
-    actor_t(context_t& context, std::shared_ptr<boost::asio::io_service> asio, std::unique_ptr<api::service_t> service);
+    actor_t(context_t& context, std::shared_ptr<boost::asio::io_service> asio,
+            std::unique_ptr<io::basic_dispatch_t> prototype);
+
+    actor_t(context_t& context, std::shared_ptr<boost::asio::io_service> asio,
+            std::unique_ptr<api::service_t> service);
+
    ~actor_t();
 
     void
@@ -69,6 +73,9 @@ public:
 
     const io::basic_dispatch_t&
     prototype() const;
+
+    bool
+    is_active() const;
 
 private:
     void

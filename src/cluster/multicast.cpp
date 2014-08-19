@@ -143,7 +143,9 @@ multicast_t::multicast_t(context_t& context, interface& locator, const std::stri
 }
 
 multicast_t::~multicast_t() {
-    // Empty.
+    m_expirations.clear();
+    m_timer.cancel();
+    m_socket.cancel();
 }
 
 void
@@ -189,8 +191,10 @@ multicast_t::publish(const boost::system::error_code& ec) {
 
 void
 multicast_t::receive(const boost::system::error_code& ec, size_t rcvd, const std::shared_ptr<packet_t>& ptr) {
-    if(ec) {
-        COCAINE_LOG_ERROR(m_log, "receive(): [%d] %s", ec.value(), ec.message());
+    if(ec == error::operation_aborted) {
+        return;
+    } else if(ec) {
+        COCAINE_LOG_ERROR(m_log, "unexpected error in multicast_t::receive(): [%d] %s", ec.value(), ec.message());
         return;
     }
 

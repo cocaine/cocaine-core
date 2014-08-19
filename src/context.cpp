@@ -482,16 +482,15 @@ context_t::context_t(config_t config_, std::unique_ptr<logging::logger_t> logger
 
 context_t::~context_t() {
     blackhole::scoped_attributes_t guard(
-        *m_logger,
+       *m_logger,
         blackhole::log::attributes_t({logging::keyword::source() = "bootstrap"})
     );
 
-    // COCAINE_LOG_INFO(m_logger, "stopping the synchronization");
-
-    // m_synchronization->shutdown();
-    // m_synchronization.reset();
-
     COCAINE_LOG_INFO(m_logger, "stopping the services");
+
+    // Fire off to alert concerned subscribers about the shutdown. This signal happens before all
+    // the outstanding connections are closed, so services have a change to send their last wishes.
+    signals.shutdown();
 
     // Stop the service from accepting new clients or doing any processing. Pop them from the active
     // service list into this temporary storage, and then destroy them all at once. This is needed
@@ -503,18 +502,20 @@ context_t::~context_t() {
         try {
             actors.push_back(remove(it->first));
         } catch(const cocaine::error_t& e) {
+            // A service might be absent because it has failed to start during the bootstrap.
             continue;
         }
     }
 
-    // There should be no outstanding services left.
+    // There should be no outstanding services left. All the extra services spawned by others, like
+    // app invocation services from the node service, should be dead by now.
     BOOST_ASSERT(m_services->empty());
 
     COCAINE_LOG_INFO(m_logger, "stopping the execution units");
 
     m_pool.clear();
 
-    // Kill the services themselves.
+    // Destroy the service objects.
     actors.clear();
 }
 
@@ -541,15 +542,16 @@ struct match {
 
 void
 context_t::insert(const std::string& name, std::unique_ptr<actor_t> service) {
-    blackhole::scoped_attributes_t guard(
-       *m_logger,
-        blackhole::log::attributes_t({logging::keyword::source() = "bootstrap"})
-    );
+    blackhole::scoped_attributes_t guard(*m_logger, blackhole::log::attributes_t({
+        logging::keyword::source() = "bootstrap"
+    }));
+
+    const actor_t& actor = *service;
 
     {
-        auto locked = m_services.synchronize();
+        auto ptr = m_services.synchronize();
 
-        if(std::count_if(locked->begin(), locked->end(), match{name})) {
+        if(std::count_if(ptr->begin(), ptr->end(), match{name})) {
             throw cocaine::error_t("service '%s' already exists", name);
         }
 
@@ -567,28 +569,26 @@ context_t::insert(const std::string& name, std::unique_ptr<actor_t> service) {
             "service", name
         );
 
-        locked->emplace_back(name, std::move(service));
+        ptr->emplace_back(name, std::move(service));
     }
 
-    // if(m_synchronization) {
-    //     m_synchronization->announce();
-    // }
+    // Fire off the signal to alert concerned subscribers about the service removal event.
+    signals.service.birth(actor);
 }
 
 auto
 context_t::remove(const std::string& name) -> std::unique_ptr<actor_t> {
-    blackhole::scoped_attributes_t guard(
-       *m_logger,
-        blackhole::log::attributes_t({logging::keyword::source() = "bootstrap"})
-    );
+    blackhole::scoped_attributes_t guard(*m_logger, blackhole::log::attributes_t({
+        logging::keyword::source() = "bootstrap"
+    }));
 
     std::unique_ptr<actor_t> service;
 
     {
-        auto locked = m_services.synchronize();
-        auto it = std::find_if(locked->begin(), locked->end(), match{name});
+        auto ptr = m_services.synchronize();
+        auto it = std::find_if(ptr->begin(), ptr->end(), match{name});
 
-        if(it == locked->end()) {
+        if(it == ptr->end()) {
             throw cocaine::error_t("service '%s' doesn't exist", name);
         }
 
@@ -602,22 +602,23 @@ context_t::remove(const std::string& name) -> std::unique_ptr<actor_t> {
             "service", name
         );
 
-        locked->erase(it);
+        ptr->erase(it);
     }
 
-    // if(m_synchronization) {
-    //     m_synchronization->announce();
-    // }
+    const actor_t& actor = *service;
+
+    // Fire off the signal to alert concerned subscribers about the service insertion event.
+    signals.service.death(actor);
 
     return service;
 }
 
 auto
-context_t::locate(const std::string& name) const -> boost::optional<actor_t&> {
-    auto locked = m_services.synchronize();
-    auto it = std::find_if(locked->begin(), locked->end(), match{name});
+context_t::locate(const std::string& name) const -> boost::optional<const actor_t&> {
+    auto ptr = m_services.synchronize();
+    auto it = std::find_if(ptr->begin(), ptr->end(), match{name});
 
-    return boost::optional<actor_t&>(it != locked->end(), *it->second);
+    return boost::optional<const actor_t&>(it != ptr->end(), *it->second);
 }
 
 void
@@ -627,10 +628,9 @@ context_t::attach(const std::shared_ptr<boost::asio::ip::tcp::socket>& ptr, cons
 
 void
 context_t::bootstrap() {
-    blackhole::scoped_attributes_t guard(
-       *m_logger,
-        blackhole::log::attributes_t({logging::keyword::source() = "bootstrap"})
-    );
+    blackhole::scoped_attributes_t guard(*m_logger, blackhole::log::attributes_t({
+        logging::keyword::source() = "bootstrap"
+    }));
 
     COCAINE_LOG_INFO(m_logger, "bootstrapping");
 

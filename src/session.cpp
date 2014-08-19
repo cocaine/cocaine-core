@@ -61,9 +61,9 @@ session_t::invoke(const decoder_t::message_type& message) {
     std::shared_ptr<channel_t> channel;
 
     {
-        auto lock = channels.synchronize();
+        auto ptr = channels.synchronize();
 
-        std::tie(lb, ub) = lock->equal_range(index);
+        std::tie(lb, ub) = ptr->equal_range(index);
 
         if(lb == ub) {
             if(!prototype || index <= max_channel) {
@@ -77,7 +77,7 @@ session_t::invoke(const decoder_t::message_type& message) {
 
             max_channel = index;
 
-            std::tie(lb, std::ignore) = lock->insert({index, std::make_shared<channel_t>(
+            std::tie(lb, std::ignore) = ptr->insert({index, std::make_shared<channel_t>(
                 prototype,
                 std::make_shared<basic_upstream_t>(shared_from_this(), index)
             )});
@@ -110,13 +110,13 @@ session_t::channel_t::invoke(const decoder_t::message_type& message) {
 
 std::shared_ptr<basic_upstream_t>
 session_t::inject(const std::shared_ptr<const basic_dispatch_t>& dispatch) {
-    auto lock = channels.synchronize();
+    auto ptr = channels.synchronize();
 
     const auto index = ++max_channel;
     const auto upstream = std::make_shared<basic_upstream_t>(shared_from_this(), index);
 
     // TODO: Think about skipping dispatch registration in case of fire-and-forget service events.
-    lock->insert({index, std::make_shared<channel_t>(dispatch, upstream)});
+    ptr->insert({index, std::make_shared<channel_t>(dispatch, upstream)});
 
     return upstream;
 }
@@ -127,25 +127,29 @@ session_t::revoke(uint64_t index) {
 }
 
 void
-session_t::recv(decoder_t::message_type& message) {
+session_t::pull(decoder_t::message_type& message) {
     std::lock_guard<std::mutex> guard(mutex);
 
     if(!ptr) return;
 
-    ptr->socket->get_io_service().dispatch(
-        std::bind(&readable_stream<tcp, decoder_t>::read, ptr->reader.get(), std::ref(message))
-    );
+    (void)message;
+
+    // ptr->socket->get_io_service().dispatch(
+    //     std::bind(&readable_stream<tcp, decoder_t>::read, ptr->reader.get(), std::ref(message))
+    // );
 }
 
 void
-session_t::send(const encoder_t::message_type& message) {
+session_t::push(const encoder_t::message_type& message) {
     std::lock_guard<std::mutex> guard(mutex);
 
     if(!ptr) return;
-    
-    ptr->socket->get_io_service().dispatch(
-        std::bind(&writable_stream<tcp, encoder_t>::write, ptr->writer.get(), std::ref(message))
-    );
+
+    (void)message;
+
+    // ptr->socket->get_io_service().dispatch(
+    //     std::bind(&writable_stream<tcp, encoder_t>::write, ptr->writer.get(), std::ref(message))
+    // );
 }
 
 tcp::endpoint
@@ -172,9 +176,9 @@ std::map<uint64_t, std::string>
 session_t::active_channels() const {
     std::map<uint64_t, std::string> result;
 
-    auto lock = channels.synchronize();
+    auto ptr = channels.synchronize();
 
-    for(auto it = lock->begin(); it != lock->end(); ++it) {
+    for(auto it = ptr->begin(); it != ptr->end(); ++it) {
         result[it->first] = it->second->dispatch ? it->second->dispatch->name() : "<unassigned>";
     }
 

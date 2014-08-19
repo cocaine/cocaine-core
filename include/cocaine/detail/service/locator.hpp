@@ -23,16 +23,17 @@
 #define COCAINE_SERVICE_LOCATOR_HPP
 
 #include "cocaine/common.hpp"
+#include "cocaine/locked_ptr.hpp"
 
 #include "cocaine/api/cluster.hpp"
 #include "cocaine/api/service.hpp"
 
 #include "cocaine/idl/locator.hpp"
 #include "cocaine/rpc/dispatch.hpp"
-#include "cocaine/rpc/result_of.hpp"
 
 namespace cocaine {
 
+class actor_t;
 class session_t;
 
 }
@@ -58,12 +59,20 @@ class locator_t:
     typedef result_of<io::locator::connect>::type connect_result_t;
     typedef result_of<io::locator::refresh>::type refresh_result_t;
 
-    // These are remote sessions indexed by uuid. The uuid is required to easily disambiguate between
-    // different runtime instances on the same host.
+    // Remote sessions indexed by uuid. The uuid is required to disambiguate between different
+    // instances on the same host, even if the instance was restarted on the same port.
     std::map<std::string, std::shared_ptr<session_t>> m_remotes;
-    std::map<std::string, streamed<connect_result_t>> m_streams;
 
-    // Remoting.
+    struct locals_t {
+        connect_result_t snapshot;
+
+        // Outgoing synchronization streams.
+        std::map<std::string, streamed<connect_result_t>> streams;
+    };
+
+    synchronized<locals_t> m_locals;
+
+    // Clustering.
     std::unique_ptr<api::gateway_t> m_gateway;
     std::unique_ptr<api::cluster_t> m_cluster;
 
@@ -71,6 +80,9 @@ class locator_t:
     std::unique_ptr<router_t> m_router;
 
     struct request_t;
+
+    // Used to clean up non-synchronized internal state inside the reactor's event loop.
+    struct cleanup_action_t;
 
 public:
     locator_t(context_t& context, boost::asio::io_service& asio, const std::string& name, const dynamic_t& args);
@@ -109,10 +121,18 @@ private:
     // Channel I/O
 
     void
-    handle_read(const boost::system::error_code& ec, const std::shared_ptr<request_t>& request);
+    handle_pull(const boost::system::error_code& ec, const std::shared_ptr<request_t>& ptr);
 
     void
-    handle_sent(const boost::system::error_code& ec, const std::string& uuid);
+    handle_push(const boost::system::error_code& ec, const std::string& uuid);
+
+    // Context signals
+
+    void
+    handle_life_event(const actor_t& actor);
+
+    void
+    terminate();
 };
 
 }} // namespace cocaine::service
