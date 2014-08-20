@@ -49,6 +49,7 @@ public:
 
 session_t::session_t(std::unique_ptr<channel<tcp>> ptr_, const std::shared_ptr<const basic_dispatch_t>& prototype_):
     ptr(std::move(ptr_)),
+    endpoint(ptr->remote_endpoint()),
     prototype(prototype_),
     max_channel(0)
 { }
@@ -127,40 +128,110 @@ session_t::revoke(uint64_t index) {
 }
 
 void
-session_t::pull(decoder_t::message_type& message) {
+session_t::detach() {
+    {
+        std::lock_guard<std::mutex> guard(mutex);
+        ptr.reset();
+    }
+
+    channels->clear();
+}
+
+// I/O
+
+class session_t::pull_action_t:
+    public std::enable_shared_from_this<pull_action_t>
+{
+    session_t* session;
+    decoder_t::message_type message;
+
+public:
+    pull_action_t(session_t* session_):
+        session(session_)
+    { }
+
+    void
+    exercise() {
+        session->ptr->reader->read(std::ref(message),
+            std::bind(&pull_action_t::finalize, shared_from_this(), std::placeholders::_1)
+        );
+    }
+
+    void
+    finalize(const boost::system::error_code& ec) {
+        if(ec) {
+            if(ec != boost::asio::error::operation_aborted) {
+                session->signals.failure(ec);
+            }
+
+            return;
+        }
+
+        try {
+            session->invoke(message);
+        } catch(const std::exception& e) {
+            // Die horribly.
+            return session->signals.failure(boost::system::error_code());
+        }
+
+        exercise();
+    }
+};
+
+class session_t::push_action_t:
+    public enable_shared_from_this<push_action_t>
+{
+    session_t* session;
+    encoder_t::message_type message;
+
+public:
+    push_action_t(session_t* session_, encoder_t::message_type&& message):
+        session(session_),
+        message(std::move(message))
+    { }
+
+    void
+    exercise() {
+        session->ptr->writer->write(std::ref(message),
+            std::bind(&push_action_t::finalize, shared_from_this(), std::placeholders::_1)
+        );
+    }
+
+    void
+    finalize(const boost::system::error_code& ec) {
+        if(ec && ec != boost::asio::error::operation_aborted) {
+            session->signals.failure(ec);
+        }
+    }
+};
+
+void
+session_t::pull() {
     std::lock_guard<std::mutex> guard(mutex);
 
     if(!ptr) return;
 
-    (void)message;
-
-    // ptr->socket->get_io_service().dispatch(
-    //     std::bind(&readable_stream<tcp, decoder_t>::read, ptr->reader.get(), std::ref(message))
-    // );
+    ptr->socket->get_io_service().dispatch(
+        // Use dispatch() instead of a direct call for thread safety.
+        std::bind(&pull_action_t::exercise, std::make_shared<pull_action_t>(this)
+    ));
 }
 
 void
-session_t::push(const encoder_t::message_type& message) {
+session_t::push(encoder_t::message_type&& message) {
     std::lock_guard<std::mutex> guard(mutex);
 
     if(!ptr) return;
 
-    (void)message;
-
-    // ptr->socket->get_io_service().dispatch(
-    //     std::bind(&writable_stream<tcp, encoder_t>::write, ptr->writer.get(), std::ref(message))
-    // );
+    ptr->socket->get_io_service().dispatch(
+        // Use dispatch() instead of a direct call for thread safety.
+        std::bind(&push_action_t::exercise, std::make_shared<push_action_t>(this, std::move(message))
+    ));
 }
 
 tcp::endpoint
 session_t::remote_endpoint() const {
-    std::lock_guard<std::mutex> guard(mutex);
-
-    if(ptr) {
-        return ptr->socket->remote_endpoint();
-    } else {
-        return tcp::endpoint();
-    }
+    return endpoint;
 }
 
 std::string
@@ -183,16 +254,4 @@ session_t::active_channels() const {
     }
 
     return result;
-}
-
-void
-session_t::detach() {
-    std::lock_guard<std::mutex> guard(mutex);
-
-    // NOTE: This invalidates and closes the internal connection pointer and destroys the protocol
-    // dispatches, but the session itself might still be accessible via upstreams in other threads.
-    // And that's okay, since it has no resources associated with it anymore.
-
-    channels->clear();
-    ptr.reset();
 }

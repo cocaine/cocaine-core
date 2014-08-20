@@ -60,17 +60,11 @@ execution_unit_t::attach(const std::shared_ptr<tcp::socket>& ptr, const std::sha
     m_asio->post(std::bind(&execution_unit_t::attach_impl, this, ptr, dispatch));
 }
 
-struct execution_unit_t::request_t {
-    explicit
-    request_t(int fd_):
-        fd(fd_)
-    { }
-
-    io::decoder_t::message_type message;
-
-    // Local endpoint file descriptor.
-    const int fd;
-};
+void
+execution_unit_t::detach(int fd) {
+    m_sessions[fd]->detach();
+    m_sessions.erase(fd);
+}
 
 void
 execution_unit_t::attach_impl(const std::shared_ptr<tcp::socket>& ptr, const std::shared_ptr<const io::basic_dispatch_t>& dispatch) {
@@ -86,83 +80,28 @@ execution_unit_t::attach_impl(const std::shared_ptr<tcp::socket>& ptr, const std
         fd
     ));
 
-    // Create the client sessions.
+    using namespace std::placeholders;
+
+    // Create the client session, transferring socket ownership.
     m_sessions[fd] = std::make_shared<session_t>(std::move(channel), dispatch);
 
-    // Connect the signals.
-    m_sessions[fd]->signals.collect.connect(std::bind(&execution_unit_t::detach, this, fd));
+    // Connect the client session signals.
+    m_sessions[fd]->signals.failure.connect(std::bind(&execution_unit_t::signal_impl, this, _1, fd));
 
-    // Create the internal message container.
-    auto request = std::make_shared<request_t>(fd);
-
-    // Asynchronously wait for the first message.
-    // m_sessions[fd]->pull(
-    //     ptr->message,
-    //     std::bind(&execution_unit_t::handle_pull, this, std::placeholders::_1, ptr)
-    // );
+    // Start the message dispatching.
+    m_sessions[fd]->pull();
 }
 
 void
-execution_unit_t::detach(int fd) {
-    m_sessions.erase(fd);
-}
-
-void
-execution_unit_t::handle_pull(const boost::system::error_code& ec, const std::shared_ptr<request_t>& ptr) {
-    auto it = m_sessions.find(ptr->fd);
-
-    BOOST_ASSERT(it != m_sessions.end());
-
-    scoped_attributes_t attributes(*m_log, {
-        attribute::make("endpoint", boost::lexical_cast<std::string>(it->second->remote_endpoint())),
-        attribute::make("service",  it->second->name())
-    });
-
-    if(ec) {
-        if(ec == error::operation_aborted) {
-            return;
-        }
-
-        if(ec != error::eof) {
-            COCAINE_LOG_ERROR(m_log, "client has disconnected: [%d] %s", ec.value(), ec.message());
-        } else {
-            COCAINE_LOG_DEBUG(m_log, "client has disconnected");
-        }
-
-        return detach(ptr->fd);
-    }
-
-    try {
-        COCAINE_LOG_DEBUG(m_log, "client calling service slot %d", ptr->message.type());
-        it->second->invoke(ptr->message);
-    } catch(const std::exception& e) {
-        COCAINE_LOG_ERROR(m_log, "unable to process client message: %s", e.what());
-        return detach(ptr->fd);
-    }
-
-    // Asynchronously wait for the next message.
-    // m_sessions[ptr->fd]->pull(
-    //     ptr->message,
-    //     std::bind(&execution_unit_t::handle_pull, this, std::placeholders::_1, ptr)
-    // );
-}
-
-void
-execution_unit_t::handle_push(const boost::system::error_code& ec, int fd) {
-    if(!ec) return;
-
+execution_unit_t::signal_impl(const boost::system::error_code& ec, int fd) {
     auto it = m_sessions.find(fd);
 
-    BOOST_ASSERT(it != m_sessions.end());
+    BOOST_ASSERT(ec && it != m_sessions.end());
 
     scoped_attributes_t attributes(*m_log, {
         attribute::make("endpoint", boost::lexical_cast<std::string>(it->second->remote_endpoint())),
-        attribute::make("service",  it->second->name())
+        attribute::make("service", it->second->name())
     });
-
-    if(ec == error::operation_aborted) {
-        return;
-    }
 
     if(ec != error::eof) {
         COCAINE_LOG_ERROR(m_log, "client has disconnected: [%d] %s", ec.value(), ec.message());

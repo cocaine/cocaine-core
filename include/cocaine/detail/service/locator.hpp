@@ -55,6 +55,9 @@ class locator_t:
     // Cluster interconnections.
     boost::asio::io_service& m_asio;
 
+    // Node UUID.
+    const std::string m_uuid;
+
     typedef result_of<io::locator::resolve>::type resolve_result_t;
     typedef result_of<io::locator::connect>::type connect_result_t;
     typedef result_of<io::locator::refresh>::type refresh_result_t;
@@ -78,8 +81,6 @@ class locator_t:
 
     // Used to resolve service names against service groups based on weights and other metrics.
     std::unique_ptr<router_t> m_router;
-
-    struct request_t;
 
     // Used to clean up non-synchronized internal state inside the reactor's event loop.
     struct cleanup_action_t;
@@ -108,6 +109,10 @@ public:
     void
     drop_node(const std::string& uuid);
 
+    virtual
+    std::string
+    uuid() const;
+
 private:
     auto
     resolve(const std::string& name) const -> resolve_result_t;
@@ -118,13 +123,10 @@ private:
     auto
     refresh(const std::string& name) -> refresh_result_t;
 
-    // Channel I/O
+    // Session I/O
 
     void
-    handle_pull(const boost::system::error_code& ec, const std::shared_ptr<request_t>& ptr);
-
-    void
-    handle_push(const boost::system::error_code& ec, const std::string& uuid);
+    handle(const boost::system::error_code& ec, const std::string& uuid);
 
     // Context signals
 

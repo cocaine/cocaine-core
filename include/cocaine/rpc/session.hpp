@@ -46,9 +46,10 @@ class session_t:
     // NOTE: The underlying connection and session mutex. Upstreams use this mutex to synchronize
     // their state when sending messages, however it does not seem to be under contention.
     std::unique_ptr<io::channel<boost::asio::ip::tcp>> ptr;
+    std::mutex mutex;
 
-    // Mutable to allow remote_endpoint() to be constant.
-    mutable std::mutex mutex;
+    // Keep the remote endpoint in case the socket is closed abruptly and we need to report it.
+    const boost::asio::ip::tcp::endpoint endpoint;
 
     // Initial dispatch.
     const std::shared_ptr<const io::basic_dispatch_t> prototype;
@@ -61,16 +62,19 @@ class session_t:
     // Virtual channels. Separate synchronization to decouple invocation and messaging.
     synchronized<channel_map_t> channels;
 
+    class pull_action_t;
+    class push_action_t;
+
 public:
     struct {
-        boost::signals2::signal<void()> collect;
+        boost::signals2::signal<void(const boost::system::error_code&)> failure;
     } signals;
 
 public:
     session_t(std::unique_ptr<io::channel<boost::asio::ip::tcp>> ptr,
               const std::shared_ptr<const io::basic_dispatch_t>& prototype);
 
-    // Channels
+    // Channel operations
 
     void
     invoke(const io::decoder_t::message_type& message);
@@ -84,10 +88,18 @@ public:
     // I/O
 
     void
-    pull(io::decoder_t::message_type& message);
+    pull();
 
     void
-    push(const io::encoder_t::message_type& message);
+    push(io::encoder_t::message_type&& message);
+
+    // NOTE: Detaching a session destroys the connection but not necessarily the session itself, as
+    // it might be still in use by shared upstreams even in other threads. In other words, this does
+    // not guarantee that the session will be actually deleted, but it's fine, since the connection
+    // is closed.
+
+    void
+    detach();
 
     // Information
 
@@ -99,14 +111,6 @@ public:
 
     auto
     active_channels() const -> std::map<uint64_t, std::string>;
-
-    // NOTE: Detaching a session destroys the connection but not necessarily the session itself, as
-    // it might be still in use by shared upstreams even in other threads. In other words, this does
-    // not guarantee that the session will be actually deleted, but it's fine, since the connection
-    // is closed.
-
-    void
-    detach();
 };
 
 } // namespace cocaine

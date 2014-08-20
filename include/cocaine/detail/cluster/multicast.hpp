@@ -46,8 +46,6 @@ class multicast_t:
     interface& m_locator;
 
     const std::unique_ptr<logging::log_t> m_log;
-    const std::string m_uuid;
-
     const multicast_config_t m_config;
 
     boost::asio::ip::udp::socket m_socket;

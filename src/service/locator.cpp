@@ -42,7 +42,11 @@
 #include "cocaine/traits/tuple.hpp"
 #include "cocaine/traits/vector.hpp"
 
+#include <blackhole/scoped_attributes.hpp>
+
 #include <boost/asio/connect.hpp>
+
+using namespace blackhole;
 
 using namespace boost::asio;
 using namespace boost::asio::ip;
@@ -59,6 +63,7 @@ locator_t::locator_t(context_t& context, io_service& asio, const std::string& na
     m_context(context),
     m_log(context.log(name)),
     m_asio(asio),
+    m_uuid(unique_id_t().string()),
     m_router(new router_t(*m_log.get()))
 {
     using namespace std::placeholders;
@@ -173,18 +178,6 @@ locator_t::asio() {
     return m_asio;
 }
 
-struct locator_t::request_t {
-    explicit
-    request_t(const std::string uuid_):
-        uuid(uuid_)
-    { }
-
-    io::decoder_t::message_type message;
-
-    // Node UUID.
-    const std::string uuid;
-};
-
 void
 locator_t::link_node(const std::string& uuid, const std::vector<tcp::endpoint>& endpoints) {
     if(!m_gateway || m_remotes.find(uuid) != m_remotes.end()) {
@@ -214,24 +207,18 @@ locator_t::link_node(const std::string& uuid, const std::vector<tcp::endpoint>& 
 
     m_remotes[uuid] = std::make_shared<session_t>(
         std::make_unique<io::channel<tcp>>(std::move(socket)),
-        std::make_shared<remote_client_t>(*this, uuid)
+        nullptr
     );
 
-    // auto connect = std::make_shared<connect_t>(uuid);
+    using namespace std::placeholders;
 
-    // Start the synchronization with a random UUID.
-    // m_remotes[uuid]->push(
-    //     connect->message,
-    //     std::bind(&locator_t::handle_push, this, std::placeholders::_1, connect)
-    // );
+    m_remotes[uuid]->signals.failure.connect(std::bind(&locator_t::handle, this, _1, uuid));
 
-    // auto updates = std::make_shared<updates_t>(uuid);
+    m_remotes[uuid]->inject(
+        std::make_shared<remote_client_t>(*this, uuid)
+    )->send<locator::connect>(m_uuid);
 
-    // Asynchronously wait for the first message.
-    // m_remotes[uuid]->pull(
-    //     updates->message,
-    //     std::bind(&locator_t::handle_pull, this, std::placeholders::_1, updates)
-    // );
+    m_remotes[uuid]->pull();
 }
 
 void
@@ -252,6 +239,11 @@ locator_t::drop_node(const std::string& uuid) {
 
     m_remotes[uuid]->detach();
     m_remotes.erase(uuid);
+}
+
+std::string
+locator_t::uuid() const {
+    return m_uuid;
 }
 
 auto
@@ -332,43 +324,18 @@ locator_t::refresh(const std::string& name) -> refresh_result_t {
 }
 
 void
-locator_t::handle_pull(const boost::system::error_code& ec, const std::shared_ptr<request_t>& ptr) {
-    if(ec) {
-        COCAINE_LOG_ERROR(m_log, "remote node has disconnected: [%d] %s", ec.value(), ec.message())(
-            "uuid", ptr->uuid
-        );
+locator_t::handle(const boost::system::error_code& ec, const std::string& uuid) {
+    if(!ec || ec == boost::asio::error::operation_aborted) return;
 
-        return drop_node(ptr->uuid);
+    scoped_attributes_t attributes(*m_log, {
+        attribute::make("uuid", uuid)
+    });
+
+    if(ec != boost::asio::error::eof) {
+        COCAINE_LOG_ERROR(m_log, "remote node has disconnected: [%d] %s", ec.value(), ec.message());
+    } else {
+        COCAINE_LOG_DEBUG(m_log, "remote node has disconnected");
     }
-
-    auto it = m_remotes.find(ptr->uuid);
-
-    BOOST_ASSERT(it != m_remotes.end());
-
-    try {
-        it->second->invoke(ptr->message);
-    } catch(const std::exception& e) {
-        COCAINE_LOG_ERROR(m_log, "unable to process remote node message: %s", e.what())(
-            "uuid", ptr->uuid
-        );
-
-        return drop_node(ptr->uuid);
-    }
-
-    // Asynchronously wait for the next message.
-    // m_remotes[uuid]->read(
-    //     ptr->message,
-    //     std::bind(&locator_t::handle_pull, this, std::placeholders::_1, ptr)
-    // );
-}
-
-void
-locator_t::handle_push(const boost::system::error_code& ec, const std::string& uuid) {
-    if(!ec) return;
-
-    COCAINE_LOG_ERROR(m_log, "remote node has disconnected: [%d] %s", ec.value(), ec.message())(
-        "uuid", uuid
-    );
 
     drop_node(uuid);
 }

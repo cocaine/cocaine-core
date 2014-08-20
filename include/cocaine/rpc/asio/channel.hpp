@@ -42,15 +42,21 @@ struct channel {
     { }
 
    ~channel() {
-        socket->cancel();
-
         try {
             socket->shutdown(socket_type::shutdown_both);
+            socket->close();
         } catch(const boost::system::system_error& e) {
-            // Might be already disconnected by the remote peer.
+            // Might be already disconnected by the remote peer, so ignore all errors.
         }
+    }
 
-        socket->close();
+    auto
+    remote_endpoint() const -> typename protocol_type::endpoint {
+        try {
+            return socket->remote_endpoint();
+        } catch(const boost::system::system_error& e) {
+            return typename protocol_type::endpoint();
+        }
     }
 
     // The underlying shared socket object.

@@ -43,6 +43,10 @@ struct cluster_t {
         virtual
         void
         drop_node(const std::string& uuid) = 0;
+
+        virtual
+        std::string
+        uuid() const = 0;
     };
 
     virtual

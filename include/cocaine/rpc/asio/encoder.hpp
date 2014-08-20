@@ -32,19 +32,55 @@ struct encoder_t;
 
 namespace aux {
 
+struct encoded_buffers_t {
+    friend struct encoded_message_t;
+
+    static const size_t kInitialBufferSize = 4096;
+
+    encoded_buffers_t():
+        offset(0)
+    {
+        vector.resize(kInitialBufferSize);
+    }
+
+    void
+    write(const char* data, size_t size) {
+        while(size > vector.size() - offset) {
+            vector.resize(vector.size() * 2);
+        }
+
+        std::memcpy(vector.data() + offset, data, size);
+
+        offset += size;
+    }
+
+    // Movable
+
+    encoded_buffers_t(encoded_buffers_t&&) = default;
+
+    encoded_buffers_t&
+    operator=(encoded_buffers_t&&) = default;
+
+    COCAINE_DECLARE_NONCOPYABLE(encoded_buffers_t)
+
+private:
+    std::vector<char> vector;
+    std::vector<char>::difference_type offset;
+};
+
 struct encoded_message_t {
     const char*
     data() const {
-        return buffer.data();
+        return buffer.vector.data();
     }
 
     size_t
     size() const {
-        return buffer.size();
+        return buffer.offset;
     }
 
 protected:
-    msgpack::sbuffer buffer;
+    encoded_buffers_t buffer;
 };
 
 } // namespace aux
@@ -57,7 +93,7 @@ struct encoded:
     encoded(uint64_t span, Args&&... args) {
         typedef event_traits<Event> traits;
 
-        msgpack::packer<msgpack::sbuffer> packer(buffer);
+        msgpack::packer<aux::encoded_buffers_t> packer(buffer);
 
         packer.pack_array(3);
 

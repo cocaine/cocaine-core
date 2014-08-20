@@ -25,7 +25,6 @@
 #include "cocaine/memory.hpp"
 
 #include "cocaine/detail/actor.hpp"
-#include "cocaine/detail/unique_id.hpp"
 
 #include "cocaine/traits/endpoint.hpp"
 #include "cocaine/traits/tuple.hpp"
@@ -99,7 +98,6 @@ multicast_t::multicast_t(context_t& context, interface& locator, const std::stri
     m_context(context),
     m_locator(locator),
     m_log(context.log(name)),
-    m_uuid(unique_id_t().string()),
     m_config(args.to<multicast_config_t>()),
     m_socket(locator.asio()),
     m_timer(locator.asio())
@@ -127,7 +125,7 @@ multicast_t::multicast_t(context_t& context, interface& locator, const std::stri
     m_socket.set_option(multicast::hops(args.as_object().at("hops", 1u).as_uint()));
 
     COCAINE_LOG_INFO(m_log, "joining multicast group '%s'", m_config.endpoint)(
-        "uuid", m_uuid
+        "uuid", m_locator.uuid()
     );
 
     m_socket.set_option(multicast::join_group(m_config.endpoint.address()));
@@ -165,14 +163,14 @@ multicast_t::publish(const boost::system::error_code& ec) {
 
     if(!endpoints.empty()) {
         COCAINE_LOG_DEBUG(m_log, "announcing %d local endpoint(s)", endpoints.size())(
-            "uuid", m_uuid
+            "uuid", m_locator.uuid()
         );
 
         msgpack::sbuffer target;
         msgpack::packer<msgpack::sbuffer> packer(target);
 
         io::type_traits<packet_t::tuple_type>::pack(packer, std::make_tuple(
-            m_uuid,
+            m_locator.uuid(),
             endpoints
         ));
 
@@ -217,7 +215,7 @@ multicast_t::receive(const boost::system::error_code& ec, size_t rcvd, const std
         return;
     }
 
-    if(uuid != m_uuid) {
+    if(uuid != m_locator.uuid()) {
         COCAINE_LOG_DEBUG(m_log, "received %d remote endpoint(s) from %s", endpoints.size(), ptr->origin)(
             "uuid", uuid
         );

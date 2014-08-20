@@ -44,8 +44,6 @@ class execution_unit_t {
     std::shared_ptr<boost::asio::io_service> m_asio;
     std::unique_ptr<io::chamber_t> m_chamber;
 
-    struct request_t;
-
 public:
     explicit
     execution_unit_t(context_t& context);
@@ -56,21 +54,16 @@ public:
     attach(const std::shared_ptr<boost::asio::ip::tcp::socket>& ptr,
            const std::shared_ptr<const io::basic_dispatch_t>& dispatch);
 
+    void
+    detach(int fd);
+
 private:
     void
     attach_impl(const std::shared_ptr<boost::asio::ip::tcp::socket>& ptr,
                 const std::shared_ptr<const io::basic_dispatch_t>& dispatch);
 
     void
-    detach(int fd);
-
-    // Channel I/O
-
-    void
-    handle_pull(const boost::system::error_code& ec, const std::shared_ptr<request_t>& ptr);
-
-    void
-    handle_push(const boost::system::error_code& ec, int fd);
+    signal_impl(const boost::system::error_code& ec, int fd);
 };
 
 } // namespace cocaine
