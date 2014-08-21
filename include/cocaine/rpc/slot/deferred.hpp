@@ -110,17 +110,21 @@ struct deferred {
     { }
 
     template<class U>
-    typename std::enable_if<std::is_convertible<typename pristine<U>::type, T>::value>::type
+    typename std::enable_if<
+        std::is_convertible<typename pristine<U>::type, T>::value,
+        deferred&
+    >::type
     write(U&& value) {
         auto ptr = (*queue).synchronize();
-
         ptr->template append<typename protocol::chunk>(std::forward<U>(value));
         ptr->template append<typename protocol::choke>();
+        return *this;
     }
 
-    void
+    deferred&
     abort(int code, const std::string& reason) {
         (*queue)->template append<typename protocol::error>(code, reason);
+        return *this;
     }
 
 private:
@@ -140,14 +144,16 @@ struct deferred<void> {
         queue(std::make_shared<synchronized<queue_type>>())
     { }
 
-    void
+    deferred&
     abort(int code, const std::string& reason) {
         (*queue)->append<protocol::error>(code, reason);
+        return *this;
     }
 
-    void
+    deferred&
     close() {
         (*queue)->append<protocol::choke>();
+        return *this;
     }
 
 private:

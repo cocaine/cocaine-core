@@ -288,19 +288,26 @@ auto
 locator_t::connect(const std::string& uuid) -> streamed<connect_result_t> {
     streamed<connect_result_t> stream;
 
-    auto ptr = m_locals.synchronize();
-
-    if(!m_cluster || !ptr->streams.insert({uuid, stream}).second) {
-        stream.close();
-    } else {
-        COCAINE_LOG_INFO(m_log, "connecting remote node synchronization stream")(
-            "uuid", uuid
-        );
-
-        stream.write(ptr->snapshot);
+    if(!m_cluster) {
+        // No cluster means there are no streams.
+        return stream.close();
     }
 
-    return stream;
+    scoped_attributes_t attributes(*m_log, {
+        attribute::make("uuid", uuid)
+    });
+
+    auto ptr = m_locals.synchronize();
+
+    if(ptr->streams.erase(uuid)) {
+        COCAINE_LOG_WARNING(m_log, "replacing stale synchronization stream for remote node");
+    } else {
+        COCAINE_LOG_INFO(m_log, "creating synchronization stream for remote node");
+    }
+
+    ptr->streams.insert({uuid, stream});
+
+    return stream.write(ptr->snapshot);
 }
 
 auto
@@ -351,12 +358,12 @@ locator_t::handle(const boost::system::error_code& ec, const std::string& uuid) 
 
 void
 locator_t::handle_life_event(const actor_t& actor) {
-    auto ptr = m_locals.synchronize();
-
     if(!m_cluster) {
         // No cluster means there are no streams.
         return;
     }
+
+    auto ptr = m_locals.synchronize();
 
     auto metadata = resolve_result_t {
         actor.endpoints(),
@@ -388,9 +395,6 @@ locator_t::handle_life_event(const actor_t& actor) {
 struct locator_t::cleanup_action_t {
     void
     operator()() {
-        // Lock to avoid concurrent local state changes.
-        auto ptr = impl->m_locals.synchronize();
-
         if(!impl->m_remotes.empty()) {
             COCAINE_LOG_DEBUG(impl->m_log, "cleaning up %d remote node clients", impl->m_remotes.size());
 
