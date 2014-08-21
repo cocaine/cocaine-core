@@ -122,8 +122,10 @@ struct blocking_slot<Event, terminal_slot_tag>:
     operator()(tuple_type&& args, upstream_type&& /* upstream */) {
         try {
             this->call(args);
+        } catch(const std::system_error& e) {
+            throw cocaine::error_t("error while calling terminal slot - [%d] %s", e.code().value(), e.code().message());
         } catch(const std::exception& e) {
-            throw cocaine::error_t("error while calling a terminal slot - %s", e.what());
+            throw cocaine::error_t("error while calling terminal slot - %s", e.what());
         }
 
         // Return a corresponding protocol dispatch.

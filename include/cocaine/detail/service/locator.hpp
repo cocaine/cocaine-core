@@ -91,6 +91,8 @@ public:
     virtual
    ~locator_t();
 
+    // Service API
+
     virtual
     auto
     prototype() const -> const io::basic_dispatch_t&;

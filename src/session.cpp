@@ -150,6 +150,8 @@ public:
         session(session_)
     { }
 
+    // TODO: Locking.
+
     void
     exercise() {
         if(!session->ptr) return;
@@ -171,7 +173,7 @@ public:
 
         try {
             session->invoke(message);
-        } catch(const std::exception& e) {
+        } catch(const cocaine::error_t& e) {
             // TODO: Die horribly.
             session->signals.failure(boost::system::error_code());
             return;
@@ -192,6 +194,8 @@ public:
         session(session_),
         message(std::move(message))
     { }
+
+    // TODO: Locking.
 
     void
     exercise() {

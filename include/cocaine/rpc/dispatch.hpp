@@ -265,6 +265,8 @@ dispatch<Tag>::invoke(int id, const Visitor& visitor) const {
         // This happens only when the underlying slot has miserably failed to manage its exceptions.
         // In such case, the client is disconnected to prevent any further damage.
         throw cocaine::error_t("unable to invoke type %d slot - %s", id, e.what());
+    } catch(...) {
+        throw cocaine::error_t("unable to invoke type %d slot", id);
     }
 }
 

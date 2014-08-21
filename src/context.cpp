@@ -294,7 +294,7 @@ config_t::config_t(const std::string& source) {
         }
     }
 
-    const dynamic_t root(configuration_constructor.Result());
+    const auto root = configuration_constructor.Result();
 
     // Version validation
 
@@ -302,8 +302,8 @@ config_t::config_t(const std::string& source) {
         throw cocaine::error_t("the configuration file version is invalid");
     }
 
-    const auto& path_config = root.as_object().at("paths", dynamic_t::object_t()).as_object();
-    const auto& network_config = root.as_object().at("network", dynamic_t::object_t()).as_object();
+    const auto path_config = root.as_object().at("paths", dynamic_t::object_t()).as_object();
+    const auto network_config = root.as_object().at("network", dynamic_t::object_t()).as_object();
 
     // Path configuration
 

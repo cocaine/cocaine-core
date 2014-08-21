@@ -35,6 +35,8 @@ struct buffer_sequence_t {
     buffer_sequence_t(Iterator begin, Iterator end, size_t offset):
         m_size(0)
     {
+        if(begin == end) return;
+
         for(auto it = begin; it != end && m_size != kMaximumBuffers; ++it) {
             m_buffers[m_size++] = *it;
         }

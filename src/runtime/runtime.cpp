@@ -265,7 +265,7 @@ main(int argc, char* argv[]) {
 
     try {
         context.reset(new context_t(*config, "core"));
-    } catch(const std::exception& e) {
+    } catch(const cocaine::error_t& e) {
         std::cerr << cocaine::format("ERROR: unable to initialize the context - %s.", e.what()) << std::endl;
         return EXIT_FAILURE;
     }

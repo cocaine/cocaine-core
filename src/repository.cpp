@@ -145,7 +145,7 @@ repository_t::open(const std::string& target) {
         } catch(const std::exception& e) {
             throw repository_error_t("unable to initialize '%s' - %s", target, e.what());
         } catch(...) {
-            throw repository_error_t("unable to initialize '%s' - unexpected exception", target);
+            throw repository_error_t("unable to initialize '%s'", target);
         }
     } else {
         throw repository_error_t("unable to initialize '%s' - initialize() is missing", target);
