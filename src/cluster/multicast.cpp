@@ -141,9 +141,14 @@ multicast_t::multicast_t(context_t& context, interface& locator, const std::stri
 }
 
 multicast_t::~multicast_t() {
+    for(auto it = m_expirations.begin(); it != m_expirations.end(); ++it) {
+        it->second->cancel();
+    }
+
     m_expirations.clear();
+
     m_timer.cancel();
-    m_socket.cancel();
+    m_socket.close();
 }
 
 void

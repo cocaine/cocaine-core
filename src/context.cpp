@@ -666,7 +666,7 @@ context_t::bootstrap() {
                 it->second.type,
                 *this,
                 *asio,
-                cocaine::format("service/%s", it->first),
+                it->first,
                 it->second.args
             )));
         } catch(const std::exception& e) {

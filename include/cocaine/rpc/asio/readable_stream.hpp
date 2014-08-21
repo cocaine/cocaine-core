@@ -99,8 +99,11 @@ private:
     void
     fill(message_type& message, handler_type handler, const boost::system::error_code& ec, size_t bytes_read) {
         if(ec) {
-            m_channel->get_io_service().post(std::bind(handler, ec));
-            return;
+            if(ec == boost::asio::error::operation_aborted) {
+                return;
+            }
+
+            return m_channel->get_io_service().post(std::bind(handler, ec));
         }
 
         m_rd_offset += bytes_read;

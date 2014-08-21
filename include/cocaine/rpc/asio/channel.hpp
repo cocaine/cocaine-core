@@ -39,7 +39,9 @@ struct channel {
         socket(std::move(socket_)),
         reader(new readable_stream<protocol_type, decoder_t>(socket)),
         writer(new writable_stream<protocol_type, encoder_t>(socket))
-    { }
+    {
+        socket->non_blocking(true);
+    }
 
    ~channel() {
         try {

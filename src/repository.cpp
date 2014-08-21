@@ -78,7 +78,7 @@ repository_t::load(const std::string& path) {
     const auto status = fs::status(path);
 
     if(!fs::exists(status) || !fs::is_directory(status)) {
-        COCAINE_LOG_INFO(m_log, "unable to load plugins: path '%s' is not valid", path);
+        COCAINE_LOG_ERROR(m_log, "unable to load plugins: path '%s' is not valid", path);
         return;
     }
 

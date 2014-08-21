@@ -79,7 +79,7 @@ actor_t::run(std::vector<tcp::endpoint> endpoints) {
     BOOST_ASSERT(!m_chamber);
 
     for(auto it = endpoints.begin(); it != endpoints.end(); ++it) {
-        COCAINE_LOG_DEBUG(m_log, "exposing service on %s", *it)(
+        COCAINE_LOG_DEBUG(m_log, "exposing service on [%s]", it->address())(
             "service", m_prototype->name()
         );
 
@@ -100,7 +100,7 @@ actor_t::terminate() {
     BOOST_ASSERT(m_chamber);
 
     for(auto it = m_connectors.begin(); it != m_connectors.end(); ++it) {
-        it->cancel();
+        it->close();
     }
 
     m_connectors.clear();
@@ -141,7 +141,15 @@ actor_t::is_active() const {
 
 void
 actor_t::on_accept(const boost::system::error_code& ec, const std::shared_ptr<connection_t>& ptr) {
-    if(!ec) {
+    if(ec) {
+        if(ec == error::operation_aborted) {
+            return;
+        }
+
+        COCAINE_LOG_ERROR(m_log, "unable to accept a new client connection: %s", ec)(
+            "service", m_prototype->name()
+        );
+    } else {
         COCAINE_LOG_DEBUG(m_log, "accepted a new client connection")(
             "endpoint", ptr->origin,
             "service", m_prototype->name()
@@ -150,14 +158,6 @@ actor_t::on_accept(const boost::system::error_code& ec, const std::shared_ptr<co
         // This won't attach the socket immediately, instead it will post a new action to the designated
         // unit's event loop queue. It could probably be done with some locking, but whatever.
         m_context.attach(std::move(ptr->socket), m_prototype);
-    } else {
-        if(ec == error::operation_aborted) {
-            return;
-        }
-
-        COCAINE_LOG_ERROR(m_log, "unable to accept a new client connection: %s", ec)(
-            "service", m_prototype->name()
-        );
     }
 
     auto connection = std::make_shared<connection_t>(*m_asio);

@@ -181,7 +181,7 @@ private:
 
 public:
     app_service_t(const std::string& name_, app_t& app_):
-        dispatch<io::app_tag>(cocaine::format("service/%s", name_)),
+        dispatch<io::app_tag>(name_),
         app(app_)
     {
         on<io::app::enqueue>(std::make_shared<enqueue_slot_t>(*this));
@@ -193,7 +193,7 @@ public:
 
 app_t::app_t(context_t& context, const std::string& name, const std::string& profile):
     m_context(context),
-    m_log(context.log(cocaine::format("app/%1%", name))),
+    m_log(context.log(name)),
     m_manifest(new manifest_t(context, name)),
     m_profile(new profile_t(context, profile))
 {

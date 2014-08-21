@@ -160,11 +160,7 @@ public:
     void
     finalize(const boost::system::error_code& ec) {
         if(ec) {
-            if(ec != boost::asio::error::operation_aborted) {
-                session->signals.failure(ec);
-            }
-
-            return;
+            return session->signals.failure(ec);
         }
 
         try {
@@ -199,7 +195,7 @@ public:
 
     void
     finalize(const boost::system::error_code& ec) {
-        if(ec && ec != boost::asio::error::operation_aborted) {
+        if(ec) {
             session->signals.failure(ec);
         }
     }

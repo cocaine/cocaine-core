@@ -148,7 +148,16 @@ public:
 private:
     void
     announce(const connect_result_t& update) {
-        COCAINE_LOG_INFO(impl.m_log, "remote node has been updated")(
+        if(update.empty()) return;
+
+        std::ostringstream stream;
+        std::ostream_iterator<std::string> builder(stream, ", ");
+
+        for(auto it = update.begin(); it != update.end(); ++it) {
+            builder = it->first;
+        }
+
+        COCAINE_LOG_INFO(impl.m_log, "remote node services updated: %s", stream.str())(
             "uuid", uuid
         );
 
@@ -165,11 +174,11 @@ private:
 
     void
     shutdown() {
-        COCAINE_LOG_INFO(impl.m_log, "remote node has been shut down")(
+        COCAINE_LOG_INFO(impl.m_log, "remote node is shutting down")(
             "uuid", uuid
         );
 
-        impl.m_remotes[uuid]->detach();
+        impl.m_asio.post(std::bind(&locator_t::drop_node, &impl, uuid));
     }
 };
 
@@ -325,7 +334,7 @@ locator_t::refresh(const std::string& name) -> refresh_result_t {
 
 void
 locator_t::handle(const boost::system::error_code& ec, const std::string& uuid) {
-    if(!ec || ec == boost::asio::error::operation_aborted) return;
+    if(!ec) return;
 
     scoped_attributes_t attributes(*m_log, {
         attribute::make("uuid", uuid)
@@ -384,6 +393,10 @@ struct locator_t::cleanup_action_t {
 
         if(!impl.m_remotes.empty()) {
             COCAINE_LOG_DEBUG(impl.m_log, "cleaning up %d remote node clients", impl.m_remotes.size());
+
+            for(auto it = impl.m_remotes.begin(); it != impl.m_remotes.end(); ++it) {
+                it->second->detach();
+            }
 
             // Disconnect all the remote nodes.
             impl.m_remotes.clear();
