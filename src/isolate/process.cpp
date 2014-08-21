@@ -128,7 +128,7 @@ private:
     const char* m_name;
     const char* m_parameter;
 
-    const std::unique_ptr<logging::log_t> &m_log;
+    const std::unique_ptr<logging::log_t>& m_log;
 };
 #endif
 

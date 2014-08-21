@@ -130,12 +130,12 @@ locator_t::prototype() const -> const basic_dispatch_t& {
 class locator_t::remote_client_t:
     public dispatch<event_traits<locator::connect>::upstream_type>
 {
-    locator_t& impl;
+    locator_t* impl;
     const std::string uuid;
 
 public:
-    remote_client_t(locator_t& impl_, const std::string& uuid_):
-        dispatch<event_traits<locator::connect>::upstream_type>(impl_.name()),
+    remote_client_t(locator_t* impl_, const std::string& uuid_):
+        dispatch<event_traits<locator::connect>::upstream_type>(impl_->name()),
         impl(impl_),
         uuid(uuid_)
     {
@@ -157,28 +157,28 @@ private:
             *builder++ = it->first;
         }
 
-        COCAINE_LOG_INFO(impl.m_log, "remote node services updated: %s", stream.str())(
+        COCAINE_LOG_INFO(impl->m_log, "remote node services updated: %s", stream.str())(
             "uuid", uuid
         );
 
-        auto diff = impl.m_router->update_remote(uuid, update);
+        auto diff = impl->m_router->update_remote(uuid, update);
 
         for(auto it = diff.second.begin(); it != diff.second.end(); ++it) {
-            impl.m_gateway->cleanup(uuid, it->first);
+            impl->m_gateway->cleanup(uuid, it->first);
         }
 
         for(auto it = diff.first.begin(); it != diff.first.end(); ++it) {
-            impl.m_gateway->consume(uuid, it->first, it->second);
+            impl->m_gateway->consume(uuid, it->first, it->second);
         }
     }
 
     void
     shutdown() {
-        COCAINE_LOG_INFO(impl.m_log, "remote node is shutting down")(
+        COCAINE_LOG_INFO(impl->m_log, "remote node is shutting down")(
             "uuid", uuid
         );
 
-        impl.m_asio.post(std::bind(&locator_t::drop_node, &impl, uuid));
+        impl->m_asio.post(std::bind(&locator_t::drop_node, impl, uuid));
     }
 };
 
@@ -214,20 +214,20 @@ locator_t::link_node(const std::string& uuid, const std::vector<tcp::endpoint>& 
         return;
     }
 
-    m_remotes[uuid] = std::make_shared<session_t>(
-        std::make_unique<io::channel<tcp>>(std::move(socket)),
-        nullptr
-    );
+    auto channel = std::make_unique<io::channel<tcp>>(std::move(socket));
 
     using namespace std::placeholders;
 
+    m_remotes[uuid] = std::make_shared<session_t>(std::move(channel), nullptr);
     m_remotes[uuid]->signals.failure.connect(std::bind(&locator_t::handle, this, _1, uuid));
 
-    m_remotes[uuid]->inject(
-        std::make_shared<remote_client_t>(*this, uuid)
-    )->send<locator::connect>(m_uuid);
-
+    // Start the message dispatching.
     m_remotes[uuid]->pull();
+
+    // Start the synchronization stream.
+    m_remotes[uuid]->inject(std::make_shared<remote_client_t>(this, uuid))->send<
+        locator::connect
+    >(m_uuid);
 }
 
 void
@@ -389,27 +389,27 @@ struct locator_t::cleanup_action_t {
     void
     operator()() {
         // Lock to avoid concurrent local state changes.
-        auto ptr = impl.m_locals.synchronize();
+        auto ptr = impl->m_locals.synchronize();
 
-        if(!impl.m_remotes.empty()) {
-            COCAINE_LOG_DEBUG(impl.m_log, "cleaning up %d remote node clients", impl.m_remotes.size());
+        if(!impl->m_remotes.empty()) {
+            COCAINE_LOG_DEBUG(impl->m_log, "cleaning up %d remote node clients", impl->m_remotes.size());
 
-            for(auto it = impl.m_remotes.begin(); it != impl.m_remotes.end(); ++it) {
+            for(auto it = impl->m_remotes.begin(); it != impl->m_remotes.end(); ++it) {
                 it->second->detach();
             }
 
             // Disconnect all the remote nodes.
-            impl.m_remotes.clear();
+            impl->m_remotes.clear();
         }
 
-        COCAINE_LOG_DEBUG(impl.m_log, "shutting down the clustering infrastructure");
+        COCAINE_LOG_DEBUG(impl->m_log, "shutting down the clustering infrastructure");
 
         // Destroy the clustering stuff.
-        impl.m_gateway.reset();
-        impl.m_cluster.reset();
+        impl->m_gateway.reset();
+        impl->m_cluster.reset();
     }
 
-    locator_t& impl;
+    locator_t* impl;
 };
 
 void
@@ -427,5 +427,5 @@ locator_t::terminate() {
     }
 
     // Finish off the rest of internal state inside the reactor's event loop.
-    m_asio.post(cleanup_action_t{*this});
+    m_asio.post(cleanup_action_t{this});
 }

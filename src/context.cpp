@@ -655,11 +655,13 @@ context_t::bootstrap() {
     COCAINE_LOG_INFO(m_logger, "starting %d service(s)", config.services.size());
 
     for(auto it = config.services.begin(); it != config.services.end(); ++it) {
+        blackhole::scoped_attributes_t attributes(*m_logger, {
+            blackhole::attribute::make("service", it->first)
+        });
+
         auto asio = std::make_shared<boost::asio::io_service>();
 
-        COCAINE_LOG_INFO(m_logger, "starting service")(
-            "service", it->first
-        );
+        COCAINE_LOG_INFO(m_logger, "starting service");
 
         try {
             insert(it->first, std::make_unique<actor_t>(*this, asio, get<api::service_t>(
@@ -670,13 +672,9 @@ context_t::bootstrap() {
                 it->second.args
             )));
         } catch(const std::exception& e) {
-            COCAINE_LOG_ERROR(m_logger, "unable to initialize service: %s", e.what())(
-                "service", it->first
-            );
+            COCAINE_LOG_ERROR(m_logger, "unable to initialize service: %s", e.what());
         } catch(...) {
-            COCAINE_LOG_ERROR(m_logger, "unable to initialize service")(
-                "service", it->first
-            );
+            COCAINE_LOG_ERROR(m_logger, "unable to initialize service");
         }
     }
 

@@ -43,7 +43,8 @@ public:
 
 private:
     void
-    emit(logging::priorities level, const std::string& source, const std::string& message, const blackhole::log::attributes_t& attributes);
+    emit(logging::priorities level, const std::string& source, const std::string& message,
+         const blackhole::log::attributes_t& attributes);
 };
 
 }} // namespace cocaine::service

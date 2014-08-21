@@ -82,10 +82,7 @@ execution_unit_t::attach_impl(const std::shared_ptr<tcp::socket>& ptr, const std
 
     using namespace std::placeholders;
 
-    // Create the client session, transferring socket ownership.
     m_sessions[fd] = std::make_shared<session_t>(std::move(channel), dispatch);
-
-    // Connect the client session signals.
     m_sessions[fd]->signals.failure.connect(std::bind(&execution_unit_t::signal_impl, this, _1, fd));
 
     // Start the message dispatching.
