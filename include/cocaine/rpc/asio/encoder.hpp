@@ -71,6 +71,8 @@ private:
 };
 
 struct encoded_message_t {
+    friend struct io::encoder_t;
+
     const char*
     data() const {
         return buffer.vector.data();

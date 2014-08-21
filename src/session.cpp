@@ -142,11 +142,11 @@ session_t::detach() {
 class session_t::pull_action_t:
     public std::enable_shared_from_this<pull_action_t>
 {
-    session_t* session;
+    std::shared_ptr<session_t> session;
     decoder_t::message_type message;
 
 public:
-    pull_action_t(session_t* session_):
+    pull_action_t(const std::shared_ptr<session_t>& session_):
         session(session_)
     { }
 
@@ -160,14 +160,19 @@ public:
     void
     finalize(const boost::system::error_code& ec) {
         if(ec) {
-            return session->signals.failure(ec);
+            if(session->ptr) {
+                session->signals.failure(ec);
+            }
+
+            return;
         }
 
         try {
             session->invoke(message);
         } catch(const std::exception& e) {
-            // Die horribly.
-            return session->signals.failure(boost::system::error_code());
+            // TODO: Die horribly.
+            session->signals.failure(boost::system::error_code());
+            return;
         }
 
         exercise();
@@ -177,11 +182,11 @@ public:
 class session_t::push_action_t:
     public enable_shared_from_this<push_action_t>
 {
-    session_t* session;
+    std::shared_ptr<session_t> session;
     encoder_t::message_type message;
 
 public:
-    push_action_t(session_t* session_, encoder_t::message_type&& message):
+    push_action_t(const std::shared_ptr<session_t>& session_, encoder_t::message_type&& message):
         session(session_),
         message(std::move(message))
     { }
@@ -195,7 +200,7 @@ public:
 
     void
     finalize(const boost::system::error_code& ec) {
-        if(ec) {
+        if(ec && session->ptr) {
             session->signals.failure(ec);
         }
     }
@@ -209,7 +214,7 @@ session_t::pull() {
 
     ptr->socket->get_io_service().dispatch(
         // Use dispatch() instead of a direct call for thread safety.
-        std::bind(&pull_action_t::exercise, std::make_shared<pull_action_t>(this)
+        std::bind(&pull_action_t::exercise, std::make_shared<pull_action_t>(shared_from_this())
     ));
 }
 
@@ -221,7 +226,7 @@ session_t::push(encoder_t::message_type&& message) {
 
     ptr->socket->get_io_service().dispatch(
         // Use dispatch() instead of a direct call for thread safety.
-        std::bind(&push_action_t::exercise, std::make_shared<push_action_t>(this, std::move(message))
+        std::bind(&push_action_t::exercise, std::make_shared<push_action_t>(shared_from_this(), std::move(message))
     ));
 }
 

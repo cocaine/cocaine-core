@@ -21,7 +21,7 @@
 #ifndef COCAINE_IO_BUFFERED_READABLE_STREAM_HPP
 #define COCAINE_IO_BUFFERED_READABLE_STREAM_HPP
 
-#include "cocaine/rpc/asio/error.hpp"
+#include "cocaine/rpc/asio/errors.hpp"
 
 #include <functional>
 
@@ -36,7 +36,7 @@ template<class Protocol, class Decoder>
 class readable_stream {
     COCAINE_DECLARE_NONCOPYABLE(readable_stream)
 
-    static const size_t kDefaultRingSize = 65536;
+    static const size_t kInitialBufferSize = 65536;
 
     typedef boost::asio::basic_stream_socket<Protocol> channel_type;
 
@@ -45,10 +45,10 @@ class readable_stream {
 
     const std::shared_ptr<channel_type> m_channel;
 
+    typedef std::function<void(const boost::system::error_code&)> handler_type;
+
     std::vector<char> m_ring;
     std::vector<char>::difference_type m_rd_offset;
-
-    typedef std::function<void(const boost::system::error_code&)> handler_type;
 
     decoder_type m_decoder;
 
@@ -57,7 +57,7 @@ public:
     readable_stream(const std::shared_ptr<channel_type>& channel):
         m_channel(channel)
     {
-        m_ring.resize(kDefaultRingSize);
+        m_ring.resize(kInitialBufferSize);
         m_rd_offset = 0;
     }
 
@@ -99,6 +99,8 @@ private:
     void
     fill(message_type& message, handler_type handler, const boost::system::error_code& ec, size_t bytes_read) {
         if(ec) {
+            BOOST_ASSERT(!bytes_read);
+
             if(ec == boost::asio::error::operation_aborted) {
                 return;
             }

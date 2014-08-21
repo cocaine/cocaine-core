@@ -21,7 +21,7 @@
 #ifndef COCAINE_IO_DECODER_HPP
 #define COCAINE_IO_DECODER_HPP
 
-#include "cocaine/rpc/asio/error.hpp"
+#include "cocaine/rpc/asio/errors.hpp"
 
 #include "cocaine/traits.hpp"
 
@@ -32,6 +32,8 @@ struct decoder_t;
 namespace aux {
 
 struct decoded_message_t {
+    friend struct io::decoder_t;
+
     uint64_t
     span() const {
         return object.via.array.ptr[0].as<uint64_t>();
@@ -47,7 +49,7 @@ struct decoded_message_t {
         return object.via.array.ptr[2];
     }
 
-public:
+private:
     msgpack::object object;
 };
 
@@ -65,18 +67,17 @@ struct decoder_t {
     decode(const char* data, size_t size, message_type& message, boost::system::error_code& ec) {
         size_t offset = 0;
 
-        msgpack::object& object = message.object;
-        msgpack::unpack_return rv = msgpack::unpack(data, size, &offset, &zone, &object);
+        msgpack::unpack_return rv = msgpack::unpack(data, size, &offset, &zone, &message.object);
 
         if(rv == msgpack::UNPACK_CONTINUE) {
             ec = error::insufficient_bytes;
         } else if(rv == msgpack::UNPACK_PARSE_ERROR) {
             ec = error::parse_error;
-        } else if(object.type != msgpack::type::ARRAY || object.via.array.size != 3) {
+        } else if(message.object.type != msgpack::type::ARRAY || message.object.via.array.size != 3) {
             ec = error::frame_format_error;
-        } else if(object.via.array.ptr[0].type != msgpack::type::POSITIVE_INTEGER ||
-                  object.via.array.ptr[1].type != msgpack::type::POSITIVE_INTEGER ||
-                  object.via.array.ptr[2].type != msgpack::type::ARRAY)
+        } else if(message.object.via.array.ptr[0].type != msgpack::type::POSITIVE_INTEGER ||
+                  message.object.via.array.ptr[1].type != msgpack::type::POSITIVE_INTEGER ||
+                  message.object.via.array.ptr[2].type != msgpack::type::ARRAY)
         {
             ec = error::frame_format_error;
         }

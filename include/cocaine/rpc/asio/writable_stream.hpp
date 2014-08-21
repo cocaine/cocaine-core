@@ -21,22 +21,21 @@
 #ifndef COCAINE_IO_BUFFERED_WRITABLE_STREAM_HPP
 #define COCAINE_IO_BUFFERED_WRITABLE_STREAM_HPP
 
-#include "cocaine/rpc/asio/error.hpp"
+#include "cocaine/rpc/asio/buffer_sequence.hpp"
+#include "cocaine/rpc/asio/errors.hpp"
 
 #include <functional>
 
 #include <boost/asio/io_service.hpp>
 #include <boost/asio/basic_stream_socket.hpp>
 
-#include <cstring>
+#include <deque>
 
 namespace cocaine { namespace io {
 
 template<class Protocol, class Encoder>
 class writable_stream {
     COCAINE_DECLARE_NONCOPYABLE(writable_stream)
-
-    static const size_t kDefaultRingSize = 65536;
 
     typedef boost::asio::basic_stream_socket<Protocol> channel_type;
 
@@ -45,83 +44,96 @@ class writable_stream {
 
     const std::shared_ptr<channel_type> m_channel;
 
-    std::vector<char> m_ring;
-    std::vector<char>::difference_type m_wr_offset;
-
     typedef std::function<void(const boost::system::error_code&)> handler_type;
 
-    encoder_type m_encoder;
+    std::deque<boost::asio::const_buffer> m_messages;
+    std::deque<handler_type> m_handlers;
+
+    enum class state { idle, flushing } m_state;
 
 public:
     explicit
     writable_stream(const std::shared_ptr<channel_type>& channel):
-        m_channel(channel)
-    {
-        m_ring.resize(kDefaultRingSize);
-        m_wr_offset = 0;
-    }
+        m_channel(channel),
+        m_state(state::idle)
+    { }
 
     void
     write(const message_type& message, handler_type handler) {
-        size_t sent = 0;
+        size_t bytes_written = 0;
 
-        if(!m_wr_offset) {
+        if(m_state == state::idle) {
             boost::system::error_code ec;
 
-            // There's nothing pending, so try to send the data immediately.
-            sent = m_channel->write_some(
-                boost::asio::buffer(message.data(), message.size()),
-                ec
-            );
+            // Try to write some data right away, as we don't have anything pending.
+            bytes_written = m_channel->write_some(boost::asio::buffer(message.data(), message.size()), ec);
 
-            if(!ec && sent == message.size()) {
+            if(!ec && bytes_written == message.size()) {
                 m_channel->get_io_service().post(std::bind(handler, ec));
                 return;
             }
         }
 
-        while(m_ring.size() - m_wr_offset < message.size() - sent) {
-            // Grow the ring if there's no space to fit the new message.
-            m_ring.resize(m_ring.size() * 2);
+        m_messages.emplace_back(boost::asio::buffer(message.data(), message.size()));
+        m_handlers.emplace_back(handler);
+
+        if(m_state == state::flushing) {
+            return;
+        } else {
+            m_state = state::flushing;
         }
 
-        // Copy the outstanding part of the message.
-        std::memcpy(m_ring.data() + m_wr_offset, message.data() + sent, message.size() - sent);
-
-        m_wr_offset += message.size() - sent;
-
-        m_channel->get_io_service().dispatch(std::bind(&writable_stream::write_impl, this));
+        m_channel->async_write_some(buffer_sequence_t(m_messages.begin(), m_messages.end(), bytes_written),
+            std::bind(&writable_stream::flush, this, std::placeholders::_1, std::placeholders::_2)
+        );
     }
 
 private:
     void
-    write_impl() {
-        // Do something.
-    }
+    flush(const boost::system::error_code& ec, size_t bytes_written) {
+        if(ec) {
+            BOOST_ASSERT(!bytes_written);
 
-    void
-    flush(const boost::system::error_code& ec, size_t bytes_sent) {
-        (void)ec;
+            if(ec == boost::asio::error::operation_aborted) {
+                return;
+            }
 
-        // if(ec) {
-        //     m_channel->get_io_service().post(std::bind(m_handler, ec));
-        //     return;
-        // }
+            while(!m_handlers.empty()) {
+                m_channel->get_io_service().post(std::bind(m_handlers.front(), ec));
 
-        const size_t bytes_pending = m_wr_offset - bytes_sent;
+                m_handlers.pop_front();
+                m_messages.pop_front();
+            }
 
-        if(bytes_pending) {
-            // Compactify the ring.
-            std::memmove(m_ring.data(), m_ring.data() + bytes_sent, bytes_pending);
-            m_wr_offset = bytes_pending;
-
-            m_channel->async_write_some(
-                boost::asio::buffer(m_ring.data(), m_wr_offset),
-                std::bind(&writable_stream::flush, this)
-            );
-        } else {
-            m_wr_offset = 0;
+            return;
         }
+
+        while(bytes_written) {
+            BOOST_ASSERT(!m_messages.empty() && !m_handlers.empty());
+
+            const size_t message_size = boost::asio::buffer_size(m_messages.front());
+
+            if(message_size > bytes_written) {
+                break;
+            } else {
+                bytes_written -= message_size;
+
+                // Queue this block's handler for invocation.
+                m_channel->get_io_service().post(std::bind(m_handlers.front(), ec));
+
+                m_messages.pop_front();
+                m_handlers.pop_front();
+            }
+        }
+
+        if(m_messages.empty() && m_state == state::flushing) {
+            m_state = state::idle;
+            return;
+        }
+
+        m_channel->async_write_some(buffer_sequence_t(m_messages.begin(), m_messages.end(), bytes_written),
+            std::bind(&writable_stream::flush, this, std::placeholders::_1, std::placeholders::_2)
+        );
     }
 };
 
