@@ -154,7 +154,7 @@ private:
         std::ostream_iterator<std::string> builder(stream, ", ");
 
         for(auto it = update.begin(); it != update.end(); ++it) {
-            builder = it->first;
+            *builder++ = it->first;
         }
 
         COCAINE_LOG_INFO(impl.m_log, "remote node services updated: %s", stream.str())(

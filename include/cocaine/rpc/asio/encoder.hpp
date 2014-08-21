@@ -26,6 +26,8 @@
 #include "cocaine/traits.hpp"
 #include "cocaine/traits/tuple.hpp"
 
+#include <cstring>
+
 namespace cocaine { namespace io {
 
 struct encoder_t;
