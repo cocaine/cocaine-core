@@ -31,6 +31,13 @@ using namespace boost::asio::ip;
 using namespace cocaine;
 using namespace cocaine::io;
 
+session_t::session_t(std::unique_ptr<channel<tcp>> ptr_, const std::shared_ptr<const basic_dispatch_t>& prototype_):
+    ptr(std::move(ptr_)),
+    endpoint(ptr->remote_endpoint()),
+    prototype(prototype_),
+    max_channel(0)
+{ }
+
 class session_t::channel_t {
     friend class session_t;
 
@@ -46,13 +53,6 @@ public:
     void
     invoke(const decoder_t::message_type& message);
 };
-
-session_t::session_t(std::unique_ptr<channel<tcp>> ptr_, const std::shared_ptr<const basic_dispatch_t>& prototype_):
-    ptr(std::move(ptr_)),
-    endpoint(ptr->remote_endpoint()),
-    prototype(prototype_),
-    max_channel(0)
-{ }
 
 void
 session_t::invoke(const decoder_t::message_type& message) {
@@ -152,6 +152,8 @@ public:
 
     void
     exercise() {
+        if(!session->ptr) return;
+
         session->ptr->reader->read(std::ref(message),
             std::bind(&pull_action_t::finalize, shared_from_this(), std::placeholders::_1)
         );
@@ -193,6 +195,8 @@ public:
 
     void
     exercise() {
+        if(!session->ptr) return;
+
         session->ptr->writer->write(std::ref(message),
             std::bind(&push_action_t::finalize, shared_from_this(), std::placeholders::_1)
         );
