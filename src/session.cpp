@@ -166,11 +166,12 @@ public:
         );
     }
 
+private:
     void
     finalize(const boost::system::error_code& ec) {
         if(ec) {
             if(session->ptr) {
-                session->signals.failure(ec);
+                session->signals.collect(ec);
             }
 
             return;
@@ -180,7 +181,7 @@ public:
             session->invoke(message);
         } catch(const cocaine::error_t& e) {
             if(session->ptr) {
-                session->signals.failure(error::uncaught_error);
+                session->signals.collect(error::uncaught_error);
             }
 
             return;
@@ -227,10 +228,11 @@ public:
         );
     }
 
+private:
     void
     finalize(const boost::system::error_code& ec) {
         if(ec && session->ptr) {
-            session->signals.failure(ec);
+            session->signals.collect(ec);
         }
     }
 };

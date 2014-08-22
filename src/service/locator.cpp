@@ -229,7 +229,7 @@ locator_t::link_node(const std::string& uuid, const std::vector<tcp::endpoint>& 
     using namespace std::placeholders;
 
     m_remotes[uuid] = std::make_shared<session_t>(std::move(channel), nullptr);
-    m_remotes[uuid]->signals.failure.connect(std::bind(&locator_t::signal_impl, this, _1, uuid));
+    m_remotes[uuid]->signals.collect.connect(std::bind(&locator_t::signal_impl, this, _1, uuid));
 
     // Start the message dispatching.
     m_remotes[uuid]->pull();

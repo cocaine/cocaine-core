@@ -241,19 +241,19 @@ app_t::start() {
 
 namespace {
 
-class engine_action_t {
-    encoder_t::message_type request;
-    decoder_t::message_type message;
+class call_action_t {
+    enum class phases { request, message };
 
     channel<stream_protocol>& channel;
 
-public:
-    engine_action_t(io::channel<stream_protocol>& channel_, encoder_t::message_type&& message):
-        request(std::move(message)),
-        channel(channel_)
-    { }
+    encoder_t::message_type request;
+    decoder_t::message_type message;
 
-    enum class phases { request, message };
+public:
+    call_action_t(io::channel<stream_protocol>& channel_, encoder_t::message_type&& request_):
+        channel(channel_),
+        request(std::move(request_))
+    { }
 
     void
     operator()() {
@@ -306,13 +306,13 @@ app_t::stop() {
         m_context.remove(m_manifest->name);
     }
 
-    auto action = std::make_shared<engine_action_t>(
+    auto action = std::make_shared<call_action_t>(
        *m_engine_control,
         encoded<control::terminate>(1)
     );
 
     // Start the terminate action.
-    m_asio.dispatch(std::bind(&engine_action_t::operator(), action));
+    m_asio.dispatch(std::bind(&call_action_t::operator(), action));
 
     try {
         m_asio.run();
@@ -338,7 +338,7 @@ app_t::info() const {
         return info;
     }
 
-    auto action = std::make_shared<engine_action_t>(
+    auto action = std::make_shared<call_action_t>(
        *m_engine_control,
         encoded<control::report>(1)
     );
@@ -347,7 +347,7 @@ app_t::info() const {
     boost::system::error_code ec;
 
     // Start the info action.
-    m_asio.dispatch(std::bind(&engine_action_t::operator(), action));
+    m_asio.dispatch(std::bind(&call_action_t::operator(), action));
 
     try {
         // Blocks until either the response cancels the timer or timeout happens.
