@@ -211,7 +211,7 @@ app_t::app_t(context_t& context, const std::string& name, const std::string& pro
 
     try {
         m_engine = std::make_shared<engine_t>(m_context, *m_manifest, *m_profile, std::move(lhs));
-    } catch(const std::system_error& e) {
+    } catch(const boost::system::system_error& e) {
         throw cocaine::error_t("unable to create the engine - [%d] %s", e.code().value(), e.code().message());
     }
 }

@@ -52,7 +52,6 @@ public:
 void
 session_t::channel_t::invoke(const decoder_t::message_type& message) {
     if(!dispatch) {
-        // TODO: COCAINE-82 adds a 'client' error category.
         throw cocaine::error_t("no dispatch has been assigned");
     }
 
@@ -179,7 +178,7 @@ public:
             session->invoke(message);
         } catch(const cocaine::error_t& e) {
             // TODO: Die horribly.
-            session->signals.failure(boost::system::error_code());
+            session->signals.failure(error::uncaught_error);
             return;
         }
 

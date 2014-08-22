@@ -152,7 +152,7 @@ locator_t::locator_t(context_t& context, io_service& asio, const std::string& na
             m_router->add_group(*it, storage->get<group_t>("groups", *it));
         }
     } catch(const storage_error_t& e) {
-        throw cocaine::error_t("unable to initialize the routing groups - %s", e.what());
+        throw cocaine::error_t("unable to initialize routing groups - %s", e.what());
     }
 
     if(root.as_object().count("discovery")) {

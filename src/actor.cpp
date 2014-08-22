@@ -65,7 +65,7 @@ private:
     void
     finalize(const boost::system::error_code& ec) {
         if(ec) {
-            if(ec == error::operation_aborted) {
+            if(ec == boost::asio::error::operation_aborted) {
                 return;
             }
 

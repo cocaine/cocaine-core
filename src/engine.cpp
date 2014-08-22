@@ -100,7 +100,7 @@ execution_unit_t::signal_impl(const boost::system::error_code& ec, int fd) {
         attribute::make("service", it->second->name())
     });
 
-    if(ec != error::eof) {
+    if(ec != boost::asio::error::eof) {
         COCAINE_LOG_ERROR(m_log, "client has disconnected: [%d] %s", ec.value(), ec.message());
     } else {
         COCAINE_LOG_DEBUG(m_log, "client has disconnected");
