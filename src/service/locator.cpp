@@ -402,7 +402,14 @@ locator_t::handle_life_event(const actor_t& actor) {
     }
 }
 
-struct locator_t::cleanup_action_t {
+class locator_t::cleanup_action_t {
+    locator_t* impl;
+
+public:
+    cleanup_action_t(locator_t* impl_):
+        impl(impl_)
+    { }
+
     void
     operator()() {
         if(!impl->m_remotes.empty()) {
@@ -422,8 +429,6 @@ struct locator_t::cleanup_action_t {
         impl->m_gateway.reset();
         impl->m_cluster.reset();
     }
-
-    locator_t* impl;
 };
 
 void
@@ -441,5 +446,5 @@ locator_t::terminate() {
     }
 
     // Finish off the rest of internal state inside the reactor's event loop.
-    m_asio.post(cleanup_action_t{this});
+    m_asio.post(cleanup_action_t(this));
 }

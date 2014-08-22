@@ -241,7 +241,13 @@ app_t::start() {
 
 namespace {
 
-struct engine_action_t {
+class engine_action_t {
+    encoder_t::message_type request;
+    decoder_t::message_type message;
+
+    channel<stream_protocol>& channel;
+
+public:
     engine_action_t(io::channel<stream_protocol>& channel_, encoder_t::message_type&& message):
         request(std::move(message)),
         channel(channel_)
@@ -287,12 +293,6 @@ private:
             channel.socket->get_io_service().stop();
         }
     }
-
-private:
-    encoder_t::message_type request;
-    decoder_t::message_type message;
-
-    channel<stream_protocol>& channel;
 };
 
 } // namespace
@@ -312,7 +312,7 @@ app_t::stop() {
     );
 
     // Start the terminate action.
-    m_asio.post(std::bind(&engine_action_t::operator(), action));
+    m_asio.dispatch(std::bind(&engine_action_t::operator(), action));
 
     try {
         m_asio.run();
@@ -347,7 +347,7 @@ app_t::info() const {
     boost::system::error_code ec;
 
     // Start the info action.
-    m_asio.post(std::bind(&engine_action_t::operator(), action));
+    m_asio.dispatch(std::bind(&engine_action_t::operator(), action));
 
     try {
         // Blocks until either the response cancels the timer or timeout happens.
