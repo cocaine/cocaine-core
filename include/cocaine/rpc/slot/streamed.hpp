@@ -35,7 +35,7 @@ struct streamed {
     template<template<class> class, class, class> friend struct io::deferred_slot;
 
     streamed():
-        queue(std::make_shared<synchronized<queue_type>>())
+        queue(new synchronized<queue_type>())
     { }
 
     template<class U>

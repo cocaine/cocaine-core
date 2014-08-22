@@ -52,8 +52,8 @@ struct chamber_t::named_runnable {
 chamber_t::chamber_t(const std::string& name_, const std::shared_ptr<boost::asio::io_service>& asio_):
     name(name_),
     asio(asio_),
-    work(std::make_unique<boost::asio::io_service::work>(*asio)),
-    thread(std::make_unique<boost::thread>(named_runnable{name, asio}))
+    work(new boost::asio::io_service::work(*asio)),
+    thread(new boost::thread(named_runnable{name, asio}))
 { }
 
 chamber_t::~chamber_t() {

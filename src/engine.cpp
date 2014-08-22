@@ -40,8 +40,8 @@ using namespace cocaine;
 
 execution_unit_t::execution_unit_t(context_t& context):
     m_log(context.log("cocaine/io-pool")),
-    m_asio(std::make_shared<io_service>()),
-    m_chamber(std::make_unique<io::chamber_t>("cocaine/io-pool", m_asio))
+    m_asio(new io_service()),
+    m_chamber(new io::chamber_t("cocaine/io-pool", m_asio))
 { }
 
 execution_unit_t::~execution_unit_t() {

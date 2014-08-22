@@ -106,7 +106,7 @@ struct deferred {
     template<template<class> class, class, class> friend struct io::deferred_slot;
 
     deferred():
-        queue(std::make_shared<synchronized<queue_type>>())
+        queue(new synchronized<queue_type>())
     { }
 
     template<class U>
@@ -141,7 +141,7 @@ struct deferred<void> {
     template<template<class> class, class, class> friend struct io::deferred_slot;
 
     deferred():
-        queue(std::make_shared<synchronized<queue_type>>())
+        queue(new synchronized<queue_type>())
     { }
 
     deferred&

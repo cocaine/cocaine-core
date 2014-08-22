@@ -40,7 +40,7 @@ using namespace cocaine;
 struct actor_t::connection_t {
     explicit
     connection_t(io_service& asio):
-        socket(std::make_shared<tcp::socket>(asio))
+        socket(new tcp::socket(asio))
     { }
 
     std::shared_ptr<tcp::socket> socket;
