@@ -41,15 +41,11 @@
 
 #include "cocaine/rpc/asio/channel.hpp"
 #include "cocaine/rpc/dispatch.hpp"
-#include "cocaine/rpc/session.hpp"
 
 #include "cocaine/traits/dynamic.hpp"
 #include "cocaine/traits/literal.hpp"
 
 #include <boost/asio/local/connect_pair.hpp>
-
-#define BOOST_BIND_NO_PLACEHOLDERS
-#include <boost/bind.hpp>
 
 #include <boost/filesystem/operations.hpp>
 #include <boost/filesystem/path.hpp>
@@ -123,8 +119,8 @@ private:
         boost::optional<std::shared_ptr<const dispatch_type>>
         operator()(tuple_type&& args, upstream_type&& upstream) {
             return tuple::invoke(
-                boost::bind(&app_service_t::enqueue, impl, boost::ref(upstream), boost::arg<1>(), boost::arg<2>()),
-                args
+                std::bind(&app_service_t::enqueue, impl, std::ref(upstream), std::placeholders::_1, std::placeholders::_2),
+                std::move(args)
             );
         }
 
@@ -211,10 +207,10 @@ app_t::app_t(context_t& context, const std::string& name, const std::string& pro
     // Create the engine control sockets.
     connect_pair(*lhs, *rhs);
 
-    m_engine_control = std::make_unique<channel<stream_protocol>>(std::move(lhs));
+    m_engine_control = std::make_unique<channel<stream_protocol>>(std::move(rhs));
 
     try {
-        m_engine = std::make_shared<engine_t>(m_context, *m_manifest, *m_profile, std::move(rhs));
+        m_engine = std::make_shared<engine_t>(m_context, *m_manifest, *m_profile, std::move(lhs));
     } catch(const std::system_error& e) {
         throw cocaine::error_t("unable to create the engine - [%d] %s", e.code().value(), e.code().message());
     }
@@ -229,7 +225,7 @@ app_t::start() {
     COCAINE_LOG_INFO(m_log, "starting the engine");
 
     // Start the engine thread.
-    m_thread.reset(new std::thread(std::bind(&engine_t::run, m_engine)));
+    m_thread = std::make_unique<std::thread>(std::bind(&engine_t::run, m_engine));
 
     COCAINE_LOG_DEBUG(m_log, "starting the invocation service");
 
@@ -267,11 +263,11 @@ struct engine_action_t {
     template<class Event>
     auto
     response() const -> typename basic_slot<Event>::tuple_type {
-        typename basic_slot<Event>::tuple_type tuple;
-
         if(message.type() != event_traits<Event>::id) {
             throw cocaine::error_t("unexpected engine response - %d", message.type());
         }
+
+        typename basic_slot<Event>::tuple_type tuple;
 
         // Unpacks the object into a tuple using the message typelist as opposed to using the plain
         // tuple type traits, in order to support parameter tags, like optional<T>.
@@ -330,8 +326,6 @@ app_t::stop() {
     m_thread->join();
     m_thread.reset();
 
-    m_engine.reset();
-
     COCAINE_LOG_INFO(m_log, "the engine has stopped");
 }
 
@@ -363,7 +357,8 @@ app_t::info() const {
         return info;
     }
 
-    if(!ec || ec != boost::asio::error::operation_aborted) {
+    if(ec != boost::asio::error::operation_aborted) {
+        // Timer has succesfully finished, means no response has arrived.
         info.as_object()["error"] = "the engine is unresponsive";
     } else {
         std::tie(info) = action->response<control::info>();

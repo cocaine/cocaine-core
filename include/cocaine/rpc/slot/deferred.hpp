@@ -52,7 +52,7 @@ struct deferred_slot:
     boost::optional<std::shared_ptr<const dispatch_type>>
     operator()(tuple_type&& args, upstream_type&& upstream) {
         try {
-            const T<R> result = this->call(args);
+            const T<R> result = this->call(std::move(args));
 
             // Upstream is attached in a critical section, because the internal message queue might
             // be already in use in some other processing thread of the service.

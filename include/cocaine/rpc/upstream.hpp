@@ -86,6 +86,7 @@ class upstream {
 public:
     template<class> friend class io::message_queue;
 
+    explicit
     upstream(const std::shared_ptr<io::basic_upstream_t>& upstream_):
         ptr(upstream_)
     { }
