@@ -39,6 +39,7 @@
 
 #include "cocaine/traits/endpoint.hpp"
 #include "cocaine/traits/graph.hpp"
+#include "cocaine/traits/map.hpp"
 #include "cocaine/traits/tuple.hpp"
 #include "cocaine/traits/vector.hpp"
 
@@ -136,6 +137,7 @@ locator_t::locator_t(context_t& context, io_service& asio, const std::string& na
     on<locator::resolve>(std::bind(&locator_t::resolve, this, _1));
     on<locator::connect>(std::bind(&locator_t::connect, this, _1));
     on<locator::refresh>(std::bind(&locator_t::refresh, this, _1));
+    on<locator::cluster>(std::bind(&locator_t::cluster, this));
 
     // It's here to keep the reference alive.
     const auto storage = api::storage(m_context, "core");
@@ -347,6 +349,17 @@ locator_t::refresh(const std::string& name) -> refresh_result_t {
     } else {
         m_router->remove_group(name);
     }
+}
+
+auto
+locator_t::cluster() const -> cluster_result_t {
+    cluster_result_t result;
+
+    for(auto it = m_remotes.begin(); it != m_remotes.end(); ++it) {
+        result[it->first] = it->second->remote_endpoint();
+    }
+
+    return result;
 }
 
 void

@@ -61,6 +61,7 @@ class locator_t:
     typedef result_of<io::locator::resolve>::type resolve_result_t;
     typedef result_of<io::locator::connect>::type connect_result_t;
     typedef result_of<io::locator::refresh>::type refresh_result_t;
+    typedef result_of<io::locator::cluster>::type cluster_result_t;
 
     // Remote sessions indexed by uuid. The uuid is required to disambiguate between different
     // instances on the same host, even if the instance was restarted on the same port.
@@ -124,6 +125,9 @@ private:
 
     auto
     refresh(const std::string& name) -> refresh_result_t;
+
+    auto
+    cluster() const -> cluster_result_t;
 
     // Session I/O
 
