@@ -50,6 +50,7 @@ struct decoded_message_t {
     }
 
 private:
+    msgpack::zone zone;
     msgpack::object object;
 };
 
@@ -67,7 +68,7 @@ struct decoder_t {
     decode(const char* data, size_t size, message_type& message, boost::system::error_code& ec) {
         size_t offset = 0;
 
-        msgpack::unpack_return rv = msgpack::unpack(data, size, &offset, &zone, &message.object);
+        msgpack::unpack_return rv = msgpack::unpack(data, size, &offset, &message.zone, &message.object);
 
         if(rv == msgpack::UNPACK_CONTINUE) {
             ec = error::insufficient_bytes;
@@ -84,10 +85,6 @@ struct decoder_t {
 
         return offset;
     }
-
-private:
-    // Might be a better idea to create a new zone for each message and carry it around with it.
-    msgpack::zone zone;
 };
 
 }} // namespace cocaine::io
