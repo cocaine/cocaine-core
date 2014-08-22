@@ -35,6 +35,20 @@ using namespace boost::asio::ip;
 
 using namespace cocaine;
 
+// Actor internals
+
+struct actor_t::connection_t {
+    explicit
+    connection_t(io_service& asio):
+        socket(std::make_shared<tcp::socket>(asio))
+    { }
+
+    std::shared_ptr<tcp::socket> socket;
+
+    // Remote peer endpoint address.
+    tcp::endpoint origin;
+};
+
 // Actor
 
 actor_t::actor_t(context_t& context, std::shared_ptr<io_service> asio, std::unique_ptr<io::basic_dispatch_t> prototype):
@@ -62,18 +76,6 @@ actor_t::~actor_t() {
     // Empty.
 }
 
-struct actor_t::connection_t {
-    explicit
-    connection_t(io_service& asio):
-        socket(std::make_shared<tcp::socket>(asio))
-    { }
-
-    std::shared_ptr<tcp::socket> socket;
-
-    // Remote peer endpoint address.
-    tcp::endpoint origin;
-};
-
 void
 actor_t::run(std::vector<tcp::endpoint> endpoints) {
     BOOST_ASSERT(!m_chamber);
@@ -88,7 +90,7 @@ actor_t::run(std::vector<tcp::endpoint> endpoints) {
         auto connection = std::make_shared<connection_t>(*m_asio);
 
         m_connectors.back().async_accept(*connection->socket, connection->origin,
-            std::bind(&actor_t::on_accept, this, std::placeholders::_1, connection)
+            std::bind(&actor_t::accept_impl, this, std::placeholders::_1, connection)
         );
     }
 
@@ -140,7 +142,7 @@ actor_t::is_active() const {
 }
 
 void
-actor_t::on_accept(const boost::system::error_code& ec, const std::shared_ptr<connection_t>& ptr) {
+actor_t::accept_impl(const boost::system::error_code& ec, const std::shared_ptr<connection_t>& ptr) {
     if(ec) {
         if(ec == error::operation_aborted) {
             return;
@@ -163,6 +165,6 @@ actor_t::on_accept(const boost::system::error_code& ec, const std::shared_ptr<co
     auto connection = std::make_shared<connection_t>(*m_asio);
 
     m_connectors.back().async_accept(*connection->socket, connection->origin,
-        std::bind(&actor_t::on_accept, this, std::placeholders::_1, connection)
+        std::bind(&actor_t::accept_impl, this, std::placeholders::_1, connection)
     );
 }

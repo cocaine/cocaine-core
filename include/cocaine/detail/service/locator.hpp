@@ -36,7 +36,7 @@ namespace cocaine {
 class actor_t;
 class session_t;
 
-}
+} // namespace cocaine
 
 namespace cocaine { namespace service {
 

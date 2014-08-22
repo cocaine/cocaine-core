@@ -31,12 +31,7 @@ using namespace boost::asio::ip;
 using namespace cocaine;
 using namespace cocaine::io;
 
-session_t::session_t(std::unique_ptr<channel<tcp>> ptr_, const std::shared_ptr<const basic_dispatch_t>& prototype_):
-    ptr(std::move(ptr_)),
-    endpoint(ptr->remote_endpoint()),
-    prototype(prototype_),
-    max_channel(0)
-{ }
+// Session internals
 
 class session_t::channel_t {
     friend class session_t;
@@ -53,6 +48,29 @@ public:
     void
     invoke(const decoder_t::message_type& message);
 };
+
+void
+session_t::channel_t::invoke(const decoder_t::message_type& message) {
+    if(!dispatch) {
+        // TODO: COCAINE-82 adds a 'client' error category.
+        throw cocaine::error_t("no dispatch has been assigned");
+    }
+
+    if((dispatch = dispatch->call(message, upstream).get_value_or(dispatch)) == nullptr) {
+        // NOTE: If the client has sent us the last message according to the dispatch graph, then
+        // revoke the channel.
+        upstream->drop();
+    }
+}
+
+// Session
+
+session_t::session_t(std::unique_ptr<channel<tcp>> ptr_, const std::shared_ptr<const basic_dispatch_t>& prototype_):
+    ptr(std::move(ptr_)),
+    endpoint(ptr->remote_endpoint()),
+    prototype(prototype_),
+    max_channel(0)
+{ }
 
 void
 session_t::invoke(const decoder_t::message_type& message) {
@@ -93,20 +111,6 @@ session_t::invoke(const decoder_t::message_type& message) {
     }
 
     channel->invoke(message);
-}
-
-void
-session_t::channel_t::invoke(const decoder_t::message_type& message) {
-    if(!dispatch) {
-        // TODO: COCAINE-82 adds a 'client' error category.
-        throw cocaine::error_t("no dispatch has been assigned");
-    }
-
-    if((dispatch = dispatch->call(message, upstream).get_value_or(dispatch)) == nullptr) {
-        // NOTE: If the client has sent us the last message according to the dispatch graph, then
-        // revoke the channel.
-        upstream->drop();
-    }
 }
 
 std::shared_ptr<basic_upstream_t>
@@ -153,7 +157,7 @@ public:
     // TODO: Locking.
 
     void
-    exercise() {
+    operator()() {
         if(!session->ptr) return;
 
         session->ptr->reader->read(std::ref(message),
@@ -179,9 +183,21 @@ public:
             return;
         }
 
-        exercise();
+        operator()();
     }
 };
+
+void
+session_t::pull() {
+    std::lock_guard<std::mutex> guard(mutex);
+
+    if(!ptr) return;
+
+    ptr->socket->get_io_service().dispatch(
+        // Use dispatch() instead of a direct call for thread safety.
+        std::bind(&pull_action_t::operator(), std::make_shared<pull_action_t>(shared_from_this())
+    ));
+}
 
 class session_t::push_action_t:
     public enable_shared_from_this<push_action_t>
@@ -198,7 +214,7 @@ public:
     // TODO: Locking.
 
     void
-    exercise() {
+    operator()() {
         if(!session->ptr) return;
 
         session->ptr->writer->write(std::ref(message),
@@ -215,18 +231,6 @@ public:
 };
 
 void
-session_t::pull() {
-    std::lock_guard<std::mutex> guard(mutex);
-
-    if(!ptr) return;
-
-    ptr->socket->get_io_service().dispatch(
-        // Use dispatch() instead of a direct call for thread safety.
-        std::bind(&pull_action_t::exercise, std::make_shared<pull_action_t>(shared_from_this())
-    ));
-}
-
-void
 session_t::push(encoder_t::message_type&& message) {
     std::lock_guard<std::mutex> guard(mutex);
 
@@ -234,7 +238,7 @@ session_t::push(encoder_t::message_type&& message) {
 
     ptr->socket->get_io_service().dispatch(
         // Use dispatch() instead of a direct call for thread safety.
-        std::bind(&push_action_t::exercise, std::make_shared<push_action_t>(shared_from_this(), std::move(message))
+        std::bind(&push_action_t::operator(), std::make_shared<push_action_t>(shared_from_this(), std::move(message))
     ));
 }
 

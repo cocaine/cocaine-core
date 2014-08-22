@@ -79,7 +79,7 @@ public:
 
 private:
     void
-    on_accept(const boost::system::error_code& ec, const std::shared_ptr<connection_t>& ptr);
+    accept_impl(const boost::system::error_code& ec, const std::shared_ptr<connection_t>& ptr);
 };
 
 } // namespace cocaine

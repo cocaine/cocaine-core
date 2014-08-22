@@ -57,6 +57,71 @@ using namespace cocaine::service;
 
 #include "locator/routing.inl"
 
+// Locator internals
+
+class locator_t::remote_client_t:
+    public dispatch<event_traits<locator::connect>::upstream_type>
+{
+    locator_t* impl;
+    const std::string uuid;
+
+public:
+    remote_client_t(locator_t* impl_, const std::string& uuid_):
+        dispatch<event_traits<locator::connect>::upstream_type>(impl_->name()),
+        impl(impl_),
+        uuid(uuid_)
+    {
+        typedef io::protocol<event_traits<locator::connect>::upstream_type>::scope protocol;
+
+        on<protocol::chunk>(std::bind(&remote_client_t::announce, this, std::placeholders::_1));
+        on<protocol::choke>(std::bind(&remote_client_t::shutdown, this));
+    }
+
+private:
+    void
+    announce(const connect_result_t& update);
+
+    void
+    shutdown();
+};
+
+void
+locator_t::remote_client_t::announce(const connect_result_t& update) {
+    if(update.empty()) return;
+
+    std::ostringstream stream;
+    std::ostream_iterator<std::string> builder(stream, ", ");
+
+    for(auto it = update.begin(); it != update.end(); ++it) {
+        *builder++ = it->first;
+    }
+
+    COCAINE_LOG_INFO(impl->m_log, "remote node services updated: %s", stream.str())(
+        "uuid", uuid
+    );
+
+    auto diff = impl->m_router->update_remote(uuid, update);
+
+    for(auto it = diff.second.begin(); it != diff.second.end(); ++it) {
+        impl->m_gateway->cleanup(uuid, it->first);
+    }
+
+    for(auto it = diff.first.begin(); it != diff.first.end(); ++it) {
+        impl->m_gateway->consume(uuid, it->first, it->second);
+    }
+}
+
+void
+locator_t::remote_client_t::shutdown() {
+    COCAINE_LOG_INFO(impl->m_log, "remote node is shutting down")(
+        "uuid", uuid
+    );
+
+    impl->m_asio.post(std::bind(&locator_t::drop_node, impl, uuid));
+}
+
+// Locator
+
 locator_t::locator_t(context_t& context, io_service& asio, const std::string& name, const dynamic_t& root):
     api::service_t(context, asio, name, root),
     dispatch<locator_tag>(name),
@@ -126,61 +191,6 @@ auto
 locator_t::prototype() const -> const basic_dispatch_t& {
     return *this;
 }
-
-class locator_t::remote_client_t:
-    public dispatch<event_traits<locator::connect>::upstream_type>
-{
-    locator_t* impl;
-    const std::string uuid;
-
-public:
-    remote_client_t(locator_t* impl_, const std::string& uuid_):
-        dispatch<event_traits<locator::connect>::upstream_type>(impl_->name()),
-        impl(impl_),
-        uuid(uuid_)
-    {
-        typedef io::protocol<event_traits<locator::connect>::upstream_type>::scope protocol;
-
-        on<protocol::chunk>(std::bind(&remote_client_t::announce, this, std::placeholders::_1));
-        on<protocol::choke>(std::bind(&remote_client_t::shutdown, this));
-    }
-
-private:
-    void
-    announce(const connect_result_t& update) {
-        if(update.empty()) return;
-
-        std::ostringstream stream;
-        std::ostream_iterator<std::string> builder(stream, ", ");
-
-        for(auto it = update.begin(); it != update.end(); ++it) {
-            *builder++ = it->first;
-        }
-
-        COCAINE_LOG_INFO(impl->m_log, "remote node services updated: %s", stream.str())(
-            "uuid", uuid
-        );
-
-        auto diff = impl->m_router->update_remote(uuid, update);
-
-        for(auto it = diff.second.begin(); it != diff.second.end(); ++it) {
-            impl->m_gateway->cleanup(uuid, it->first);
-        }
-
-        for(auto it = diff.first.begin(); it != diff.first.end(); ++it) {
-            impl->m_gateway->consume(uuid, it->first, it->second);
-        }
-    }
-
-    void
-    shutdown() {
-        COCAINE_LOG_INFO(impl->m_log, "remote node is shutting down")(
-            "uuid", uuid
-        );
-
-        impl->m_asio.post(std::bind(&locator_t::drop_node, impl, uuid));
-    }
-};
 
 io_service&
 locator_t::asio() {
