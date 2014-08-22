@@ -666,8 +666,8 @@ context_t::bootstrap() {
         try {
             insert(it->first, std::make_unique<actor_t>(*this, asio, get<api::service_t>(
                 it->second.type,
-                *this,
-                *asio,
+               *this,
+               *asio,
                 it->first,
                 it->second.args
             )));

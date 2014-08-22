@@ -128,7 +128,7 @@ private:
     // Session I/O
 
     void
-    handle(const boost::system::error_code& ec, const std::string& uuid);
+    signal_impl(const boost::system::error_code& ec, const std::string& uuid);
 
     // Context signals
 

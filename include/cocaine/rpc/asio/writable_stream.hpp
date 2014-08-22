@@ -49,20 +49,20 @@ class writable_stream {
     std::deque<boost::asio::const_buffer> m_messages;
     std::deque<handler_type> m_handlers;
 
-    enum class state { idle, flushing } m_state;
+    enum class states { idle, flushing } m_state;
 
 public:
     explicit
     writable_stream(const std::shared_ptr<channel_type>& channel):
         m_channel(channel),
-        m_state(state::idle)
+        m_state(states::idle)
     { }
 
     void
     write(const message_type& message, handler_type handler) {
         size_t bytes_written = 0;
 
-        if(m_state == state::idle) {
+        if(m_state == states::idle) {
             boost::system::error_code ec;
 
             // Try to write some data right away, as we don't have anything pending.
@@ -77,10 +77,10 @@ public:
         m_messages.emplace_back(boost::asio::buffer(message.data(), message.size()));
         m_handlers.emplace_back(handler);
 
-        if(m_state == state::flushing) {
+        if(m_state == states::flushing) {
             return;
         } else {
-            m_state = state::flushing;
+            m_state = states::flushing;
         }
 
         m_channel->async_write_some(buffer_sequence_t(m_messages.begin(), m_messages.end(), bytes_written),
@@ -126,8 +126,8 @@ private:
             }
         }
 
-        if(m_messages.empty() && m_state == state::flushing) {
-            m_state = state::idle;
+        if(m_messages.empty() && m_state == states::flushing) {
+            m_state = states::idle;
             return;
         }
 

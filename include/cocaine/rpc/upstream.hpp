@@ -33,13 +33,9 @@ class basic_upstream_t {
     const std::shared_ptr<session_t> session;
     const uint64_t index;
 
-    struct states {
-        enum values: int { active, sealed };
-    };
-
     // NOTE: Sealed upstreams ignore any messages. At some point it might change to an explicit way
     // to show that the operation won't be completed.
-    states::values state;
+    enum class states { active, sealed } state;
 
 public:
     basic_upstream_t(const std::shared_ptr<session_t>& session_, uint64_t index_):

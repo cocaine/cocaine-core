@@ -34,7 +34,7 @@ class chamber_t {
     struct named_runnable;
 
     const std::string name;
-    const std::shared_ptr<boost::asio::io_service>& asio;
+    const std::shared_ptr<boost::asio::io_service> asio;
 
     // Keeps reactor alive.
     std::unique_ptr<const boost::asio::io_service::work> work;

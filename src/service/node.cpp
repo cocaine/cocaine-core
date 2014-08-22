@@ -102,8 +102,8 @@ node_t::on_start_app(const std::map<std::string, std::string>& runlist) {
     dynamic_t::object_t result;
 
     for(auto it = runlist.begin(); it != runlist.end(); ++it) {
-        scoped_attributes_t attributes(*m_log, {
-            attribute::make("app", it->first)
+        blackhole::scoped_attributes_t attributes(*m_log, {
+            blackhole::attribute::make("app", it->first)
         });
 
         if(m_apps->count(it->first)) {

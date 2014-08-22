@@ -219,7 +219,7 @@ locator_t::link_node(const std::string& uuid, const std::vector<tcp::endpoint>& 
     using namespace std::placeholders;
 
     m_remotes[uuid] = std::make_shared<session_t>(std::move(channel), nullptr);
-    m_remotes[uuid]->signals.failure.connect(std::bind(&locator_t::handle, this, _1, uuid));
+    m_remotes[uuid]->signals.failure.connect(std::bind(&locator_t::signal_impl, this, _1, uuid));
 
     // Start the message dispatching.
     m_remotes[uuid]->pull();
@@ -340,7 +340,7 @@ locator_t::refresh(const std::string& name) -> refresh_result_t {
 }
 
 void
-locator_t::handle(const boost::system::error_code& ec, const std::string& uuid) {
+locator_t::signal_impl(const boost::system::error_code& ec, const std::string& uuid) {
     if(!ec) return;
 
     scoped_attributes_t attributes(*m_log, {
