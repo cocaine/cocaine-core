@@ -35,7 +35,7 @@
 
 #include <boost/mpl/list.hpp>
 
-namespace engine {
+namespace cocaine { namespace engine {
 
 class slave_t;
 
