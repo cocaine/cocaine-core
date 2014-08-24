@@ -54,13 +54,13 @@ node_t::node_t(context_t& context, boost::asio::io_service& asio, const std::str
     const auto storage = api::storage(m_context, "core");
 
     try {
-        COCAINE_LOG_INFO(m_log, "reading the runlist")(
+        COCAINE_LOG_INFO(m_log, "reading runlist")(
             "runlist", runlist_id
         );
 
         runlist = storage->get<decltype(runlist)>("runlists", runlist_id);
     } catch(const storage_error_t& e) {
-        COCAINE_LOG_WARNING(m_log, "unable to read the runlist: %s", e.what())(
+        COCAINE_LOG_WARNING(m_log, "unable to read runlist: %s", e.what())(
             "runlist", runlist_id
         );
     }
@@ -89,7 +89,7 @@ node_t::~node_t() {
         return;
     }
 
-    COCAINE_LOG_INFO(m_log, "stopping the apps");
+    COCAINE_LOG_INFO(m_log, "stopping apps");
 
     for(auto it = ptr->begin(); it != ptr->end(); ++it) {
         it->second->pause();

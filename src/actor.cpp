@@ -69,11 +69,11 @@ private:
                 return;
             }
 
-            COCAINE_LOG_ERROR(impl->m_log, "unable to accept a new client connection: %s", ec)(
+            COCAINE_LOG_ERROR(impl->m_log, "unable to accept client connection: %s", ec)(
                 "service", impl->m_prototype->name()
             );
         } else {
-            COCAINE_LOG_DEBUG(impl->m_log, "accepted a new client connection")(
+            COCAINE_LOG_DEBUG(impl->m_log, "accepted client connection")(
                 "endpoint", endpoint,
                 "service", impl->m_prototype->name()
             );

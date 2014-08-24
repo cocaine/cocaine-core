@@ -335,7 +335,7 @@ locator_t::on_refresh(const std::string& name) -> refresh_result_t {
             "active"
         }));
     } catch(const storage_error_t& e) {
-        throw cocaine::error_t("unable to read the routing group list - %s", e.what());
+        throw cocaine::error_t("unable to read routing group list - %s", e.what());
     }
 
     if(std::find(groups.begin(), groups.end(), name) != groups.end()) {
@@ -436,7 +436,7 @@ public:
             impl->m_remotes.clear();
         }
 
-        COCAINE_LOG_DEBUG(impl->m_log, "shutting down the clustering infrastructure");
+        COCAINE_LOG_DEBUG(impl->m_log, "shutting down clustering components");
 
         // Destroy the clustering stuff.
         impl->m_gateway.reset();

@@ -76,9 +76,6 @@ public:
 
     // Channel operations
 
-    void
-    invoke(const io::decoder_t::message_type& message);
-
     std::shared_ptr<io::basic_upstream_t>
     inject(const std::shared_ptr<const io::basic_dispatch_t>& dispatch);
 
@@ -111,6 +108,10 @@ public:
 
     auto
     active_channels() const -> std::map<uint64_t, std::string>;
+
+private:
+    void
+    invoke(const io::decoder_t::message_type& message);
 };
 
 } // namespace cocaine
