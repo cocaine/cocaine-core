@@ -84,7 +84,7 @@ execution_unit_t::attach_impl(const std::shared_ptr<tcp::socket>& ptr, const io:
 
     // Bind the shutdown signals.
     m_sessions[fd]->signals.shutdown.connect(
-        std::bind(&execution_unit_t::on_session_shutdown, this, std::placeholders::_1, fd)
+        std::bind(&execution_unit_t::on_shutdown, this, std::placeholders::_1, fd)
     );
 
     // Start the message dispatching.
@@ -92,7 +92,7 @@ execution_unit_t::attach_impl(const std::shared_ptr<tcp::socket>& ptr, const io:
 }
 
 void
-execution_unit_t::on_session_shutdown(const boost::system::error_code& ec, int fd) {
+execution_unit_t::on_shutdown(const boost::system::error_code& ec, int fd) {
     auto it = m_sessions.find(fd);
 
     BOOST_ASSERT(ec && it != m_sessions.end());
