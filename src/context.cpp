@@ -622,7 +622,7 @@ context_t::locate(const std::string& name) const -> boost::optional<const actor_
 }
 
 void
-context_t::attach(const std::shared_ptr<boost::asio::ip::tcp::socket>& ptr, const std::shared_ptr<const io::basic_dispatch_t>& dispatch) {
+context_t::attach(const std::shared_ptr<boost::asio::ip::tcp::socket>& ptr, const dispatch_ptr_t& dispatch) {
     m_pool[ptr->native_handle() % m_pool.size()]->attach(ptr, dispatch);
 }
 
