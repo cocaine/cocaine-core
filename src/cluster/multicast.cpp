@@ -89,7 +89,7 @@ struct multicast_t::announce_t {
         std::vector<tcp::endpoint>
     > tuple_type;
 
-    std::array<char, 1024> buffer;
+    std::array<char, 65536> buffer;
     udp::endpoint endpoint;
 };
 
