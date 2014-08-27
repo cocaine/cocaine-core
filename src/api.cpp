@@ -168,8 +168,11 @@ public:
 
     void
     operator()() {
+        typedef std::vector<endpoint_type>::const_iterator
+                iterator_type;
+
         async_connect(*socket, endpoints.begin(), std::bind(
-           &connect_action_t::finalize,
+           &connect_action_t::finalize<iterator_type>,
             shared_from_this(),
             std::placeholders::_1,
             std::placeholders::_2
@@ -177,8 +180,9 @@ public:
     }
 
 private:
+    template<class Iterator>
     void
-    finalize(const boost::system::error_code& ec, decltype(endpoints)::const_iterator endpoint) {
+    finalize(const boost::system::error_code& ec, Iterator endpoint) {
         if(!ec) {
             COCAINE_LOG_DEBUG(parent->m_log, "connected to remote service using %s", *endpoint);
             client.connect(std::move(socket));
