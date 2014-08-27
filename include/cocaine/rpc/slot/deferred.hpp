@@ -58,7 +58,7 @@ struct deferred_slot:
             // be already in use in some other processing thread of the service.
             (*result.queue)->attach(std::move(upstream));
         } catch(const boost::system::system_error& e) {
-            upstream.template send<typename protocol::error>(e.code().value(), std::string(e.code().message()));
+            upstream.template send<typename protocol::error>(e.code().value(), e.code().message());
         } catch(const std::exception& e) {
             upstream.template send<typename protocol::error>(error::service_error, std::string(e.what()));
         }

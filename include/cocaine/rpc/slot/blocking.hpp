@@ -52,7 +52,7 @@ struct blocking_slot:
             upstream.template send<typename protocol::chunk>(this->call(std::move(args)));
             upstream.template send<typename protocol::choke>();
         } catch(const boost::system::system_error& e) {
-            upstream.template send<typename protocol::error>(e.code().value(), std::string(e.code().message()));
+            upstream.template send<typename protocol::error>(e.code().value(), e.code().message());
         } catch(const std::exception& e) {
             upstream.template send<typename protocol::error>(error::service_error, std::string(e.what()));
         }
@@ -93,7 +93,7 @@ struct blocking_slot<Event, void>:
             // This is needed anyway so that service clients could detect operation completion.
             upstream.template send<typename protocol::choke>();
         } catch(const boost::system::system_error& e) {
-            upstream.template send<typename protocol::error>(e.code().value(), std::string(e.code().message()));
+            upstream.template send<typename protocol::error>(e.code().value(), e.code().message());
         } catch(const std::exception& e) {
             upstream.template send<typename protocol::error>(error::service_error, std::string(e.what()));
         }
