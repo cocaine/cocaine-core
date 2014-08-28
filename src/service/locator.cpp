@@ -40,6 +40,8 @@
 #include "cocaine/traits/tuple.hpp"
 #include "cocaine/traits/vector.hpp"
 
+#include "cocaine/tuple.hpp"
+
 #include <blackhole/scoped_attributes.hpp>
 
 #include <boost/asio/connect.hpp>
@@ -108,10 +110,7 @@ locator_t::remote_client_t::on_announce(const results::connect& update) {
     std::ostringstream stream;
     std::ostream_iterator<std::string> builder(stream, ", ");
 
-    std::transform(update.begin(), update.end(),
-        builder,
-        std::bind(&results::connect::value_type::first, std::placeholders::_1)
-    );
+    std::transform(update.begin(), update.end(), builder, tuple::nth_element<0>());
 
     COCAINE_LOG_INFO(impl->m_log, "remote node has updated the following services: %s", stream.str())(
         "uuid", uuid
@@ -395,14 +394,15 @@ public:
 
     void
     operator()() {
-        impl->m_resolve.reset();
-
         if(!impl->m_remotes.empty()) {
             COCAINE_LOG_DEBUG(impl->m_log, "cleaning up %d remote node clients", impl->m_remotes.size());
 
             // Disconnect all the remote nodes.
             impl->m_remotes.clear();
         }
+
+        // Destroy the loopback locator connection.
+        impl->m_resolve.reset();
 
         COCAINE_LOG_DEBUG(impl->m_log, "shutting down clustering components");
 
@@ -426,7 +426,7 @@ locator_t::on_context_shutdown() {
         ptr->streams.clear();
     }
 
-    // Finish off the rest of internal state inside the reactor's event loop.
+    // Schedule the rest of internal state cleanup inside the reactor's event loop.
     m_asio.post(cleanup_action_t(this));
 }
 
