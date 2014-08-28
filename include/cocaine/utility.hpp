@@ -84,7 +84,11 @@ struct pristine {
 
 template<class F, class = void>
 struct result_of {
+#if defined(__clang__)
+    typedef decltype(std::declval<F>()) type;
+#else
     typedef typename std::result_of<F>::type type;
+#endif
 };
 
 template<class F>
