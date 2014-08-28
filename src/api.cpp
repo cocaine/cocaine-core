@@ -130,7 +130,7 @@ public:
 
     virtual
     void
-    discard(const boost::system::error_code& ec) {
+    discard(const boost::system::error_code& ec) const {
         parent->m_asio.post(std::bind(handle, ec));
     }
 
@@ -200,7 +200,7 @@ private:
     void
     finalize(const boost::system::error_code& ec, Iterator endpoint) {
         if(!ec) {
-            COCAINE_LOG_DEBUG(parent->m_log, "connected to remote service using %s", *endpoint);
+            COCAINE_LOG_DEBUG(parent->m_log, "connected to remote service via %s", *endpoint);
             client.connect(std::move(socket));
         } else {
             socket = nullptr;
