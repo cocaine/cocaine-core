@@ -73,19 +73,15 @@ class client:
     public details::basic_client_t
 {
     template<class Event>
-    struct invoke_traits {
-        typedef upstream<typename io::event_traits<Event>::dispatch_type> upstream_type;
-        typedef dispatch<typename io::event_traits<Event>::upstream_type> dispatch_type;
-
-        typedef std::shared_ptr<const dispatch_type> dispatch_ptr_type;
+    struct traits {
+        typedef upstream<typename io::event_traits<Event>::dispatch_type>       upstream_type;
+        typedef dispatch<typename io::event_traits<Event>::upstream_type> const dispatch_type;
     };
 
 public:
     template<class Event, typename... Args>
-    auto
-    invoke(const typename invoke_traits<Event>::dispatch_ptr_type& dispatch, Args&&... args)
-        -> typename invoke_traits<Event>::upstream_type
-    {
+    typename traits<Event>::upstream_type
+    invoke(const std::shared_ptr<typename traits<Event>::dispatch_type>& dispatch, Args&&... args) {
         if(!is_connected()) {
             throw cocaine::error_t("client is not connected");
         }
