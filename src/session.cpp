@@ -96,15 +96,13 @@ session_t::pull_action_t::operator()() {
 void
 session_t::pull_action_t::finalize(const boost::system::error_code& ec) {
     if(ec) {
-        session->signals.shutdown(ec);
-        return;
+        return session->signals.shutdown(ec);
     }
 
     try {
         session->invoke(message);
     } catch(...) {
-        session->signals.shutdown(error::uncaught_error);
-        return;
+        return session->signals.shutdown(error::uncaught_error);
     }
 
     operator()();
@@ -145,7 +143,7 @@ session_t::push_action_t::operator()() {
 void
 session_t::push_action_t::finalize(const boost::system::error_code& ec) {
     if(ec) {
-        session->signals.shutdown(ec);
+        return session->signals.shutdown(ec);
     }
 }
 

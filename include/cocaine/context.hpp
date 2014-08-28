@@ -22,7 +22,9 @@
 #define COCAINE_CONTEXT_HPP
 
 #include "cocaine/common.hpp"
-#include "cocaine/dynamic.hpp"
+
+#include "cocaine/dynamic/dynamic.hpp"
+
 #include "cocaine/locked_ptr.hpp"
 #include "cocaine/repository.hpp"
 

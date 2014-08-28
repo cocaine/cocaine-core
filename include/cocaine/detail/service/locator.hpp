@@ -22,15 +22,14 @@
 #ifndef COCAINE_SERVICE_LOCATOR_HPP
 #define COCAINE_SERVICE_LOCATOR_HPP
 
-#include "cocaine/common.hpp"
-#include "cocaine/locked_ptr.hpp"
-
 #include "cocaine/api/cluster.hpp"
 #include "cocaine/api/resolve.hpp"
 #include "cocaine/api/service.hpp"
 
 #include "cocaine/idl/locator.hpp"
 #include "cocaine/rpc/dispatch.hpp"
+
+#include "cocaine/locked_ptr.hpp"
 
 namespace cocaine {
 

@@ -68,8 +68,7 @@ public:
             bytes_written = m_channel->write_some(boost::asio::buffer(message.data(), message.size()), ec);
 
             if(!ec && bytes_written == message.size()) {
-                m_channel->get_io_service().post(std::bind(handler, ec));
-                return;
+                return m_channel->get_io_service().post(std::bind(handler, ec));
             }
         }
 

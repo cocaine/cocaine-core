@@ -317,7 +317,7 @@ app_t::pause() {
     } catch(const cocaine::error_t& e) {
         COCAINE_LOG_ERROR(m_log, "unable to stop engine - %s", e.what());
 
-        // Eventually the process will crash because the engine's thread is still on.
+        // NOTE: Eventually the process will crash because the engine's thread is still on.
         return;
     }
 
