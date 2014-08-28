@@ -96,7 +96,7 @@ basic_client_t::operator=(const basic_client_t& rhs) {
 void
 basic_client_t::on_interrupt(const boost::system::error_code& COCAINE_UNUSED_(ec)) {
     m_session->detach();
-    m_session.reset();
+    m_session = nullptr;
 }
 
 }}} // namespace cocaine::api::details
@@ -128,6 +128,7 @@ public:
         on<protocol::choke>(std::bind(&resolve_action_t::on_choke, this));
     }
 
+    virtual
     void
     discard(const boost::system::error_code& ec) {
         parent->m_asio.post(std::bind(handle, ec));
@@ -202,7 +203,7 @@ private:
             COCAINE_LOG_DEBUG(parent->m_log, "connected to remote service using %s", *endpoint);
             client.connect(std::move(socket));
         } else {
-            socket.reset();
+            socket = nullptr;
         }
 
         parent->m_asio.post(std::bind(handle, ec));

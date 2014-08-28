@@ -71,6 +71,12 @@ public:
     process(const decoder_t::message_type& message, const upstream_ptr_t& upstream) const = 0;
 
     virtual
+    void
+    discard(const boost::system::error_code& COCAINE_UNUSED_(ec)) {
+        // Called on abnormal channel destruction.
+    }
+
+    virtual
     auto
     graph() const -> const dispatch_graph_t& = 0;
 

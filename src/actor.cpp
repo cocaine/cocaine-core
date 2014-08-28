@@ -147,7 +147,7 @@ actor_t::terminate() {
     }
 
     m_acceptors.clear();
-    m_chamber.reset();
+    m_chamber = nullptr;
 }
 
 auto

@@ -322,7 +322,6 @@ app_t::pause() {
     }
 
     m_thread->join();
-    m_thread.reset();
 
     COCAINE_LOG_INFO(m_log, "engine is now stopped");
 }

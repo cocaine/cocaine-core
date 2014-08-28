@@ -158,13 +158,13 @@ locator_t::cleanup_action_t::operator()() {
     }
 
     // Destroy the loopback locator connection.
-    impl->m_resolve.reset();
+    impl->m_resolve = nullptr;
 
     COCAINE_LOG_DEBUG(impl->m_log, "shutting down clustering components");
 
     // Destroy the clustering stuff.
-    impl->m_gateway.reset();
-    impl->m_cluster.reset();
+    impl->m_gateway = nullptr;
+    impl->m_cluster = nullptr;
 }
 
 // Locator
@@ -176,7 +176,7 @@ locator_t::locator_t(context_t& context, io_service& asio, const std::string& na
     m_log(context.log(name)),
     m_asio(asio),
     m_uuid(unique_id_t().string()),
-    m_resolve(new api::resolve_t(context.log(name), asio)),
+    m_resolve(new api::resolve_t(context.log(name + ":resolve"), asio)),
     m_routing(new router_t(*m_log.get()))
 {
     using namespace std::placeholders;
@@ -204,14 +204,15 @@ locator_t::locator_t(context_t& context, io_service& asio, const std::string& na
         throw cocaine::error_t("unable to initialize routing groups - %s", e.what());
     }
 
-    if(root.as_object().count("discovery")) {
-        const auto& cluster_conf = root.as_object().at("discovery").as_object();
+    if(root.as_object().count("cluster")) {
+        const auto& cluster_conf = root.as_object().at("cluster").as_object();
         const auto& cluster_type = cluster_conf.at("type", "unspecified").as_string();
         const auto& cluster_args = cluster_conf.at("args", dynamic_t::object_t());
 
         COCAINE_LOG_INFO(m_log, "using '%s' for cluster discovery", cluster_type);
 
-        m_cluster = m_context.get<api::cluster_t>(cluster_type, m_context, *this, name, cluster_args);
+        m_cluster = m_context.get<api::cluster_t>(cluster_type, m_context, *this, name + ":cluster",
+                                                  cluster_args);
     }
 
     if(root.as_object().count("gateway")) {
@@ -221,7 +222,7 @@ locator_t::locator_t(context_t& context, io_service& asio, const std::string& na
 
         COCAINE_LOG_INFO(m_log, "using '%s' as a cluster accessor", gateway_type);
 
-        m_gateway = m_context.get<api::gateway_t>(gateway_type, m_context, name, gateway_args);
+        m_gateway = m_context.get<api::gateway_t>(gateway_type, m_context, name + ":gateway", gateway_args);
     }
 
     // Connect service lifecycle signals.

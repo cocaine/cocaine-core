@@ -221,7 +221,7 @@ void
 session_t::detach() {
     {
         std::lock_guard<std::mutex> guard(mutex);
-        ptr.reset();
+        ptr = nullptr;
     }
 
     // Detach all the signal handlers, because the session will be in detached state and triggering
