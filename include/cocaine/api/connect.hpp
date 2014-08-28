@@ -43,6 +43,9 @@ public:
     bool
     is_connected() const;
 
+    auto
+    session() const -> const session_t&;
+
     virtual
     int
     version() const = 0;
@@ -51,6 +54,9 @@ public:
 
     basic_client_t() = default;
     basic_client_t(const basic_client_t& other);
+
+    virtual
+   ~basic_client_t();
 
     basic_client_t&
     operator=(const basic_client_t& rhs);

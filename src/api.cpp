@@ -63,8 +63,23 @@ basic_client_t::is_connected() const {
     return static_cast<bool>(m_session);
 }
 
+auto
+basic_client_t::session() const -> const session_t& {
+    if(!is_connected()) {
+        throw cocaine::error_t("client is not connected");
+    }
+
+    return *m_session;
+}
+
 basic_client_t::basic_client_t(const basic_client_t& other) {
     *this = other;
+}
+
+basic_client_t::~basic_client_t() {
+    if(is_connected()) {
+        m_session->detach();
+    }
 }
 
 basic_client_t&
@@ -79,7 +94,7 @@ basic_client_t::operator=(const basic_client_t& rhs) {
 }
 
 void
-basic_client_t::on_interrupt(const boost::system::error_code& COCAINE_UNUSED(ec)) {
+basic_client_t::on_interrupt(const boost::system::error_code& COCAINE_UNUSED_(ec)) {
     m_session->detach();
     m_session.reset();
 }
@@ -129,7 +144,7 @@ private:
     }
 
     void
-    on_error(int code, const std::string& COCAINE_UNUSED(reason)) {
+    on_error(int code, const std::string& COCAINE_UNUSED_(reason)) {
         parent->m_asio.post(std::bind(handle, static_cast<error::locator_errors>(code)));
     }
 
@@ -218,11 +233,7 @@ resolve_t::resolve_t(std::unique_ptr<logging::log_t> log, io_service& asio, cons
 
 void
 resolve_t::resolve(details::basic_client_t& client, const std::string& name, handler_type handle) {
-    auto dispatch = std::make_shared<resolve_action_t>(
-        this,
-        client,
-        handle
-    );
+    auto dispatch = std::make_shared<resolve_action_t>(this, client, handle);
 
     if(!m_locator.is_connected()) {
         m_pending.push_back({dispatch, name});
