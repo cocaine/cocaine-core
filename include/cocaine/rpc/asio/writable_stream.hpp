@@ -21,7 +21,6 @@
 #ifndef COCAINE_IO_BUFFERED_WRITABLE_STREAM_HPP
 #define COCAINE_IO_BUFFERED_WRITABLE_STREAM_HPP
 
-#include "cocaine/rpc/asio/buffer_sequence.hpp"
 #include "cocaine/rpc/asio/errors.hpp"
 
 #include <functional>
@@ -74,7 +73,11 @@ public:
             }
         }
 
-        m_messages.emplace_back(boost::asio::buffer(message.data(), message.size()));
+        m_messages.emplace_back(
+            message.data() + bytes_written,
+            message.size() - bytes_written
+        );
+
         m_handlers.emplace_back(handler);
 
         if(m_state == states::flushing) {
@@ -83,7 +86,8 @@ public:
             m_state = states::flushing;
         }
 
-        m_channel->async_write_some(buffer_sequence_t(m_messages.begin(), m_messages.end(), bytes_written),
+        m_channel->async_write_some(
+            m_messages,
             std::bind(&writable_stream::flush, this, std::placeholders::_1, std::placeholders::_2)
         );
     }
@@ -114,6 +118,7 @@ private:
             const size_t message_size = boost::asio::buffer_size(m_messages.front());
 
             if(message_size > bytes_written) {
+                m_messages.front() = m_messages.front() + bytes_written;
                 break;
             } else {
                 bytes_written -= message_size;
@@ -131,7 +136,8 @@ private:
             return;
         }
 
-        m_channel->async_write_some(buffer_sequence_t(m_messages.begin(), m_messages.end(), bytes_written),
+        m_channel->async_write_some(
+            m_messages,
             std::bind(&writable_stream::flush, this, std::placeholders::_1, std::placeholders::_2)
         );
     }
