@@ -466,8 +466,6 @@ struct locator_category_t:
         switch(code) {
           case cocaine::error::locator_errors::service_not_available:
             return "service is not available";
-          case cocaine::error::locator_errors::service_not_reachable:
-            return "service is not reachable";
           case cocaine::error::locator_errors::routing_storage_error:
             return "routing storage is unavailable";
         }
