@@ -136,6 +136,37 @@ locator_t::remote_client_t::on_shutdown() {
     impl->m_asio.post(std::bind(&locator_t::drop_node, impl, uuid));
 }
 
+class locator_t::cleanup_action_t {
+    locator_t* impl;
+
+public:
+    cleanup_action_t(locator_t* impl_):
+        impl(impl_)
+    { }
+
+    void
+    operator()();
+};
+
+void
+locator_t::cleanup_action_t::operator()() {
+    if(!impl->m_remotes.empty()) {
+        COCAINE_LOG_DEBUG(impl->m_log, "cleaning up %d remote node clients", impl->m_remotes.size());
+
+        // Disconnect all the remote nodes.
+        impl->m_remotes.clear();
+    }
+
+    // Destroy the loopback locator connection.
+    impl->m_resolve.reset();
+
+    COCAINE_LOG_DEBUG(impl->m_log, "shutting down clustering components");
+
+    // Destroy the clustering stuff.
+    impl->m_gateway.reset();
+    impl->m_cluster.reset();
+}
+
 // Locator
 
 locator_t::locator_t(context_t& context, io_service& asio, const std::string& name, const dynamic_t& root):
@@ -383,34 +414,6 @@ locator_t::on_service(const actor_t& actor) {
         ptr->snapshot.erase(actor.prototype().name());
     }
 }
-
-class locator_t::cleanup_action_t {
-    locator_t* impl;
-
-public:
-    cleanup_action_t(locator_t* impl_):
-        impl(impl_)
-    { }
-
-    void
-    operator()() {
-        if(!impl->m_remotes.empty()) {
-            COCAINE_LOG_DEBUG(impl->m_log, "cleaning up %d remote node clients", impl->m_remotes.size());
-
-            // Disconnect all the remote nodes.
-            impl->m_remotes.clear();
-        }
-
-        // Destroy the loopback locator connection.
-        impl->m_resolve.reset();
-
-        COCAINE_LOG_DEBUG(impl->m_log, "shutting down clustering components");
-
-        // Destroy the clustering stuff.
-        impl->m_gateway.reset();
-        impl->m_cluster.reset();
-    }
-};
 
 void
 locator_t::on_context_shutdown() {

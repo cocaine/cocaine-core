@@ -168,8 +168,8 @@ class resolve_t::connect_action_t:
     std::unique_ptr<tcp::socket> socket;
 
 public:
-    connect_action_t(resolve_t* parent_, details::basic_client_t& client_, const std::vector<endpoint_type>& endpoints_,
-                     handler_type handle_)
+    connect_action_t(resolve_t* parent_, details::basic_client_t& client_,
+                     const std::vector<endpoint_type>& endpoints_, handler_type handle_)
     :
         parent(parent_),
         client(client_),
@@ -215,7 +215,9 @@ const std::vector<resolve_t::endpoint_type> resolve_t::kDefaultEndpoints = {
     { address::from_string("127.0.0.1"), 10053 }
 };
 
-resolve_t::resolve_t(std::unique_ptr<logging::log_t> log, io_service& asio, const std::vector<endpoint_type>& endpoints):
+resolve_t::resolve_t(std::unique_ptr<logging::log_t> log, io_service& asio,
+                     const std::vector<endpoint_type>& endpoints)
+:
     m_log(std::move(log)),
     m_asio(asio)
 {
@@ -243,7 +245,9 @@ resolve_t::resolve(details::basic_client_t& client, const std::string& name, han
 }
 
 void
-resolve_t::connect(details::basic_client_t& client, const std::vector<endpoint_type>& endpoints, handler_type handle) {
+resolve_t::connect(details::basic_client_t& client, const std::vector<endpoint_type>& endpoints,
+                   handler_type handle)
+{
     m_asio.dispatch(std::bind(&connect_action_t::operator(),
         std::make_shared<connect_action_t>(this, client, endpoints, handle)
     ));

@@ -56,6 +56,8 @@ class locator_t:
     class remote_client_t;
     class router_t;
 
+    class cleanup_action_t;
+
     context_t& m_context;
 
     const std::unique_ptr<logging::log_t> m_log;
@@ -80,6 +82,7 @@ class locator_t:
         std::map<std::string, streamed<results::connect>> streams;
     };
 
+    // Local services state.
     synchronized<locals_t> m_locals;
 
     // Clustering.
@@ -88,9 +91,6 @@ class locator_t:
 
     // Used to resolve service names against service groups based on weights and other metrics.
     std::unique_ptr<router_t> m_routing;
-
-    // Used to clean up non-synchronized internal state inside the reactor's event loop.
-    class cleanup_action_t;
 
 public:
     locator_t(context_t& context, boost::asio::io_service& asio, const std::string& name, const dynamic_t& args);

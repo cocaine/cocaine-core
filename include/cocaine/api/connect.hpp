@@ -89,6 +89,7 @@ public:
         auto ptr = m_session->inject(dispatch);
 
         // TODO: Locking?
+        // Check for message protocol compatibility.
         upstream<Tag>(ptr).template send<Event>(std::forward<Args>(args)...);
 
         return ptr;
