@@ -120,15 +120,15 @@ private:
             if(message_size > bytes_written) {
                 m_messages.front() = m_messages.front() + bytes_written;
                 break;
-            } else {
-                bytes_written -= message_size;
-
-                // Queue this block's handler for invocation.
-                m_channel->get_io_service().post(std::bind(m_handlers.front(), ec));
-
-                m_messages.pop_front();
-                m_handlers.pop_front();
             }
+
+            bytes_written -= message_size;
+
+            // Queue this block's handler for invocation.
+            m_channel->get_io_service().post(std::bind(m_handlers.front(), ec));
+
+            m_messages.pop_front();
+            m_handlers.pop_front();
         }
 
         if(m_messages.empty() && m_state == states::flushing) {
