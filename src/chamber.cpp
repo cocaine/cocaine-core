@@ -127,7 +127,7 @@ chamber_t::stats_periodic_action_t::finalize(const boost::system::error_code& ec
     // Sum up the user and system running time.
     timeradd(&tick_diff.ru_utime, &tick_diff.ru_stime, &real_time);
 
-    impl->load((real_time.tv_sec * 1000000.0f + real_time.tv_usec) / interval.total_microseconds());
+    impl->load((real_time.tv_sec * 1e6 + real_time.tv_usec) / interval.total_microseconds());
 
     operator()();
 }
