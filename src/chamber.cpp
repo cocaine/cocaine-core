@@ -77,11 +77,7 @@ public:
         impl(impl_),
         interval(interval_)
     {
-#if defined(__linux__)
-        getrusage(RUSAGE_THREAD, &last_tick);
-#else
-        getrusage(RUSAGE_SELF, &last_tick);
-#endif
+        std::memset(&last_tick, 0, sizeof(last_tick));
     }
 
     void
