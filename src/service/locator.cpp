@@ -95,17 +95,27 @@ private:
 
 void
 locator_t::remote_client_t::on_link(const boost::system::error_code& ec) {
+    scoped_attributes_t attributes(*impl->m_log, {
+        attribute::make("uuid", uuid)
+    });
+
     if(ec) {
         COCAINE_LOG_ERROR(impl->m_log, "unable to connect to remote node: [%d] %s",
             ec.value(), ec.message()
-        )("uuid", uuid);
+        );
 
+        // Safe to erase directly — client is detached.
         impl->m_remotes.erase(uuid);
 
         return;
     }
 
-    impl->m_remotes[uuid]->invoke<locator::connect>(shared_from_this(), impl->m_uuid);
+    if(!impl->m_remotes.count(uuid)) {
+        COCAINE_LOG_ERROR(impl->m_log, "client has been dropped while connecting to remote node");
+        return;
+    }
+
+    impl->m_remotes.at(uuid).invoke<locator::connect>(shared_from_this(), impl->m_uuid);
 }
 
 void
@@ -270,13 +280,9 @@ locator_t::link_node(const std::string& uuid, const std::vector<tcp::endpoint>& 
         "uuid", uuid
     );
 
-    auto client = std::make_shared<api::client<locator_tag>>();
-
-    m_resolve->connect(*client, endpoints, std::bind(&remote_client_t::on_link,
+    m_resolve->connect(m_remotes[uuid], endpoints, std::bind(&remote_client_t::on_link,
         std::make_shared<remote_client_t>(this, uuid), std::placeholders::_1
     ));
-
-    m_remotes[uuid] = client;
 }
 
 void
@@ -387,7 +393,7 @@ locator_t::on_cluster() const -> results::cluster {
     results::cluster result;
 
     for(auto it = m_remotes.begin(); it != m_remotes.end(); ++it) {
-        result[it->first] = it->second->session().remote_endpoint();
+        result[it->first] = it->second.session().remote_endpoint();
     }
 
     return result;
