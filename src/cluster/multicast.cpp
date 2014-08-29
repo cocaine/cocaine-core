@@ -142,14 +142,14 @@ multicast_t::multicast_t(context_t& context, interface& locator, const std::stri
 }
 
 multicast_t::~multicast_t() {
+    m_timer.cancel();
+    m_socket.close();
+
     for(auto it = m_expirations.begin(); it != m_expirations.end(); ++it) {
         it->second->cancel();
     }
 
     m_expirations.clear();
-
-    m_timer.cancel();
-    m_socket.close();
 }
 
 void
@@ -188,7 +188,7 @@ multicast_t::on_publish(const boost::system::error_code& ec) {
             );
         }
     } else {
-        COCAINE_LOG_ERROR(m_log, "unable to announce local endpoints: no endpoints have been found");
+        COCAINE_LOG_ERROR(m_log, "unable to announce local endpoints: node is not reachable");
     }
 
     m_timer.expires_from_now(m_config.interval);
@@ -196,7 +196,9 @@ multicast_t::on_publish(const boost::system::error_code& ec) {
 }
 
 void
-multicast_t::on_receive(const boost::system::error_code& ec, size_t rcvd, const std::shared_ptr<announce_t>& ptr) {
+multicast_t::on_receive(const boost::system::error_code& ec, size_t bytes_received,
+                        const std::shared_ptr<announce_t>& ptr)
+{
     if(ec) {
         if(ec != boost::asio::error::operation_aborted) {
             COCAINE_LOG_ERROR(m_log, "unexpected error in multicast_t::on_receive(): [%d] %s",
@@ -210,7 +212,7 @@ multicast_t::on_receive(const boost::system::error_code& ec, size_t rcvd, const 
     msgpack::unpacked unpacked;
 
     try {
-        msgpack::unpack(&unpacked, ptr->buffer.data(), rcvd);
+        msgpack::unpack(&unpacked, ptr->buffer.data(), bytes_received);
     } catch(const msgpack::unpack_error& e) {
         COCAINE_LOG_ERROR(m_log, "unable to unpack an announce");
         return;
@@ -227,9 +229,9 @@ multicast_t::on_receive(const boost::system::error_code& ec, size_t rcvd, const 
     }
 
     if(uuid != m_locator.uuid()) {
-        COCAINE_LOG_DEBUG(m_log, "received %d remote endpoint(s) from %s",
-            endpoints.size(), ptr->endpoint
-        )("uuid", uuid);
+        COCAINE_LOG_DEBUG(m_log, "received %d endpoint(s) from %s", endpoints.size(), ptr->endpoint)(
+            "uuid", uuid
+        );
 
         auto& expiration = m_expirations[uuid];
 
