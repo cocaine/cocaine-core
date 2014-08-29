@@ -59,10 +59,9 @@ execution_unit_t::attach(const std::shared_ptr<tcp::socket>& ptr, const io::disp
     m_asio->post(std::bind(&execution_unit_t::attach_impl, this, ptr, dispatch));
 }
 
-void
-execution_unit_t::detach(int fd) {
-    m_sessions[fd]->detach();
-    m_sessions.erase(fd);
+double
+execution_unit_t::utilization() const {
+    return m_chamber->load_avg1();
 }
 
 void
@@ -88,6 +87,12 @@ execution_unit_t::attach_impl(const std::shared_ptr<tcp::socket>& ptr, const io:
 
     // Start the message dispatching.
     m_sessions[fd]->pull();
+}
+
+void
+execution_unit_t::detach(int fd) {
+    m_sessions[fd]->detach();
+    m_sessions.erase(fd);
 }
 
 void

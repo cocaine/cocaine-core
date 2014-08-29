@@ -27,8 +27,13 @@
 #include "cocaine/memory.hpp"
 
 #include "cocaine/detail/chamber.hpp"
+#include "cocaine/detail/engine.hpp"
 
 #include "cocaine/rpc/dispatch.hpp"
+
+#include <blackhole/scoped_attributes.hpp>
+
+using namespace blackhole;
 
 using namespace boost::asio;
 using namespace boost::asio::ip;
@@ -64,23 +69,28 @@ public:
 private:
     void
     finalize(const boost::system::error_code& ec) {
+        scoped_attributes_t attributes(*impl->m_log, {
+            attribute::make("service", impl->m_prototype->name())
+        });
+
         if(ec) {
             if(ec == boost::asio::error::operation_aborted) {
                 return;
             }
 
-            COCAINE_LOG_ERROR(impl->m_log, "unable to accept client connection: %s", ec)(
-                "service", impl->m_prototype->name()
+            COCAINE_LOG_ERROR(impl->m_log, "unable to accept client connection: [%d] %s",
+                ec.value(), ec.message()
             );
         } else {
-            COCAINE_LOG_DEBUG(impl->m_log, "accepted client connection")(
-                "endpoint", endpoint,
-                "service", impl->m_prototype->name()
-            );
+            execution_unit_t& engine = impl->m_context.engine();
 
-            // This won't attach the socket immediately, instead it will post a new action to the designated
-            // unit's event loop queue. It could probably be done with some locking, but whatever.
-            impl->m_context.attach(std::make_shared<tcp::socket>(std::move(peer)), impl->m_prototype);
+            COCAINE_LOG_DEBUG(impl->m_log, "attaching client to engine with utilization of %.2f%%",
+                engine.utilization() * 100
+            )("endpoint", endpoint);
+
+            // This won't attach the socket immediately, instead it will post a new action to the
+            // designated unit's event loop queue.
+            engine.attach(std::make_shared<tcp::socket>(std::move(peer)), impl->m_prototype);
         }
 
         operator()();

@@ -322,6 +322,10 @@ config_t::config_t(const std::string& source) {
 
     network.pool = network_config.at("pool", boost::thread::hardware_concurrency() * 2).as_uint();
 
+    if(network.pool <= 0) {
+        throw cocaine::error_t("network I/O pool size must be positive");
+    }
+
     boost::asio::io_service service;
     boost::asio::ip::tcp::resolver resolver(service);
     boost::asio::ip::tcp::resolver::iterator it, end;
@@ -621,9 +625,22 @@ context_t::locate(const std::string& name) const -> boost::optional<const actor_
     return boost::optional<const actor_t&>(it != ptr->end(), *it->second);
 }
 
-void
-context_t::attach(const std::shared_ptr<boost::asio::ip::tcp::socket>& ptr, const dispatch_ptr_t& dispatch) {
-    m_pool[ptr->native_handle() % m_pool.size()]->attach(ptr, dispatch);
+namespace {
+
+struct utilization_t {
+    typedef std::unique_ptr<execution_unit_t> value_type;
+
+    bool
+    operator()(const value_type& lhs, const value_type& rhs) const {
+        return lhs->utilization() < rhs->utilization();
+    }
+};
+
+} // namespace
+
+auto
+context_t::engine() -> execution_unit_t& {
+    return **std::min_element(m_pool.begin(), m_pool.end(), utilization_t());
 }
 
 void
