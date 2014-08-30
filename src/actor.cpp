@@ -61,9 +61,10 @@ public:
 
     void
     operator()() {
-        socket.async_accept(peer, endpoint,
-            std::bind(&accept_action_t::finalize, shared_from_this(), std::placeholders::_1)
-        );
+        socket.async_accept(peer, endpoint, std::bind(&accept_action_t::finalize,
+            shared_from_this(),
+            std::placeholders::_1
+        ));
     }
 
 private:
@@ -138,11 +139,12 @@ actor_t::run(std::vector<tcp::endpoint> endpoints) {
         );
 
         m_acceptors.emplace_back(*m_asio, *it);
+    }
 
-        m_asio->dispatch(std::bind(&accept_action_t::operator(), std::make_shared<accept_action_t>(
-            this,
-            m_acceptors.back()
-        )));
+    for(auto it = m_acceptors.begin(); it != m_acceptors.end(); ++it) {
+        m_asio->post(std::bind(&accept_action_t::operator(),
+            std::make_shared<accept_action_t>(this, *it)
+        ));
     }
 
     m_chamber = std::make_unique<io::chamber_t>(m_prototype->name(), m_asio);

@@ -51,9 +51,10 @@ basic_client_t::connect(std::unique_ptr<tcp::socket> socket) {
         nullptr
     );
 
-    m_session->signals.shutdown.connect(
-        std::bind(&basic_client_t::on_interrupt, this, std::placeholders::_1)
-    );
+    m_session->signals.shutdown.connect(std::bind(&basic_client_t::on_interrupt,
+        this,
+        std::placeholders::_1
+    ));
 
     m_session->pull();
 }
@@ -90,9 +91,10 @@ basic_client_t::operator=(const basic_client_t& rhs) {
         return *this;
     }
 
-    m_session->signals.shutdown.connect(
-        std::bind(&basic_client_t::on_interrupt, this, std::placeholders::_1)
-    );
+    m_session->signals.shutdown.connect(std::bind(&basic_client_t::on_interrupt,
+        this,
+        std::placeholders::_1
+    ));
 
     return *this;
 }
@@ -144,7 +146,7 @@ private:
         if(version == client.version()) {
             parent->connect(client, endpoints, handle);
         } else {
-            parent->m_asio.post(std::bind(handle, make_error_code(error::version_mismatch)));
+            parent->m_asio.post(std::bind(handle, error::version_mismatch));
         }
     }
 
@@ -230,9 +232,10 @@ resolve_t::resolve_t(std::unique_ptr<logging::log_t> log, io_service& asio,
 
     COCAINE_LOG_DEBUG(m_log, "connecting to remote locator, trying: %s", stream.str());
 
-    connect(m_locator, endpoints,
-        std::bind(&resolve_t::resolve_pending, this, std::placeholders::_1)
-    );
+    connect(m_locator, endpoints, std::bind(&resolve_t::resolve_pending,
+        this,
+        std::placeholders::_1
+    ));
 }
 
 void

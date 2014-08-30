@@ -40,12 +40,12 @@ class chamber_t {
     class named_runnable_t;
     class stats_periodic_action_t;
 
-    static const unsigned int kDefaultCollectionInterval = 2;
+    static const unsigned int kCollectionInterval = 2;
 
     const std::string name;
     const std::shared_ptr<boost::asio::io_service> asio;
 
-    // Periodically collects various stats about this thread.
+    // Takes resource usage snapshots every kCollectInterval seconds.
     std::unique_ptr<boost::asio::deadline_timer> cron;
 
     // This thread will run the reactor's event loop until terminated.

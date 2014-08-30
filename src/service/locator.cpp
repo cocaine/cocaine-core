@@ -281,7 +281,8 @@ locator_t::link_node(const std::string& uuid, const std::vector<tcp::endpoint>& 
     );
 
     m_resolve->connect(m_remotes[uuid], endpoints, std::bind(&remote_client_t::on_link,
-        std::make_shared<remote_client_t>(this, uuid), std::placeholders::_1
+        std::make_shared<remote_client_t>(this, uuid),
+        std::placeholders::_1
     ));
 }
 

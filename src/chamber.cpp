@@ -90,10 +90,12 @@ private:
 
 void
 chamber_t::stats_periodic_action_t::operator()() {
-    using namespace std::placeholders;
-
     impl->cron->expires_from_now(interval);
-    impl->cron->async_wait(std::bind(&stats_periodic_action_t::finalize, shared_from_this(), _1));
+
+    impl->cron->async_wait(std::bind(&stats_periodic_action_t::finalize,
+        shared_from_this(),
+        std::placeholders::_1
+    ));
 }
 
 void
@@ -136,13 +138,13 @@ chamber_t::chamber_t(const std::string& name_, const std::shared_ptr<boost::asio
     name(name_),
     asio(asio_),
     cron(new boost::asio::deadline_timer(*asio)),
-    load(baf::rolling_window_size = 60 / kDefaultCollectionInterval)
+    load(baf::rolling_window_size = 60 / kCollectionInterval)
 {
-    thread = std::make_unique<boost::thread>(named_runnable_t(name, asio));
-
-    asio->dispatch(std::bind(&stats_periodic_action_t::operator(),
-        std::make_shared<stats_periodic_action_t>(this, bpt::seconds(kDefaultCollectionInterval))
+    asio->post(std::bind(&stats_periodic_action_t::operator(),
+        std::make_shared<stats_periodic_action_t>(this, bpt::seconds(kCollectionInterval))
     ));
+
+    thread = std::make_unique<boost::thread>(named_runnable_t(name, asio));
 }
 
 chamber_t::~chamber_t() {
