@@ -166,12 +166,17 @@ actor_t::endpoints() const -> std::vector<tcp::endpoint> {
         return std::vector<tcp::endpoint>();
     }
 
+    tcp::resolver::query::flags flags =
+        tcp::resolver::query::numeric_service
+      | tcp::resolver::query::address_configured;
+
     tcp::resolver::iterator it, end;
 
     try {
         it = tcp::resolver(*m_asio).resolve(tcp::resolver::query(
             m_context.config.network.hostname,
-            boost::lexical_cast<std::string>(m_acceptors.front().local_endpoint().port())
+            std::to_string(m_acceptors.front().local_endpoint().port()),
+            flags
         ));
     } catch(const boost::system::system_error& e) {
         COCAINE_LOG_ERROR(m_log, "unable to resolve local endpoints: [%d] %s",
