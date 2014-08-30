@@ -86,6 +86,10 @@ basic_client_t&
 basic_client_t::operator=(const basic_client_t& rhs) {
     m_session = rhs.m_session;
 
+    if(!m_session) {
+        return *this;
+    }
+
     m_session->signals.shutdown.connect(
         std::bind(&basic_client_t::on_interrupt, this, std::placeholders::_1)
     );
