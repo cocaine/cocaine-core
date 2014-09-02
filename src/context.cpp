@@ -701,7 +701,7 @@ context_t::bootstrap() {
 
     if(!errored.empty()) {
         std::ostringstream stream;
-        std::ostream_iterator<std::string> builder(stream);
+        std::ostream_iterator<std::string> builder(stream, ", ");
 
         std::copy(errored.begin(), errored.end(), builder);
 
