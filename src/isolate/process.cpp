@@ -39,7 +39,7 @@
     #include <boost/lexical_cast.hpp>
 #endif
 
-#include <sys/types.h>
+#include <fcntl.h>
 #include <sys/wait.h>
 #include <unistd.h>
 

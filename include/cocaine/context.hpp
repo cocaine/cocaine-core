@@ -162,8 +162,8 @@ public:
         boost::signals2::signal<void()> shutdown;
 
         struct {
-            boost::signals2::signal<void(const actor_t& service)> birth;
-            boost::signals2::signal<void(const actor_t& service)> death;
+            boost::signals2::signal<void(const actor_t& service)> exposed;
+            boost::signals2::signal<void(const actor_t& service)> removed;
         } service;
     } signals;
 

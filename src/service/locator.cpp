@@ -115,7 +115,11 @@ locator_t::remote_client_t::on_link(const boost::system::error_code& ec) {
         return;
     }
 
-    impl->m_remotes.at(uuid).invoke<locator::connect>(shared_from_this(), impl->m_uuid);
+    auto& client = impl->m_remotes.at(uuid);
+
+    COCAINE_LOG_DEBUG(impl->m_log, "connected to remote node via %s", client.session().remote_endpoint());
+
+    client.invoke<locator::connect>(shared_from_this(), impl->m_uuid);
 }
 
 void
@@ -249,8 +253,8 @@ locator_t::locator_t(context_t& context, io_service& asio, const std::string& na
     }
 
     // Connect service lifecycle signals.
-    context.signals.service.birth.connect(std::bind(&locator_t::on_service, this, _1));
-    context.signals.service.death.connect(std::bind(&locator_t::on_service, this, _1));
+    context.signals.service.exposed.connect(std::bind(&locator_t::on_service, this, _1));
+    context.signals.service.removed.connect(std::bind(&locator_t::on_service, this, _1));
 
     // Connect context lifecycle signals.
     context.signals.shutdown.connect(std::bind(&locator_t::on_context_shutdown, this));

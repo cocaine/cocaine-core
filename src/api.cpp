@@ -164,6 +164,8 @@ private:
 class resolve_t::connect_action_t:
     public std::enable_shared_from_this<connect_action_t>
 {
+    typedef std::vector<endpoint_type>::const_iterator iterator_type;
+
     resolve_t* parent;
     details::basic_client_t& client;
     handler_type handle;
@@ -190,8 +192,6 @@ public:
 
     void
     operator()() {
-        typedef std::vector<endpoint_type>::const_iterator iterator_type;
-
         async_connect(*socket, endpoints.begin(), std::bind(&connect_action_t::finalize,
             shared_from_this(),
             std::placeholders::_1,
@@ -201,9 +201,8 @@ public:
 
 private:
     void
-    finalize(const boost::system::error_code& ec, std::vector<endpoint_type>::const_iterator ep) {
+    finalize(const boost::system::error_code& ec, iterator_type COCAINE_UNUSED_(endpoint)) {
         if(!ec) {
-            COCAINE_LOG_DEBUG(parent->m_log, "connected to remote service via %s", *ep);
             client.connect(std::move(socket));
         } else {
             socket = nullptr;

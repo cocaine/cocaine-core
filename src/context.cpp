@@ -521,6 +521,8 @@ context_t::~context_t() {
 
     // Destroy the service objects.
     actors.clear();
+
+    COCAINE_LOG_INFO(m_logger, "core has been terminated");
 }
 
 std::unique_ptr<logging::log_t>
@@ -577,7 +579,7 @@ context_t::insert(const std::string& name, std::unique_ptr<actor_t> service) {
     }
 
     // Fire off the signal to alert concerned subscribers about the service removal event.
-    signals.service.birth(actor);
+    signals.service.exposed(actor);
 }
 
 auto
@@ -609,10 +611,8 @@ context_t::remove(const std::string& name) -> std::unique_ptr<actor_t> {
         ptr->erase(it);
     }
 
-    const actor_t& actor = *service;
-
     // Fire off the signal to alert concerned subscribers about the service insertion event.
-    signals.service.death(actor);
+    signals.service.removed(*service);
 
     return service;
 }
@@ -649,7 +649,7 @@ context_t::bootstrap() {
         logging::keyword::source() = "bootstrap"
     }));
 
-    COCAINE_LOG_INFO(m_logger, "bootstrapping");
+    COCAINE_LOG_INFO(m_logger, "initializing the core");
 
     m_repository = std::make_unique<api::repository_t>(*m_logger);
 
@@ -671,6 +671,8 @@ context_t::bootstrap() {
 
     COCAINE_LOG_INFO(m_logger, "starting %d service(s)", config.services.size());
 
+    std::vector<std::string> errored;
+
     for(auto it = config.services.begin(); it != config.services.end(); ++it) {
         blackhole::scoped_attributes_t attributes(*m_logger, {
             blackhole::attribute::make("service", it->first)
@@ -690,10 +692,19 @@ context_t::bootstrap() {
             )));
         } catch(const std::exception& e) {
             COCAINE_LOG_ERROR(m_logger, "unable to initialize service - %s", e.what());
+            errored.push_back(it->first);
         } catch(...) {
             COCAINE_LOG_ERROR(m_logger, "unable to initialize service");
+            errored.push_back(it->first);
         }
     }
 
-    COCAINE_LOG_INFO(m_logger, "bootstrapping has been finished");
+    if(!errored.empty()) {
+        std::ostringstream stream;
+        std::ostream_iterator<std::string> builder(stream);
+
+        std::copy(errored.begin(), errored.end(), builder);
+
+        COCAINE_LOG_ERROR(m_logger, "coudn't start %d service(s): %s", errored.size(), stream.str());
+    }
 }
