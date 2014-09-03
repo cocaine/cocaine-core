@@ -171,10 +171,10 @@ actor_t::endpoints() const -> std::vector<tcp::endpoint> {
         tcp::resolver::query::numeric_service
       | tcp::resolver::query::address_configured;
 
-    tcp::resolver::iterator it, end;
+    tcp::resolver::iterator begin, end;
 
     try {
-        it = tcp::resolver(*m_asio).resolve(tcp::resolver::query(
+        begin = tcp::resolver(*m_asio).resolve(tcp::resolver::query(
             m_context.config.network.hostname,
             std::to_string(m_acceptors.front().local_endpoint().port()),
             flags
@@ -185,7 +185,7 @@ actor_t::endpoints() const -> std::vector<tcp::endpoint> {
         )("service", m_prototype->name());
     }
 
-    return std::vector<tcp::endpoint>(it, end);
+    return std::vector<tcp::endpoint>(begin, end);
 }
 
 auto
