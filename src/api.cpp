@@ -192,7 +192,7 @@ public:
 
     void
     operator()() {
-        async_connect(*socket, endpoints.begin(), std::bind(&connect_action_t::finalize,
+        async_connect(*socket, endpoints.begin(), endpoints.end(), std::bind(&connect_action_t::finalize,
             shared_from_this(),
             std::placeholders::_1,
             std::placeholders::_2
@@ -202,7 +202,7 @@ public:
 private:
     void
     finalize(const boost::system::error_code& ec, iterator_type COCAINE_UNUSED_(endpoint)) {
-        if(!ec) {
+        if(ec != boost::system::errc::success) {
             try {
                 client.connect(std::move(socket));
             } catch(const boost::system::system_error& e) {
