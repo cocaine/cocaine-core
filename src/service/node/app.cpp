@@ -37,7 +37,6 @@
 #include "cocaine/idl/node.hpp"
 
 #include "cocaine/logging.hpp"
-#include "cocaine/memory.hpp"
 
 #include "cocaine/rpc/asio/channel.hpp"
 #include "cocaine/rpc/dispatch.hpp"

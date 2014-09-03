@@ -35,7 +35,6 @@
 #endif
 
 #include "cocaine/logging.hpp"
-#include "cocaine/memory.hpp"
 
 #include <numeric>
 
@@ -326,8 +325,8 @@ config_t::config_t(const std::string& source) {
         throw cocaine::error_t("network I/O pool size must be positive");
     }
 
-    boost::asio::io_service service;
-    boost::asio::ip::tcp::resolver resolver(service);
+    boost::asio::io_service asio;
+    boost::asio::ip::tcp::resolver resolver(asio);
     boost::asio::ip::tcp::resolver::iterator it, end;
 
     try {

@@ -32,7 +32,6 @@
 #include "cocaine/idl/streaming.hpp"
 
 #include "cocaine/logging.hpp"
-#include "cocaine/memory.hpp"
 
 #include "cocaine/traits/endpoint.hpp"
 #include "cocaine/traits/graph.hpp"

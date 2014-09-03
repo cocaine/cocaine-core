@@ -19,7 +19,6 @@
 */
 
 #include "cocaine/detail/chamber.hpp"
-#include "cocaine/memory.hpp"
 
 #if defined(__linux__)
     #include <sys/prctl.h>
