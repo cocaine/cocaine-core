@@ -78,7 +78,12 @@ execution_unit_t::attach_impl(const std::shared_ptr<tcp::socket>& ptr, const io:
         fd
     ));
 
-    m_sessions[fd] = std::make_shared<session_t>(std::move(channel), dispatch);
+    try {
+        m_sessions[fd] = std::make_shared<session_t>(std::move(channel), dispatch);
+    } catch(const boost::system::system_error& e) {
+        COCAINE_LOG_ERROR(m_log, "client has disappeared while creating session");
+        return;
+    }
 
     // Bind the shutdown signals.
     m_sessions[fd]->signals.shutdown.connect(std::bind(&execution_unit_t::on_shutdown,

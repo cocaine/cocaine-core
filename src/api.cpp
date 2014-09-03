@@ -203,7 +203,13 @@ private:
     void
     finalize(const boost::system::error_code& ec, iterator_type COCAINE_UNUSED_(endpoint)) {
         if(!ec) {
-            client.connect(std::move(socket));
+            try {
+                client.connect(std::move(socket));
+            } catch(const boost::system::system_error& e) {
+                // The socket might already be disconnected by this time.
+                parent->m_asio.post(std::bind(handle, e.code()));
+                return;
+            }
         } else {
             socket = nullptr;
         }

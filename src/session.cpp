@@ -176,7 +176,7 @@ session_t::discard_action_t::operator()(const boost::system::error_code& ec) {
 
 session_t::session_t(std::unique_ptr<channel<tcp>> ptr_, const dispatch_ptr_t& prototype_):
     ptr(std::move(ptr_)),
-    endpoint(ptr->remote_endpoint()),
+    endpoint(ptr->socket->remote_endpoint()),
     prototype(prototype_),
     max_channel_id(0)
 {
