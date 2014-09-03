@@ -127,7 +127,7 @@ locator_t::remote_client_t::discard(const boost::system::error_code& ec) const {
         ec.value(), ec.message()
     )("uuid", uuid);
 
-    impl->m_asio.post(std::bind(&locator_t::drop_node, impl, uuid));
+    impl->drop_node(uuid);
 }
 
 void
@@ -160,7 +160,7 @@ locator_t::remote_client_t::on_shutdown() {
         "uuid", uuid
     );
 
-    impl->m_asio.post(std::bind(&locator_t::drop_node, impl, uuid));
+    impl->drop_node(uuid);
 }
 
 class locator_t::cleanup_action_t {
