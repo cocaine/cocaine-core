@@ -129,7 +129,11 @@ struct blocking_slot<Event, terminal_slot_tag>:
         try {
             this->call(std::move(args));
         } catch(...) {
+#if defined(HAVE_GCC48)
             std::throw_with_nested(cocaine::error_t("error while calling terminal slot"));
+#else
+            throw cocaine::error_t("error while calling terminal slot");
+#endif
         }
 
         if(is_recursive<Event>::value) {

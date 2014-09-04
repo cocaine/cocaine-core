@@ -139,7 +139,11 @@ repository_t::open(const std::string& target) {
         try {
             initialize.call(*this);
         } catch(...) {
-            std::throw_with_nested(repository_error_t("unable to initialize '%s'", target));
+#if defined(HAVE_GCC48)
+           std::throw_with_nested(repository_error_t("unable to initialize '%s'", target));
+#else
+           throw repository_error_t("unable to initialize '%s'", target);
+#endif
         }
     } else {
         throw repository_error_t("unable to initialize '%s' - initialize() is missing", target);

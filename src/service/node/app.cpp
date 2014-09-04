@@ -211,7 +211,11 @@ app_t::app_t(context_t& context, const std::string& name, const std::string& pro
     try {
         m_engine = std::make_shared<engine_t>(m_context, *m_manifest, *m_profile, std::move(lhs));
     } catch(...) {
+#if defined(HAVE_GCC48)
         std::throw_with_nested(cocaine::error_t("unable to create engine"));
+#else
+        throw cocaine::error_t("unable to create engine");
+#endif
     }
 }
 
@@ -287,7 +291,11 @@ private:
     void
     finalize(const boost::system::error_code& ec, phases phase) {
         if(ec) {
+#if defined(HAVE_GCC48)
             std::throw_with_nested(cocaine::error_t("unable to access engine"));
+#else
+            throw cocaine::error_t("unable to access engine");
+#endif
         }
 
         if(phase == phases::message) {
