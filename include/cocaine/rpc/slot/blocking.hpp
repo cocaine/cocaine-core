@@ -128,10 +128,8 @@ struct blocking_slot<Event, terminal_slot_tag>:
     operator()(tuple_type&& args, upstream_type&& /* upstream */) {
         try {
             this->call(std::move(args));
-        } catch(const boost::system::system_error& e) {
-            throw cocaine::error_t("error while calling terminal slot - [%d] %s", e.code().value(), e.code().message());
-        } catch(const std::exception& e) {
-            throw cocaine::error_t("error while calling terminal slot - %s", e.what());
+        } catch(...) {
+            std::throw_with_nested(cocaine::error_t("error while calling terminal slot"));
         }
 
         if(is_recursive<Event>::value) {

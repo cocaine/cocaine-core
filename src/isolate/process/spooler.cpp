@@ -41,7 +41,7 @@ process_t::spool() {
     try {
         blob = storage->get<std::string>("apps", m_name);
     } catch(const storage_error_t& e) {
-        throw cocaine::error_t("app '%s' is not available - %s", m_name, e.what());
+        std::throw_with_nested(cocaine::error_t("app '%s' is not available", m_name));
     }
 
     try {
@@ -53,7 +53,7 @@ process_t::spool() {
         archive.deploy(m_working_directory.string());
 #endif
     } catch(const archive_error_t& e) {
-        throw cocaine::error_t("app '%s' is not available - %s", m_name, e.what());
+        std::throw_with_nested(cocaine::error_t("app '%s' is not available", m_name));
     }
 }
 
