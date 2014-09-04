@@ -277,9 +277,8 @@ dispatch<Tag>::visit(int id, const Visitor& visitor) const {
 
         typename slot_map_t::const_iterator lb, ub;
 
-        // NOTE: Using equal_range() here instead of find() to check for slot existance and get the slot
-        // pointer in one call instead of two (find() to get an iterator and end() to see if iterator is
-        // valid).
+        // NOTE: Using equal_range() here instead of find() to check for slot existence and get the
+        // slot pointer in one call instead of two.
         std::tie(lb, ub) = ptr->equal_range(id);
 
         if(lb == ub) {
@@ -291,8 +290,6 @@ dispatch<Tag>::visit(int id, const Visitor& visitor) const {
         slot = lb->second;
     }
 
-    // NOTE: All unhandled exceptions from the underlying slot handler will be propagated to session
-    // invocation code and handled there.
     return boost::apply_visitor(visitor, slot);
 }
 
