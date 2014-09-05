@@ -292,7 +292,11 @@ private:
     finalize(const boost::system::error_code& ec, phases phase) {
         if(ec) {
 #if defined(HAVE_GCC48)
-            std::throw_with_nested(cocaine::error_t("unable to access engine"));
+            try {
+                throw boost::system::system_error(ec);
+            } catch(...) {
+                std::throw_with_nested(cocaine::error_t("unable to access engine"));
+            }
 #else
             throw cocaine::error_t("unable to access engine");
 #endif
