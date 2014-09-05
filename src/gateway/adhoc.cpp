@@ -66,14 +66,14 @@ adhoc_t::resolve(const std::string& name) const -> metadata_t {
         "uuid", lb->second.uuid
     );
 
-    return lb->second.meta;
+    return lb->second.info;
 }
 
 void
-adhoc_t::consume(const std::string& uuid, const std::string& name, const metadata_t& meta) {
+adhoc_t::consume(const std::string& uuid, const std::string& name, const metadata_t& info) {
     m_remote_services.insert({
         name,
-        remote_service_t { uuid, meta }
+        remote_service_t { uuid, info }
     });
 }
 
