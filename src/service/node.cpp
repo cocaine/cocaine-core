@@ -32,7 +32,6 @@
 
 #include <blackhole/scoped_attributes.hpp>
 
-using namespace cocaine;
 using namespace cocaine::io;
 using namespace cocaine::service;
 

@@ -55,7 +55,6 @@
 #include <blackhole/sink/socket.hpp>
 
 using namespace cocaine;
-using namespace cocaine::io;
 
 namespace fs = boost::filesystem;
 

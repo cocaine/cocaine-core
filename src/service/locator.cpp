@@ -50,7 +50,6 @@ using namespace blackhole;
 using namespace boost::asio;
 using namespace boost::asio::ip;
 
-using namespace cocaine;
 using namespace cocaine::io;
 using namespace cocaine::service;
 

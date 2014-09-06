@@ -35,8 +35,6 @@
 using namespace boost::asio;
 using namespace boost::asio::ip;
 
-using namespace cocaine;
-using namespace cocaine::api;
 using namespace cocaine::cluster;
 
 namespace cocaine {

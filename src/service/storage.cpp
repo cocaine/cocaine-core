@@ -22,7 +22,7 @@
 
 #include "cocaine/api/storage.hpp"
 
-#include "cocaine/context.hpp"
+#include "cocaine/dynamic/dynamic.hpp"
 
 using namespace cocaine::io;
 using namespace cocaine::service;

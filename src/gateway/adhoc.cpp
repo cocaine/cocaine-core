@@ -23,8 +23,6 @@
 #include "cocaine/context.hpp"
 #include "cocaine/logging.hpp"
 
-using namespace cocaine;
-using namespace cocaine::api;
 using namespace cocaine::gateway;
 
 adhoc_t::adhoc_t(context_t& context, const std::string& name, const dynamic_t& args):
