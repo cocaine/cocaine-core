@@ -78,7 +78,7 @@ public:
 
     virtual
     auto
-    graph() const -> const dispatch_graph_t& = 0;
+    graph() const -> const graph_basis_t& = 0;
 
     virtual
     int
@@ -95,7 +95,7 @@ template<class Tag>
 class dispatch:
     public io::basic_dispatch_t
 {
-    const io::dispatch_graph_t m_graph;
+    const io::graph_basis_t m_graph;
 
     // Slot construction
 
@@ -154,7 +154,7 @@ public:
 
     virtual
     auto
-    graph() const -> const io::dispatch_graph_t& {
+    graph() const -> const io::graph_basis_t& {
         return m_graph;
     }
 
