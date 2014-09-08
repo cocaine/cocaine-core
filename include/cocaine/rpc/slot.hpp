@@ -65,6 +65,11 @@ struct is_recursive:
     public std::is_same<typename event_traits<Event>::dispatch_type, typename Event::tag>
 { };
 
+template<class Event>
+struct is_final:
+    public std::is_same<typename event_traits<Event>::dispatch_type, void>
+{ };
+
 }} // namespace cocaine::io
 
 #endif
