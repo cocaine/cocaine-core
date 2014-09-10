@@ -39,7 +39,7 @@ class basic_slot {
 
 public:
     typedef typename mpl::transform<
-        typename traits_type::tuple_type,
+        typename traits_type::argument_type,
         typename mpl::lambda<io::details::unwrap_type<mpl::_1>>
     >::type sequence_type;
 
