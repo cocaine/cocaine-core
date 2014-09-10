@@ -375,14 +375,10 @@ locator_t::on_refresh(const std::vector<std::string>& groups) {
 
     try {
         const auto storage = api::storage(m_context, "core");
-
-        const auto to_keep = storage->find("groups", std::vector<std::string>({
-            "group",
-            "active"
-        }));
+        const auto updated = storage->find("groups", std::vector<std::string>({"group", "active"}));
 
         for(auto it = groups.begin(); it != groups.end(); ++it) {
-            if(std::find(to_keep.begin(), to_keep.end(), *it) == to_keep.end()) {
+            if(std::find(updated.begin(), updated.end(), *it) == updated.end()) {
                 continue;
             }
 
@@ -395,10 +391,10 @@ locator_t::on_refresh(const std::vector<std::string>& groups) {
     for(auto it = groups.begin(); it != groups.end(); ++it) {
         std::tie(lb, ub) = values.equal_range(*it);
 
-        if(lb != ub) {
-            m_routing->add_group(*it, lb->second);
-        } else {
+        if(lb == ub) {
             m_routing->remove_group(*it);
+        } else {
+            m_routing->add_group(*it, lb->second);
         }
     }
 }
