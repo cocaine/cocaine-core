@@ -129,7 +129,7 @@ private:
     on_connect(const std::string& uuid) -> streamed<results::connect>;
 
     void
-    on_refresh(const std::string& name);
+    on_refresh(const std::vector<std::string>& groups);
 
     auto
     on_cluster() const -> results::cluster;

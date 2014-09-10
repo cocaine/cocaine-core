@@ -367,31 +367,39 @@ locator_t::on_connect(const std::string& uuid) -> streamed<results::connect> {
 }
 
 void
-locator_t::on_refresh(const std::string& name) {
-    std::vector<std::string> groups;
+locator_t::on_refresh(const std::vector<std::string>& groups) {
+    typedef std::map<std::string, unsigned int> group_t;
 
-    // It's here to keep the reference alive.
-    const auto storage = api::storage(m_context, "core");
+    std::map<std::string, group_t> values;
+    std::map<std::string, group_t>::iterator lb, ub;
 
     try {
-        groups = storage->find("groups", std::vector<std::string>({
+        const auto storage = api::storage(m_context, "core");
+
+        const auto to_keep = storage->find("groups", std::vector<std::string>({
             "group",
             "active"
         }));
+
+        for(auto it = groups.begin(); it != groups.end(); ++it) {
+            if(std::find(to_keep.begin(), to_keep.end(), *it) == to_keep.end()) {
+                continue;
+            }
+
+            values.insert({*it, storage->get<group_t>("groups", *it)});
+        }
     } catch(const storage_error_t& e) {
         throw boost::system::system_error(error::routing_storage_error);
     }
 
-    if(std::find(groups.begin(), groups.end(), name) == groups.end()) {
-        return m_routing->remove_group(name);
-    }
+    for(auto it = groups.begin(); it != groups.end(); ++it) {
+        std::tie(lb, ub) = values.equal_range(*it);
 
-    typedef std::map<std::string, unsigned int> group_t;
-
-    try {
-        m_routing->add_group(name, storage->get<group_t>("groups", name));
-    } catch(const storage_error_t& e) {
-        throw boost::system::system_error(error::routing_storage_error);
+        if(lb != ub) {
+            m_routing->add_group(*it, lb->second);
+        } else {
+            m_routing->remove_group(*it);
+        }
     }
 }
 
