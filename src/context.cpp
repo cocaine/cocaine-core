@@ -493,7 +493,7 @@ context_t::context_t(config_t config_, std::unique_ptr<logging::logger_t> logger
 context_t::~context_t() {
     blackhole::scoped_attributes_t guard(
        *m_logger,
-        blackhole::log::attributes_t({logging::keyword::source() = "bootstrap"})
+        blackhole::log::attributes_t({logging::keyword::source() = "core"})
     );
 
     COCAINE_LOG_INFO(m_logger, "stopping services");
@@ -555,7 +555,7 @@ struct match {
 void
 context_t::insert(const std::string& name, std::unique_ptr<actor_t> service) {
     blackhole::scoped_attributes_t guard(*m_logger, blackhole::log::attributes_t({
-        logging::keyword::source() = "bootstrap"
+        logging::keyword::source() = "core"
     }));
 
     const actor_t& actor = *service;
@@ -591,7 +591,7 @@ context_t::insert(const std::string& name, std::unique_ptr<actor_t> service) {
 auto
 context_t::remove(const std::string& name) -> std::unique_ptr<actor_t> {
     blackhole::scoped_attributes_t guard(*m_logger, blackhole::log::attributes_t({
-        logging::keyword::source() = "bootstrap"
+        logging::keyword::source() = "core"
     }));
 
     std::unique_ptr<actor_t> service;
@@ -652,7 +652,7 @@ context_t::engine() -> execution_unit_t& {
 void
 context_t::bootstrap() {
     blackhole::scoped_attributes_t guard(*m_logger, blackhole::log::attributes_t({
-        logging::keyword::source() = "bootstrap"
+        logging::keyword::source() = "core"
     }));
 
     COCAINE_LOG_INFO(m_logger, "initializing the core");
