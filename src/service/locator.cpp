@@ -61,7 +61,7 @@ class locator_t::remote_client_t:
     public dispatch<event_traits<locator::connect>::upstream_type>,
     public std::enable_shared_from_this<remote_client_t>
 {
-    locator_t * const impl;
+    locator_t* impl;
     const std::string uuid;
 
 public:
