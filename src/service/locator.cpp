@@ -234,6 +234,8 @@ locator_t::locator_t(context_t& context, io_service& asio, const std::string& na
 #endif
     }
 
+    // Initialize clustering components
+
     if(root.as_object().count("cluster")) {
         const auto conf = root.as_object().at("cluster").as_object();
         const auto type = conf.at("type", "unspecified").as_string();
@@ -242,6 +244,17 @@ locator_t::locator_t(context_t& context, io_service& asio, const std::string& na
         COCAINE_LOG_INFO(m_log, "using '%s' for cluster discovery", type);
 
         m_cluster = m_context.get<api::cluster_t>(type, m_context, *this, name + ":cluster", args);
+
+        // Connect service signals. Signals are set to track 'm_cluster' because it is responsible
+        // of handling them, so no cluster object - no service lifecycle signal handling
+
+        context.signals.service.exposed.connect(decltype(context.signals.service.exposed)::slot_type(
+            std::bind(&locator_t::on_service, this, _1)
+        ).track_foreign(m_cluster));
+
+        context.signals.service.removed.connect(decltype(context.signals.service.removed)::slot_type(
+            std::bind(&locator_t::on_service, this, _1)
+        ).track_foreign(m_cluster));
     }
 
     if(root.as_object().count("gateway")) {
@@ -254,12 +267,12 @@ locator_t::locator_t(context_t& context, io_service& asio, const std::string& na
         m_gateway = m_context.get<api::gateway_t>(type, m_context, name + ":gateway", args);
     }
 
-    // Connect service lifecycle signals.
-    context.signals.service.exposed.connect(std::bind(&locator_t::on_service, this, _1));
-    context.signals.service.removed.connect(std::bind(&locator_t::on_service, this, _1));
+    // Context shutdown signal is set to track 'm_routing' because its lifetime essentially matches
+    // that of the Locator service itself
 
-    // Connect context lifecycle signals.
-    context.signals.shutdown.connect(std::bind(&locator_t::on_context_shutdown, this));
+    context.signals.shutdown.connect(decltype(context.signals.shutdown)::slot_type(
+        std::bind(&locator_t::on_context_shutdown, this)
+    ).track_foreign(m_routing));
 }
 
 locator_t::~locator_t() {
@@ -412,11 +425,6 @@ locator_t::on_cluster() const -> results::cluster {
 
 void
 locator_t::on_service(const actor_t& actor) {
-    if(!m_cluster) {
-        // No cluster means there are no streams.
-        return;
-    }
-
     auto ptr = m_locals.synchronize();
 
     auto metadata = results::resolve {
