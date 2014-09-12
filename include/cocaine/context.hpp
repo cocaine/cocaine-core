@@ -181,7 +181,9 @@ public:
             // before the service object is actually destroyed.
             service_signals_t removed;
         } service;
-    } signals;
+    };
+
+    signals_t signals;
 
 public:
     context_t(config_t config, const std::string& logger);
