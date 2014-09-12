@@ -248,11 +248,11 @@ locator_t::locator_t(context_t& context, io_service& asio, const std::string& na
         // Connect service signals. Signals are set to track 'm_cluster' because it is responsible
         // of handling them, so no cluster object - no service lifecycle signal handling
 
-        context.signals.service.exposed.connect(decltype(context.signals.service.exposed)::slot_type(
+        context.signals.service.exposed.connect(context_t::signals_t::service_signals_t::slot_type(
             std::bind(&locator_t::on_service, this, _1)
         ).track_foreign(m_cluster));
 
-        context.signals.service.removed.connect(decltype(context.signals.service.removed)::slot_type(
+        context.signals.service.removed.connect(context_t::signals_t::service_signals_t::slot_type(
             std::bind(&locator_t::on_service, this, _1)
         ).track_foreign(m_cluster));
     }
@@ -270,7 +270,7 @@ locator_t::locator_t(context_t& context, io_service& asio, const std::string& na
     // Context shutdown signal is set to track 'm_routing' because its lifetime essentially matches
     // that of the Locator service itself
 
-    context.signals.shutdown.connect(decltype(context.signals.shutdown)::slot_type(
+    context.signals.shutdown.connect(context_t::signals_t::context_signals_t::slot_type(
         std::bind(&locator_t::on_context_shutdown, this)
     ).track_foreign(m_routing));
 }
