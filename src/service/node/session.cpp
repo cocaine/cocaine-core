@@ -32,16 +32,13 @@ session_t::session_t(uint64_t id_, const api::event_t& event_, const api::stream
     upstream(upstream_),
     m_state(state::open)
 {
-    m_encoder.reset(new encoder<writable_stream<io::socket<local>>>());
-
-    // Cache the invocation command right away.
-    send<rpc::invoke>(event.name);
+    // Empty.
 }
 
 void
-session_t::attach(const std::shared_ptr<writable_stream<io::socket<local>>>& downstream) {
-    // Flush all the cached messages into the downstream.
-    m_encoder->attach(downstream);
+session_t::attach(const std::shared_ptr<writable_stream<protocol_type, encoder_t>>& downstream) {
+    writer = downstream;
+    send<rpc::invoke>(event.name);
 }
 
 void
@@ -49,7 +46,7 @@ session_t::detach() {
     close();
 
     // Disable the session.
-    m_encoder.reset();
+    writer.reset();
 }
 
 void
@@ -57,10 +54,16 @@ session_t::close() {
     std::lock_guard<std::mutex> lock(m_mutex);
 
     if(m_state == state::open) {
-        m_encoder->write<rpc::choke>(id);
-
+        send<rpc::choke>(lock);
         // There shouldn't be any other chunks after that.
         m_state = state::closed;
+    }
+}
+
+void
+session_t::on_write(const boost::system::error_code& ec) {
+    if(ec) {
+        close();
     }
 }
 

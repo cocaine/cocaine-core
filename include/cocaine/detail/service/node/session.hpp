@@ -25,17 +25,19 @@
 
 #include "cocaine/detail/service/node/event.hpp"
 #include "cocaine/detail/service/node/stream.hpp"
+#include "cocaine/rpc/asio/encoder.hpp"
+#include "cocaine/rpc/asio/writable_stream.hpp"
 
-#include "cocaine/asio/local.hpp"
-#include "cocaine/asio/socket.hpp"
-#include "cocaine/asio/writable_stream.hpp"
+#include <boost/asio.hpp>
 
-#include "cocaine/rpc/encoder.hpp"
+#include "cocaine/rpc/asio/encoder.hpp"
 
 namespace cocaine { namespace engine {
 
 struct session_t {
     COCAINE_DECLARE_NONCOPYABLE(session_t)
+
+    typedef boost::asio::local::stream_protocol protocol_type;
 
     session_t(uint64_t id, const api::event_t& event, const api::stream_ptr_t& upstream);
 
@@ -64,7 +66,7 @@ struct session_t {
     };
 
     void
-    attach(const std::shared_ptr<io::writable_stream<io::socket<io::local>>>& downstream);
+    attach(const std::shared_ptr<io::writable_stream<protocol_type, io::encoder_t>>& downstream);
 
     void
     detach();
@@ -87,10 +89,17 @@ private:
     void
     send(Args&&... args);
 
+    template<class Event, typename... Args>
+    void
+    send(std::lock_guard<std::mutex>&, Args&&... args);
+
+    void
+    on_write(const boost::system::error_code& ec);
+
 private:
-    std::unique_ptr<
-        io::encoder<io::writable_stream<io::socket<io::local>>>
-    > m_encoder;
+    std::shared_ptr<
+        io::writable_stream<protocol_type, io::encoder_t>
+    > writer;
 
     // Session interlocking.
     std::mutex m_mutex;
@@ -107,14 +116,24 @@ template<class Event, typename... Args>
 void
 session_t::send(Args&&... args) {
     std::lock_guard<std::mutex> lock(m_mutex);
+    send<Event>(lock, std::forward<Args>(args)...);
+}
+
+template<class Event, typename... Args>
+void
+session_t::send(std::lock_guard<std::mutex>&, Args&&... args) {
+    BOOST_ASSERT(writer);
 
     if(m_state == state::open) {
-        m_encoder->write<Event>(id, std::forward<Args>(args)...);
+        writer->write(
+            io::encoded<Event>(id, std::forward<Args>(args)...),
+            std::bind(&session_t::on_write, this, std::placeholders::_1)
+        );
     } else {
         throw cocaine::error_t("the session is no longer valid");
     }
 }
 
-}}
+}} // namespace cocaine::engine
 
 #endif

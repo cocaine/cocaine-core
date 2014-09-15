@@ -15,7 +15,7 @@ ELSE()
 ENDIF()
 
 OPTION(COCAINE_ALLOW_RAFT "Build Raft support for Runtime" OFF)
-OPTION(COCAINE_ALLOW_NODE "Build Node support for Runtime" OFF)
+OPTION(COCAINE_ALLOW_NODE "Build Node support for Runtime" ON)
 
 INCLUDE(cmake/locate_library.cmake)
 

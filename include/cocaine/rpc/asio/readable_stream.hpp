@@ -21,6 +21,7 @@
 #ifndef COCAINE_IO_BUFFERED_READABLE_STREAM_HPP
 #define COCAINE_IO_BUFFERED_READABLE_STREAM_HPP
 
+#include "cocaine/common.hpp"
 #include "cocaine/rpc/asio/errors.hpp"
 
 #include <functional>
@@ -31,8 +32,6 @@
 #include <cstring>
 
 namespace cocaine { namespace io {
-
-namespace ph = std::placeholders;
 
 template<class Protocol, class Decoder>
 class readable_stream:
@@ -91,7 +90,7 @@ public:
 
         m_channel->async_read_some(
             boost::asio::buffer(m_ring.data() + m_rd_offset, m_ring.size() - m_rd_offset),
-            std::bind(&readable_stream::fill, this->shared_from_this(), std::ref(message), handle, ph::_1, ph::_2)
+            std::bind(&readable_stream::fill, this->shared_from_this(), std::ref(message), handle, std::placeholders::_1, std::placeholders::_2)
         );
     }
 
