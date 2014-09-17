@@ -49,8 +49,6 @@ using namespace cocaine;
 using namespace cocaine::engine;
 using namespace cocaine::io;
 
-namespace ph = std::placeholders;
-
 struct slave_t::output_t  {
     std::array<char, 4096> buffer;
     boost::circular_buffer<std::string> lines;
@@ -78,10 +76,10 @@ slave_t::slave_t(const std::string& id,
                  context_t& context,
                  rebalance_type rebalance,
                  suicide_type suicide,
-                 boost::asio::io_service& loop) :
+                 boost::asio::io_service& asio) :
     m_context(context),
     m_log(context.log(manifest.name)),
-    m_loop(loop),
+    m_asio(asio),
     m_manifest(manifest),
     m_profile(profile),
     m_id(id),
@@ -93,10 +91,10 @@ slave_t::slave_t(const std::string& id,
 #else
     m_birthstamp(std::chrono::monotonic_clock::now()),
 #endif
-    m_heartbeat_timer(loop),
-    m_idle_timer(loop)
+    m_heartbeat_timer(asio),
+    m_idle_timer(asio)
 {
-    loop.post(std::bind(&slave_t::activate, this));
+    asio.post(std::bind(&slave_t::activate, this));
 }
 
 slave_t::~slave_t() {
@@ -116,12 +114,12 @@ slave_t::bind(const std::shared_ptr<io::channel<protocol_type>>& channel) {
 
 void
 slave_t::assign(const std::shared_ptr<session_t>& session) {
-    m_loop.post(std::bind(&slave_t::do_assign, shared_from_this(), session));
+    m_asio.post(std::bind(&slave_t::do_assign, shared_from_this(), session));
 }
 
 void
 slave_t::stop() {
-    m_loop.post(std::bind(&slave_t::do_stop, shared_from_this()));
+    m_asio.post(std::bind(&slave_t::do_stop, shared_from_this()));
 }
 
 void
@@ -137,14 +135,13 @@ slave_t::do_stop() {
 void
 slave_t::do_assign(std::shared_ptr<session_t> session) {
     BOOST_ASSERT(m_state != states::inactive);
-    //!@todo: WTF? There is no boost::asio::now :(
-    /*
-    if(session->event.policy.deadline && session->event.policy.deadline <= loop.native().now()) {
+
+    typedef api::policy_t::clock_type clock_type;
+    if(session->event.policy.deadline > clock_type::time_point() && session->event.policy.deadline <= clock_type::now()) {
         COCAINE_LOG_DEBUG(m_log, "session %d has expired, dropping", session->id);
-        session->upstream->error(deadline_error, "the session has expired in the queue");
+        session->upstream->error(error::deadline_error, "the session has expired in the queue");
         return;
     }
-    */
     m_idle_timer.cancel();
 
     if(m_sessions.size() >= m_profile.concurrency || m_state == states::unknown) {
@@ -190,7 +187,7 @@ slave_t::activate() {
         m_output = std::make_unique<output_t>(
             m_profile.crashlog_limit,
             isolate->spawn(m_manifest.executable, args, m_manifest.environment),
-            m_loop
+            m_asio
         );
         m_output->stream.async_read_some(
             boost::asio::buffer(m_output->buffer),

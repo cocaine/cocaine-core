@@ -54,8 +54,6 @@ using namespace cocaine;
 using namespace cocaine::engine;
 using namespace cocaine::io;
 
-namespace ph = std::placeholders;
-
 namespace {
 
 struct ignore {
@@ -168,16 +166,14 @@ engine_t::engine_t(context_t& context, const manifest_t& manifest, const profile
     m_termination_timer(m_loop),
     m_socket(m_loop),
     m_acceptor(m_loop, protocol_type::endpoint(m_manifest.endpoint)),
-    m_next_id(1),
-    m_isolate(
-        m_context.get<api::isolate_t>(
-            m_profile.isolate.type,
-            m_context,
-            m_manifest.name,
-            m_profile.isolate.args
-        )
-    )
+    m_next_id(1)
 {
+    m_isolate = m_context.get<api::isolate_t>(
+        m_profile.isolate.type,
+        m_context,
+        m_manifest.name,
+        m_profile.isolate.args
+    );
     COCAINE_LOG_DEBUG(m_log, "app '%s' engine has been published on '%s'", m_manifest.name, m_acceptor.local_endpoint().path());
     m_thread = std::thread(std::bind(&engine_t::run, this));
 }
@@ -205,11 +201,12 @@ engine_t::run() {
     );
 
     m_state = states::running;
-    try {
-        m_loop.run();
+    boost::system::error_code ec;
+    m_loop.run(ec);
+    if (ec) {
+        COCAINE_LOG_DEBUG(m_log, "engine has been stopped with error: [%d] %s", ec.value(), ec.message());
+    } else {
         COCAINE_LOG_DEBUG(m_log, "engine has been successfuly stopped");
-    } catch (const std::exception& err) {
-        COCAINE_LOG_DEBUG(m_log, "engine has been stopped with error: %s", err.what());
     }
     m_state = states::stopped;
 }
@@ -220,12 +217,13 @@ engine_t::enqueue(const api::event_t& event, const std::shared_ptr<api::stream_t
         throw cocaine::error_t("the engine is not active");
     }
 
+    auto session = std::make_shared<session_t>(m_next_id++, event, upstream);
+
     std::lock_guard<session_queue_t> lock(m_queue);
     if(m_profile.queue_limit > 0 && m_queue.size() >= m_profile.queue_limit) {
         throw cocaine::error_t("the queue is full");
     }
 
-    auto session = std::make_shared<session_t>(m_next_id++, event, upstream);
     m_queue.push(session);
     wake();
     return std::make_shared<session_t::downstream_t>(session);
@@ -237,11 +235,7 @@ engine_t::enqueue(const api::event_t& event, const std::shared_ptr<api::stream_t
         throw cocaine::error_t("the engine is not active");
     }
 
-    auto session = std::make_shared<session_t>(
-        m_next_id++,
-        event,
-        upstream
-    );
+    auto session = std::make_shared<session_t>(m_next_id++, event, upstream);
 
     pool_map_t::iterator it;
 

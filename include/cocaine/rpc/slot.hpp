@@ -22,7 +22,6 @@
 #define COCAINE_IO_SLOT_HPP
 
 #include "cocaine/rpc/protocol.hpp"
-#include "cocaine/rpc/upstream.hpp"
 
 #include "cocaine/tuple.hpp"
 

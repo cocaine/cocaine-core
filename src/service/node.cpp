@@ -54,7 +54,9 @@ node_t::node_t(context_t& context, boost::asio::io_service& asio, const std::str
     const auto storage = api::storage(m_context, "core");
 
     try {
-        COCAINE_LOG_INFO(m_log, "reading '%s' runlist", runlist_id);
+        COCAINE_LOG_INFO(m_log, "reading runlist")(
+            "runlist", runlist_id
+        );
         runlist = storage->get<runlist_type>("runlists", runlist_id);
     } catch(const storage_error_t& e) {
         COCAINE_LOG_WARNING(m_log, "unable to read runlist: %s", e.what())(
@@ -97,19 +99,19 @@ node_t::node_t(context_t& context, boost::asio::io_service& asio, const std::str
 }
 
 node_t::~node_t() {
-    auto apps = m_apps.synchronize();
+    auto ptr = m_apps.synchronize();
 
-    if(apps->empty()) {
+    if(ptr->empty()) {
         return;
     }
 
-    COCAINE_LOG_INFO(m_log, "stopping %d apps", apps->size());
-    for(auto it = apps->begin(); it != apps->end(); ++it) {
+    COCAINE_LOG_INFO(m_log, "stopping %d apps", ptr->size());
+    for(auto it = ptr->begin(); it != ptr->end(); ++it) {
         COCAINE_LOG_INFO(m_log, "trying to stop '%s' app", it->first);
         it->second->pause();
     }
 
-    apps->clear();
+    ptr->clear();
 }
 
 auto
@@ -119,16 +121,16 @@ node_t::prototype() const -> const basic_dispatch_t& {
 
 void
 node_t::on_start_app(const std::string& name, const std::string& profile) {
-    auto apps = m_apps.synchronize();
-    auto it = apps->find(name);
+    auto ptr = m_apps.synchronize();
+    auto it = ptr->find(name);
 
     COCAINE_LOG_INFO(m_log, "trying to start '%s' app", name);
-    if(it != apps->end()) {
+    if(it != ptr->end()) {
         throw cocaine::error_t("app '%s' is already running", name);
     }
 
 
-    std::tie(it, std::ignore) = apps->insert({
+    std::tie(it, std::ignore) = ptr->insert({
         name,
         std::make_shared<app_t>(m_context, name, profile)
     });
@@ -138,26 +140,26 @@ node_t::on_start_app(const std::string& name, const std::string& profile) {
 
 void
 node_t::on_pause_app(const std::string& name) {
-    auto apps = m_apps.synchronize();
-    auto it = apps->find(name);
+    auto ptr = m_apps.synchronize();
+    auto it = ptr->find(name);
 
     COCAINE_LOG_INFO(m_log, "trying to stop '%s' app", name);
-    if(it == apps->end()) {
+    if(it == ptr->end()) {
         throw cocaine::error_t("app '%s' is not running", name);
     }
 
     it->second->pause();
-    apps->erase(it);
+    ptr->erase(it);
 }
 
 auto
 node_t::on_list() const -> results::list {
     dynamic_t::array_t result;
 
-    auto apps = m_apps.synchronize();
+    auto ptr = m_apps.synchronize();
     auto builder = std::back_inserter(result);
 
-    std::transform(apps->begin(), apps->end(), builder, tuple::nth_element<0>());
+    std::transform(ptr->begin(), ptr->end(), builder, tuple::nth_element<0>());
 
     return result;
 }

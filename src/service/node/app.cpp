@@ -57,7 +57,6 @@ using namespace cocaine::engine;
 using namespace cocaine::io;
 
 namespace fs = boost::filesystem;
-namespace ph = std::placeholders;
 
 namespace {
 
@@ -133,7 +132,7 @@ private:
             upstream(upstream_)
         { }
 
-        typedef io::protocol<event_traits<app::enqueue>::dispatch_type>::scope protocol;
+        typedef io::protocol<event_traits<app::enqueue>::upstream_type>::scope protocol;
 
         virtual
         void
@@ -186,7 +185,8 @@ app_t::app_t(context_t& context, const std::string& name, const std::string& pro
     m_context(context),
     m_log(context.log(name)),
     m_manifest(new manifest_t(context, name)),
-    m_profile(new profile_t(context, profile))
+    m_profile(new profile_t(context, profile)),
+    m_asio(std::make_shared<boost::asio::io_service>())
 {
     auto isolate = m_context.get<api::isolate_t>(
         m_profile->isolate.type,
@@ -195,7 +195,7 @@ app_t::app_t(context_t& context, const std::string& name, const std::string& pro
         m_profile->isolate.args
     );
 
-    //!@todo: Spooling state?
+    // TODO: Spooling state?
     if(m_manifest->source() != cached<dynamic_t>::sources::cache) {
         isolate->spool();
     }
@@ -223,10 +223,9 @@ app_t::start() {
     COCAINE_LOG_DEBUG(m_log, "starting invocation service");
 
     // Publish the app service.
-    loop = std::make_shared<boost::asio::io_service>();
     m_context.insert(m_manifest->name, std::make_unique<actor_t>(
         m_context,
-        loop,
+        m_asio,
         std::make_unique<app_service_t>(m_manifest->name, this)
     ));
 }
@@ -300,7 +299,7 @@ app_t::info() const {
         return deferred;
     }
 
-    auto timer = std::make_shared<boost::asio::deadline_timer>(*loop);
+    auto timer = std::make_shared<boost::asio::deadline_timer>(*m_asio);
     auto handler = std::make_shared<info_handler_t>(deferred, timer);
 
     timer->expires_from_now(boost::posix_time::seconds(defaults::control_timeout));

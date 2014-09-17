@@ -21,8 +21,6 @@
 #ifndef COCAINE_NODE_SERVICE_INTERFACE_HPP
 #define COCAINE_NODE_SERVICE_INTERFACE_HPP
 
-#include <string>
-
 #include "cocaine/dynamic.hpp"
 #include "cocaine/rpc/protocol.hpp"
 

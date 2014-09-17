@@ -21,7 +21,6 @@
 #ifndef COCAINE_IO_BUFFERED_WRITABLE_STREAM_HPP
 #define COCAINE_IO_BUFFERED_WRITABLE_STREAM_HPP
 
-#include "cocaine/common.hpp"
 #include "cocaine/rpc/asio/errors.hpp"
 
 #include <functional>
@@ -32,6 +31,8 @@
 #include <deque>
 
 namespace cocaine { namespace io {
+
+namespace ph = std::placeholders;
 
 template<class Protocol, class Encoder>
 class writable_stream:
@@ -90,7 +91,7 @@ public:
 
         m_channel->async_write_some(
             m_messages,
-            std::bind(&writable_stream::flush, this->shared_from_this(), std::placeholders::_1, std::placeholders::_2)
+            std::bind(&writable_stream::flush, this->shared_from_this(), ph::_1, ph::_2)
         );
     }
 
@@ -140,7 +141,7 @@ private:
 
         m_channel->async_write_some(
             m_messages,
-            std::bind(&writable_stream::flush, this->shared_from_this(), std::placeholders::_1, std::placeholders::_2)
+            std::bind(&writable_stream::flush, this->shared_from_this(), ph::_1, ph::_2)
         );
     }
 };

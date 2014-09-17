@@ -37,7 +37,8 @@
 
 #include <mutex>
 
-#include <boost/asio.hpp>
+#include <boost/asio/deadline_timer.hpp>
+#include <boost/asio/local/stream_protocol.hpp>
 
 namespace cocaine { namespace engine {
 
@@ -70,7 +71,7 @@ class engine_t {
     boost::asio::io_service m_loop;
     boost::asio::deadline_timer m_termination_timer;
 
-    /// Unix socket server acceptor.
+    // Unix socket server acceptor.
     protocol_type::socket m_socket;
     protocol_type::endpoint m_endpoint;
     protocol_type::acceptor m_acceptor;
@@ -104,10 +105,10 @@ class engine_t {
     // only weak references to the isolate instances.
     api::category_traits<api::isolate_t>::ptr_type m_isolate;
 
-    /// Engine's worker thread.
+    // Engine's worker thread.
     std::thread m_thread;
 
-    /// Message buffer for handshake event.
+    // Message buffer for handshake event.
     io::decoder_t::message_type m_message;
 
 public:
@@ -121,7 +122,7 @@ public:
     std::shared_ptr<api::stream_t>
     enqueue(const api::event_t& event, const std::shared_ptr<api::stream_t>& upstream, const std::string& tag);
 
-    /// Get information about engine's status. Fully asynchronous and thread-safe.
+    // Get information about engine's status. Fully asynchronous and thread-safe.
     void
     info(std::function<void(dynamic_t::object_t)> callback);
 
@@ -132,11 +133,11 @@ private:
     void
     do_info(std::function<void(dynamic_t::object_t)> callback);
 
-    /// Called by acceptor, when a new connection from worker comes.
+    // Called by acceptor, when a new connection from worker comes.
     void
     on_accept(const boost::system::error_code& ec);
 
-    /// Called on successful connection with worker.
+    // Called on successful connection with worker.
     void
     on_connection(std::unique_ptr<protocol_type::socket>&& m_socket);
 

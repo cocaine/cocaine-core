@@ -21,11 +21,10 @@
 #ifndef COCAINE_APP_HPP
 #define COCAINE_APP_HPP
 
-#include "cocaine/api/service.hpp"
-
 #include "cocaine/common.hpp"
 
-#include "cocaine/detail/service/node/forwards.hpp"
+#include "cocaine/api/service.hpp"
+
 #include "cocaine/dynamic/dynamic.hpp"
 
 #include "cocaine/idl/node.hpp"
@@ -36,7 +35,21 @@
 
 #include <thread>
 
-#include <boost/asio/io_service.hpp>
+namespace cocaine { namespace api {
+
+struct event_t;
+struct stream_t;
+
+}} // namespace cocaine::api
+
+namespace cocaine { namespace engine {
+
+class engine_t;
+
+struct manifest_t;
+struct profile_t;
+
+}} // namespace cocaine::engine
 
 namespace cocaine {
 
@@ -52,7 +65,7 @@ class app_t {
     std::unique_ptr<const engine::profile_t> m_profile;
 
     // IO.
-    std::shared_ptr<boost::asio::io_service> loop;
+    std::shared_ptr<boost::asio::io_service> m_asio;
     std::shared_ptr<engine::engine_t> m_engine;
 
 public:

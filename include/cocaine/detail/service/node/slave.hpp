@@ -56,7 +56,7 @@ class slave_t : public std::enable_shared_from_this<slave_t> {
     const std::unique_ptr<logging::log_t> m_log;
 
     // IO.
-    boost::asio::io_service& m_loop;
+    boost::asio::io_service& m_asio;
 
     // Configuration
 
@@ -66,7 +66,7 @@ class slave_t : public std::enable_shared_from_this<slave_t> {
     // Slave ID.
     const std::string m_id;
 
-    /// Self engine-control.
+    // Self engine-control.
     typedef std::function<void()> rebalance_type;
     typedef std::function<void(const std::string&, int, const std::string&)> suicide_type;
     rebalance_type m_rebalance;
@@ -84,21 +84,21 @@ class slave_t : public std::enable_shared_from_this<slave_t> {
     boost::asio::deadline_timer m_heartbeat_timer;
     boost::asio::deadline_timer m_idle_timer;
 
-    /// IO communication with worker.
+    // IO communication with worker.
     io::decoder_t::message_type m_message;
     std::shared_ptr<io::channel<protocol_type>> m_channel;
 
-    /// Active sessions (or channels now?).
+    // Active sessions (or channels now?).
     typedef std::map<
         uint64_t,
         std::shared_ptr<session_t>
     > session_map_t;
     session_map_t m_sessions;
 
-    /// Tagged session queue.
+    // Tagged session queue.
     session_queue_t m_queue;
 
-    /// Output capture.
+    // Output capture.
     struct output_t;
     std::unique_ptr<output_t> m_output;
 
@@ -107,20 +107,20 @@ public:
             const manifest_t& manifest,
             const profile_t& profile,
             context_t& context,
-            rebalance_type m_rebalance,
-            suicide_type m_suicide,
-            boost::asio::io_service& m_loop);
+            rebalance_type rebalance,
+            suicide_type suicide,
+            boost::asio::io_service& asio);
    ~slave_t();
 
-    /// Bind IO channel. Single shot.
+    // Bind IO channel. Single shot.
     void
     bind(const std::shared_ptr<io::channel<protocol_type>>& channel);
 
-    /// Session scheduling.
+    // Session scheduling.
     void
     assign(const std::shared_ptr<session_t>& session);
 
-    /// Terminate the slave by sending terminate message to the worker instance.
+    // Terminate the slave by sending terminate message to the worker instance.
     void
     stop();
 
@@ -142,55 +142,55 @@ private:
     void
     do_stop();
 
-    /// Prepare all timers and spawn a worker instance.
+    // Prepare all timers and spawn a worker instance.
     void
     activate();
 
-    /// Called on any read event from the worker.
+    // Called on any read event from the worker.
     void
     on_read(const boost::system::error_code& ec);
 
-    /// Called on any write event to the worker.
+    // Called on any write event to the worker.
     void
     on_write(const boost::system::error_code& ec);
 
-    /// Called on any read event from worker's outputs.
+    // Called on any read event from worker's outputs.
     void
     on_output(const boost::system::error_code& ec, std::size_t size, std::string left);
 
-    /// Called by read callback on every successful message received from a worker.
+    // Called by read callback on every successful message received from a worker.
     void
     on_message(const io::decoder_t::message_type& m_message);
 
-    /// On any socket error associated with worker.
+    // On any socket error associated with worker.
     void
     on_failure(const boost::system::error_code& ec);
 
-    /// Heartbeat handler.
+    // Heartbeat handler.
     void
     on_ping();
 
-    /// Terminate handler.
+    // Terminate handler.
     void
     on_death(int code, const std::string& reason);
 
-    /// Chunk handler.
+    // Chunk handler.
     void
     on_chunk(uint64_t session_id, const std::string& chunk);
 
-    /// Error handler.
+    // Error handler.
     void
     on_error(uint64_t session_id, int code, const std::string& reason);
 
-    /// Choke handler.
+    // Choke handler.
     void
     on_choke(uint64_t session_id);
 
-    /// Called on heartbeat timeout.
+    // Called on heartbeat timeout.
     void
     on_timeout(const boost::system::error_code& ec);
 
-    /// Called on idle timeout.
+    // Called on idle timeout.
     void
     on_idle(const boost::system::error_code& ec);
 

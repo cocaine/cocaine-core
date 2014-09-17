@@ -25,12 +25,13 @@
 
 #include "cocaine/detail/service/node/event.hpp"
 #include "cocaine/detail/service/node/stream.hpp"
+#include "cocaine/detail/service/node/messages.hpp"
+
 #include "cocaine/rpc/asio/encoder.hpp"
 #include "cocaine/rpc/asio/writable_stream.hpp"
+#include "cocaine/rpc/queue.hpp"
 
-#include <boost/asio.hpp>
-
-#include "cocaine/rpc/asio/encoder.hpp"
+#include <boost/asio/local/stream_protocol.hpp>
 
 namespace cocaine { namespace engine {
 
@@ -93,13 +94,9 @@ private:
     void
     send(std::lock_guard<std::mutex>&, Args&&... args);
 
-    void
-    on_write(const boost::system::error_code& ec);
-
 private:
-    std::shared_ptr<
-        io::writable_stream<protocol_type, io::encoder_t>
-    > writer;
+    class stream_adapter_t;
+    std::shared_ptr<io::message_queue<io::rpc_tag, stream_adapter_t>> m_writer;
 
     // Session interlocking.
     std::mutex m_mutex;
@@ -122,13 +119,10 @@ session_t::send(Args&&... args) {
 template<class Event, typename... Args>
 void
 session_t::send(std::lock_guard<std::mutex>&, Args&&... args) {
-    BOOST_ASSERT(writer);
+    BOOST_ASSERT(m_writer);
 
     if(m_state == state::open) {
-        writer->write(
-            io::encoded<Event>(id, std::forward<Args>(args)...),
-            std::bind(&session_t::on_write, this, std::placeholders::_1)
-        );
+        m_writer->append<Event>(std::forward<Args>(args)...);
     } else {
         throw cocaine::error_t("the session is no longer valid");
     }
