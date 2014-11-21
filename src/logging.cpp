@@ -98,7 +98,7 @@ demangle(const std::string& mangled) {
     );
 
     BOOST_ASSERT(buffer != nullptr);
-    if (status != 0) {
+    if(status != 0) {
         return cocaine::format("failed to demangle %s :%d", mangled, status);
     }
 
