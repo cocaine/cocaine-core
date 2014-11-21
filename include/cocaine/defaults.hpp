@@ -48,6 +48,7 @@ struct defaults {
     static const std::string endpoint;
 
     // Defaults for logging service.
+    static const std::string log_format;
     static const std::string log_verbosity;
     static const std::string log_timestamp;
 };

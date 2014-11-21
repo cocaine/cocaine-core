@@ -212,6 +212,20 @@ private:
 
 namespace cocaine {
 
+static inline
+logging::priorities
+logmask(const std::string& verbosity) {
+    if(verbosity == "debug") {
+        return logging::debug;
+    } else if(verbosity == "warning") {
+        return logging::warning;
+    } else if(verbosity == "error") {
+        return logging::error;
+    } else {
+        return logging::info;
+    }
+}
+
 template<>
 struct dynamic_converter<config_t::component_t> {
     typedef config_t::component_t result_type;
@@ -252,20 +266,6 @@ struct dynamic_converter<config_t::logging_t> {
         }
 
         return component;
-    }
-
-    static inline
-    logging::priorities
-    logmask(const std::string& verbosity) {
-        if(verbosity == "debug") {
-            return logging::debug;
-        } else if(verbosity == "warning") {
-            return logging::warning;
-        } else if(verbosity == "error") {
-            return logging::error;
-        } else {
-            return logging::info;
-        }
     }
 };
 
@@ -441,10 +441,9 @@ port_mapping_t::retain(const std::string& name) {
 
 // Context
 
-context_t::context_t(config_t config_, const std::string& logger_backend):
-    config(config_),
-    mapper(config_)
-{
+static
+inline
+std::unique_ptr<logging::logger_t> init_logger(const config_t& config, const std::string& name) {
     auto& repository = blackhole::repository_t::instance();
 
     // Available logging sinks.
@@ -465,42 +464,68 @@ context_t::context_t(config_t config_, const std::string& logger_backend):
     // Register frontends with all combinations of formatters and sinks with the logging repository.
     repository.registrate<sinks_t, formatters_t>();
 
-    try {
-        using blackhole::keyword::tag::timestamp_t;
-        using blackhole::keyword::tag::severity_t;
+    using blackhole::keyword::tag::timestamp_t;
+    using blackhole::keyword::tag::severity_t;
 
-        // For each logging config define mappers. Then add them into the repository.
-        for(auto it = config.logging.loggers.begin(); it != config.logging.loggers.end(); ++it) {
-            // Configure some mappings for timestamps and severity attributes.
-            blackhole::mapping::value_t mapper;
+    // For each logging config define mappers. Then add them into the repository.
+    for(auto it = config.logging.loggers.begin(); it != config.logging.loggers.end(); ++it) {
+        // Configure some mappings for timestamps and severity attributes.
+        blackhole::mapping::value_t mapper;
 
-            mapper.add<severity_t<logging::priorities>>(&logging::map_severity);
-            mapper.add<timestamp_t>(it->second.timestamp);
+        mapper.add<severity_t<logging::priorities>>(&logging::map_severity);
+        mapper.add<timestamp_t>(it->second.timestamp);
 
-            // Attach them to the logging config.
-            auto config = it->second.config;
-            auto& frontends = config.frontends;
+        // Attach them to the logging config.
+        auto config = it->second.config;
+        auto& frontends = config.frontends;
 
-            for(auto it = frontends.begin(); it != frontends.end(); ++it) {
-                it->formatter.mapper = mapper;
-            }
-
-            // Register logger configuration with the Blackhole's repository.
-            repository.add_config(config);
+        for(auto it = frontends.begin(); it != frontends.end(); ++it) {
+            it->formatter.mapper = mapper;
         }
 
-        typedef logging::logger_t logger_type;
+        // Register logger configuration with the Blackhole's repository.
+        repository.add_config(config);
+    }
 
+    typedef logging::logger_t logger_type;
+    try {
         // Fetch 'core' configuration object.
-        auto logger = config.logging.loggers.at(logger_backend);
+        auto logger = config.logging.loggers.at(name);
 
         // Try to initialize the logger. If it fails, there's no way to report the failure, except
         // printing it to the standart output.
-        m_logger = std::make_unique<logger_type>(repository.create<logger_type>(logger_backend));
-        m_logger->verbosity(logger.verbosity);
+        auto log = std::make_unique<logger_type>(repository.create<logger_type>(name));
+        log->verbosity(logger.verbosity);
+        return log;
     } catch(const std::out_of_range&) {
-        throw cocaine::error_t("logger '%s' is not configured", logger_backend);
+        std::cout << "[Runtime] The 'core' logger has not been configured - falling back to syslog "
+                  << "implementation." << std::endl;
     }
+
+    typedef blackhole::formatter::string_t                   formatter_type;
+    typedef blackhole::sink::syslog_t<logging::priorities>   sink_type;
+    typedef blackhole::frontend_t<formatter_type, sink_type> frontend_type;
+
+    blackhole::mapping::value_t mapper;
+    mapper.add<severity_t<logging::priorities>>(&logging::map_severity);
+    mapper.add<timestamp_t>(defaults::log_timestamp);
+
+    auto formatter = std::make_unique<formatter_type>(defaults::log_format);
+    formatter->set_mapper(std::move(mapper));
+    auto sink      = std::make_unique<sink_type>("cocaine");
+    auto frontend  = std::make_unique<frontend_type>(std::move(formatter), std::move(sink));
+
+    auto log = std::make_unique<logger_type>();
+    log->add_frontend(std::move(frontend));
+    log->verbosity(logmask(defaults::log_verbosity));
+    return log;
+}
+
+context_t::context_t(config_t config_, const std::string& logger_backend):
+    config(config_),
+    mapper(config_)
+{
+    m_logger = init_logger(config, logger_backend);
 
     bootstrap();
 }
