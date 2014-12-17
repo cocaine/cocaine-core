@@ -19,6 +19,7 @@
 */
 
 #include "cocaine/detail/service/node/queue.hpp"
+#include "cocaine/detail/service/node/raw.hpp"
 #include "cocaine/detail/service/node/session.hpp"
 
 using namespace cocaine::engine;

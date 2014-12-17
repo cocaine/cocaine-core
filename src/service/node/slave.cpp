@@ -280,7 +280,7 @@ slave_t::on_message(const io::decoder_t::message_type& message) {
         break;
     }
     case event_traits<rpc::chunk>::id: {
-        std::string chunk;
+        raw_t chunk;
         io::type_traits<
             typename io::event_traits<rpc::chunk>::argument_type
         >::unpack(message.args(), chunk);
@@ -372,12 +372,10 @@ slave_t::on_death(int code, const std::string& reason) {
 }
 
 void
-slave_t::on_chunk(uint64_t session_id, const std::string& chunk) {
+slave_t::on_chunk(uint64_t session_id, const raw_t& chunk) {
     BOOST_ASSERT(m_state == states::active);
 
-    COCAINE_LOG_DEBUG(m_log, "slave %s received chunk in session %d", m_id, session_id)(
-        "size", chunk.size()
-    );
+    COCAINE_LOG_DEBUG(m_log, "slave %s received chunk in session %d", m_id, session_id);
 
     auto it = m_sessions.find(session_id);
     if(it == m_sessions.end()) {
@@ -385,7 +383,7 @@ slave_t::on_chunk(uint64_t session_id, const std::string& chunk) {
         return;
     }
 
-    it->second->upstream->write(chunk.data(), chunk.size());
+    it->second->upstream->write(chunk);
 }
 
 void

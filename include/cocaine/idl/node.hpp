@@ -25,6 +25,8 @@
 
 #include "cocaine/rpc/protocol.hpp"
 
+#include <msgpack/object.hpp>
+
 namespace cocaine { namespace io {
 
 struct app_tag;
@@ -38,7 +40,7 @@ struct enqueue {
 
     typedef stream_of<
      /* Allow clients to stream data into the apps. */
-        std::string
+        raw_t
     >::tag dispatch_type;
 
     static const char* alias() {
@@ -55,7 +57,7 @@ struct enqueue {
 
     typedef stream_of<
      /* Some other arbitrary sequence of bytes, streamed back to the client in chunks. */
-        std::string
+        msgpack::object
     >::tag upstream_type;
 };
 

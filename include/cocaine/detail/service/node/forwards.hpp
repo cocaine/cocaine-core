@@ -43,4 +43,10 @@ struct profile_t;
 
 }} // namespace cocaine::engine
 
+namespace cocaine { namespace io {
+
+struct raw_t;
+
+}} // namespace::io
+
 #endif

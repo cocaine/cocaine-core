@@ -20,6 +20,7 @@
 
 #include "cocaine/detail/service/node.hpp"
 #include "cocaine/detail/service/node/app.hpp"
+#include "cocaine/detail/service/node/raw.hpp"
 
 #include "cocaine/api/storage.hpp"
 
@@ -27,6 +28,7 @@
 #include "cocaine/logging.hpp"
 
 #include "cocaine/traits/dynamic.hpp"
+#include "cocaine/traits/literal.hpp"
 
 #include "cocaine/tuple.hpp"
 

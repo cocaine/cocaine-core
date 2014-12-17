@@ -48,6 +48,8 @@ struct storage_t;
 
 namespace cocaine { namespace io {
 
+struct raw_t;
+
 // I/O threads
 
 class chamber_t;

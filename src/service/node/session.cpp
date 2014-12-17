@@ -136,8 +136,8 @@ session_t::downstream_t::~downstream_t() {
 }
 
 void
-session_t::downstream_t::write(const char* chunk, size_t size) {
-    parent->send<rpc::chunk>(std::string(chunk, size));
+session_t::downstream_t::write(const raw_t& chunk) {
+    parent->send<rpc::chunk>(chunk);
 }
 
 void
