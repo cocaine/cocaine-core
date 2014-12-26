@@ -67,7 +67,7 @@ struct chunk {
     typedef rpc_tag tag;
 
     typedef boost::mpl::list<
-        /* chunk */ std::string
+        /* chunk */ raw_t
     > argument_type;
 };
 

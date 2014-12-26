@@ -176,7 +176,7 @@ private:
 
     // Chunk handler.
     void
-    on_chunk(uint64_t session_id, const std::string& chunk);
+    on_chunk(uint64_t session_id, const io::raw_t& chunk);
 
     // Error handler.
     void

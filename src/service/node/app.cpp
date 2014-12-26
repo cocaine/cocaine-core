@@ -32,6 +32,7 @@
 #include "cocaine/detail/service/node/manifest.hpp"
 #include "cocaine/detail/service/node/messages.hpp"
 #include "cocaine/detail/service/node/profile.hpp"
+#include "cocaine/detail/service/node/raw.hpp"
 #include "cocaine/detail/service/node/stream.hpp"
 
 #include "cocaine/idl/streaming.hpp"
@@ -81,8 +82,8 @@ public:
 
 private:
     void
-    write(const std::string& chunk) {
-        downstream->write(chunk.data(), chunk.size());
+    write(const raw_t& chunk) {
+        downstream->write(chunk);
     }
 
     void
@@ -138,8 +139,8 @@ private:
 
         virtual
         void
-        write(const char* chunk, size_t size) {
-            upstream.send<protocol::chunk>(literal_t { chunk, size });
+        write(const raw_t& chunk) {
+            upstream.send<protocol::chunk>(chunk.data);
         }
 
         virtual

@@ -26,6 +26,7 @@
 #include "cocaine/detail/service/node/manifest.hpp"
 #include "cocaine/detail/service/node/messages.hpp"
 #include "cocaine/detail/service/node/profile.hpp"
+#include "cocaine/detail/service/node/raw.hpp"
 #include "cocaine/detail/service/node/session.hpp"
 #include "cocaine/detail/service/node/slave.hpp"
 #include "cocaine/detail/service/node/stream.hpp"

@@ -24,6 +24,7 @@
 #include "cocaine/common.hpp"
 
 #include "cocaine/detail/service/node/event.hpp"
+#include "cocaine/detail/service/node/raw.hpp"
 #include "cocaine/detail/service/node/stream.hpp"
 #include "cocaine/detail/service/node/messages.hpp"
 
@@ -54,7 +55,7 @@ struct session_t:
 
         virtual
         void
-        write(const char* chunk, size_t size);
+        write(const io::raw_t& chunk);
 
         virtual
         void

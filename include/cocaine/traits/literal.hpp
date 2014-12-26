@@ -21,44 +21,39 @@
 #ifndef COCAINE_LITERAL_SERIALIZATION_TRAITS_HPP
 #define COCAINE_LITERAL_SERIALIZATION_TRAITS_HPP
 
+#include "cocaine/detail/service/node/forwards.hpp"
+
 #include "cocaine/traits.hpp"
 
 namespace cocaine { namespace io {
 
+template<>
+struct type_traits<raw_t> {
+    template<class Stream>
+    static inline
+    void
+    pack(msgpack::packer<Stream>& target, const raw_t& source) {
+        target.pack(source.data);
+    }
+
+    static inline
+    void
+    unpack(const msgpack::object& source, raw_t& target) {
+        target.data = source;
+    }
+};
+
 // This magic specialization allows to pack string literals. It packs only the meaningful bytes,
 // trailing zero is dropped. Unpacking is intentionally prohibited as it might force us to silently
 // drop characters if the buffer is not long enough.
-
 template<size_t N>
 struct type_traits<char[N]> {
     template<class Stream>
     static inline
     void
-    pack(msgpack::packer<Stream>& target, const char* source) {
+    pack(msgpack::packer<Stream>& target, const char(&source)[N]) {
         target.pack_raw(N - 1);
         target.pack_raw_body(source, N - 1);
-    }
-};
-
-// Specialization to pack character arrays without copying to a std::string first.
-
-struct literal_t {
-    const char * blob;
-    const size_t size;
-
-    // This is needed to mark this struct as implicitly convertible to std::string, although this
-    // conversion never takes place, only statically checked in the typelist traits.
-    operator std::string() const;
-};
-
-template<>
-struct type_traits<literal_t> {
-    template<class Stream>
-    static inline
-    void
-    pack(msgpack::packer<Stream>& target, const literal_t& source) {
-        target.pack_raw(source.size);
-        target.pack_raw_body(source.blob, source.size);
     }
 };
 

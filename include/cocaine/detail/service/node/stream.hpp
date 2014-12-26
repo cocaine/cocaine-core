@@ -33,7 +33,7 @@ struct stream_t {
 
     virtual
     void
-    write(const char* chunk, size_t size) = 0;
+    write(const io::raw_t& chunk) = 0;
 
     virtual
     void
@@ -51,7 +51,7 @@ struct null_stream_t:
 {
     virtual
     void
-    write(const char*, size_t) { }
+    write(const io::raw_t&) { }
 
     virtual
     void
