@@ -364,7 +364,9 @@ config_t::config_t(const std::string& source) {
     logging = root.as_object().at("logging",  dynamic_t::empty_object).to<config_t::logging_t>();
 
     // Component configuration
-    services = root.as_object().at("services", dynamic_t::empty_object).to<config_t::component_map_t>();
+    auto s_map = root.as_object().at("services", dynamic_t::empty_object).to<config_t::component_map_t>();
+    services.insert(services.end(), s_map.begin(), s_map.end());
+    std::sort(services.begin(), services.end(), component_order_t());
     storages = root.as_object().at("storages", dynamic_t::empty_object).to<config_t::component_map_t>();
 
 #ifdef COCAINE_ALLOW_RAFT
@@ -582,26 +584,19 @@ context_t::insert(const std::string& name, std::unique_ptr<actor_t> service) {
         logging::keyword::source() = "core"
     }));
 
-    const actor_t& actor = *service;
+    auto ptr = m_services.synchronize();
 
-    {
-        auto ptr = m_services.synchronize();
-
-        if(std::count_if(ptr->begin(), ptr->end(), match{name})) {
-            throw cocaine::error_t("service '%s' already exists", name);
-        }
-
-        service->run();
-
-        COCAINE_LOG_INFO(m_logger, "service has been started")(
-            "service", name
-        );
-
-        ptr->emplace_back(name, std::move(service));
+    if(std::count_if(ptr->begin(), ptr->end(), match{name})) {
+        throw cocaine::error_t("service '%s' already exists", name);
     }
 
-    // Fire off the signal to alert concerned subscribers about the service removal event.
-    signals.service.exposed(actor);
+    service->run();
+
+    COCAINE_LOG_INFO(m_logger, "service has been started")(
+        "service", name
+    );
+
+    ptr->emplace_back(name, std::move(service));
 }
 
 std::unique_ptr<actor_t>
@@ -640,9 +635,11 @@ boost::optional<const actor_t&>
 context_t::locate(const std::string& name) const {
     auto ptr = m_services.synchronize();
     auto it  = std::find_if(ptr->begin(), ptr->end(), match{name});
-
+    if(it == ptr->end()) {
+        return boost::none;
+    }
     return boost::optional<const actor_t&>(
-        it != ptr->end() && it->second->is_active(),
+        it->second->is_active(),
        *it->second
     );
 }
@@ -720,6 +717,12 @@ context_t::bootstrap() {
             errored.push_back(it->first);
         }
     }
+    auto ptr = m_services.synchronize();
+    for(auto it = ptr->begin(); it != ptr->end(); it++) {
+        // Fire off the signal to alert concerned subscribers about the service creation event.
+        signals.service.exposed(*(it->second));
+    }
+
 
     if(!errored.empty()) {
         std::ostringstream stream;

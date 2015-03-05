@@ -90,8 +90,25 @@ public:
     };
 
     typedef std::map<std::string, component_t> component_map_t;
+    typedef std::vector<std::pair<std::string, component_t>> components_t;
 
-    component_map_t services;
+    struct component_order_t {
+        bool
+        operator()(const components_t::value_type& c1, const components_t::value_type& c2) const {
+            if(c1.second.type != "locator" && c2.second.type != "locator") {
+                return c1.second.type < c2.second.type;
+            }
+            // Locator always goes after non-locator
+            else if(c2.second.type == "locator" && c.second.type != "locator") {
+                return true;
+            }
+            else {
+                return false;
+            }
+        }
+    };
+
+    components_t services;
     component_map_t storages;
 
 #ifdef COCAINE_ALLOW_RAFT
