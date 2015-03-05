@@ -444,6 +444,7 @@ port_mapping_t::retain(const std::string& name) {
 // Context
 
 context_t::context_t(config_t config_, const std::string& logger_backend):
+    ready(false),
     config(config_),
     mapper(config_)
 {
@@ -584,19 +585,26 @@ context_t::insert(const std::string& name, std::unique_ptr<actor_t> service) {
         logging::keyword::source() = "core"
     }));
 
-    auto ptr = m_services.synchronize();
+    bool expose;
+    auto& actor = *service;
+    {
+        auto ptr = m_services.synchronize();
+        expose = ready;
+        if (std::count_if(ptr->begin(), ptr->end(), match{name})) {
+            throw cocaine::error_t("service '%s' already exists", name);
+        }
 
-    if(std::count_if(ptr->begin(), ptr->end(), match{name})) {
-        throw cocaine::error_t("service '%s' already exists", name);
+        service->run();
+
+        COCAINE_LOG_INFO(m_logger, "service has been started")(
+                "service", name
+            );
+
+        ptr->emplace_back(name, std::move(service));
     }
-
-    service->run();
-
-    COCAINE_LOG_INFO(m_logger, "service has been started")(
-        "service", name
-    );
-
-    ptr->emplace_back(name, std::move(service));
+    if(expose) {
+        signals.service.exposed(actor);
+    }
 }
 
 std::unique_ptr<actor_t>
@@ -717,12 +725,18 @@ context_t::bootstrap() {
             errored.push_back(it->first);
         }
     }
-    auto ptr = m_services.synchronize();
-    for(auto it = ptr->begin(); it != ptr->end(); it++) {
-        // Fire off the signal to alert concerned subscribers about the service creation event.
-        signals.service.exposed(*(it->second));
+    std::vector<actor_t*> services;
+    {
+        auto ptr = m_services.synchronize();
+        ready = true;
+        for (auto it = ptr->begin(); it != ptr->end(); it++) {
+            services.push_back(it->second.get());
+        }
     }
-
+    for(size_t i = 0; i < services.size(); i++) {
+        signals.service.exposed(*services[i]);
+    }
+    signals.ready();
 
     if(!errored.empty()) {
         std::ostringstream stream;

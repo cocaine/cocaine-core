@@ -169,6 +169,9 @@ class context_t {
     // because services are allowed to start and stop other services during their lifetime.
     synchronized<service_list_t> m_services;
 
+    //Flag set after initialization
+    bool ready;
+
 #ifdef COCAINE_ALLOW_RAFT
     std::unique_ptr<raft::repository_t> m_raft;
 #endif
@@ -196,6 +199,9 @@ public:
         // Fired first thing on context shutdown. This is a very good time to cleanup persistent
         // connections, synchronize disk state and so on.
         context_signals_t shutdown;
+
+        // Fired on context ready after all services started
+        context_signals_t ready;
     };
 
     // Lifecycle management signals.
