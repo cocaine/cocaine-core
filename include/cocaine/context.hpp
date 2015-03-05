@@ -94,12 +94,12 @@ public:
 
     struct component_order_t {
         bool
-        operator()(const components_t::value_type& c1, const components_t::value_type& c2) const {
-            if(c1.second.type != "locator" && c2.second.type != "locator") {
-                return c1.second.type < c2.second.type;
+        operator()(const components_t::value_type& lhs, const components_t::value_type& rhs) const {
+            if(lhs.second.type != "locator" && rhs.second.type != "locator") {
+                return lhs.second.type < rhs.second.type;
             }
             // Locator always goes after non-locator
-            else if(c2.second.type == "locator" && c.second.type != "locator") {
+            else if(rhs.second.type == "locator" && lhs.second.type != "locator") {
                 return true;
             }
             else {
