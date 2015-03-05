@@ -364,7 +364,9 @@ config_t::config_t(const std::string& source) {
     logging = root.as_object().at("logging",  dynamic_t::empty_object).to<config_t::logging_t>();
 
     // Component configuration
-    services = root.as_object().at("services", dynamic_t::empty_object).to<config_t::component_map_t>();
+    auto s_map = root.as_object().at("services", dynamic_t::empty_object).to<config_t::component_map_t>();
+    services.insert(services.end(), s_map.begin(), s_map.end());
+    std::sort(services.begin(), services.end(), component_order_t());
     storages = root.as_object().at("storages", dynamic_t::empty_object).to<config_t::component_map_t>();
 
 #ifdef COCAINE_ALLOW_RAFT
