@@ -586,19 +586,19 @@ context_t::insert(const std::string& name, std::unique_ptr<actor_t> service) {
     }));
 
     bool expose;
-    auto& actor = *service;
+    const auto& actor = *service;
     {
         auto ptr = m_services.synchronize();
         expose = ready;
-        if (std::count_if(ptr->begin(), ptr->end(), match{name})) {
+        if(std::count_if(ptr->begin(), ptr->end(), match{name})) {
             throw cocaine::error_t("service '%s' already exists", name);
         }
 
         service->run();
 
         COCAINE_LOG_INFO(m_logger, "service has been started")(
-                "service", name
-            );
+            "service", name
+        );
 
         ptr->emplace_back(name, std::move(service));
     }
