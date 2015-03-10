@@ -260,9 +260,7 @@ locator_t::locator_t(context_t& context, io_service& asio, const std::string& na
     // Context shutdown signal is set to track 'm_resolve' because its lifetime essentially matches
     // that of the Locator service itself
 
-    context.signals.shutdown.connect(context_t::signals_t::context_signals_t::slot_type(
-        std::bind(&locator_t::on_context_shutdown, this)
-    ).track_foreign(m_resolve));
+    context.signals.shutdown.connect(std::bind(&locator_t::on_context_shutdown, this), m_resolve);
 
     // Initialize clustering components
 
@@ -278,13 +276,9 @@ locator_t::locator_t(context_t& context, io_service& asio, const std::string& na
         // Connect service signals. Signals are set to track 'm_cluster' because it is responsible
         // of handling them, so no cluster object - no service lifecycle signal handling
 
-        context.signals.service.exposed.connect(context_t::signals_t::service_signals_t::slot_type(
-            std::bind(&locator_t::on_service, this, _1)
-        ).track_foreign(m_cluster));
+        context.signals.service.exposed.connect(std::bind(&locator_t::on_service, this, _1), m_cluster);
 
-        context.signals.service.removed.connect(context_t::signals_t::service_signals_t::slot_type(
-            std::bind(&locator_t::on_service, this, _1)
-        ).track_foreign(m_cluster));
+        context.signals.service.removed.connect(std::bind(&locator_t::on_service, this, _1), m_cluster);
     }
 
     if(root.as_object().count("gateway")) {
@@ -396,15 +390,15 @@ locator_t::on_resolve(const std::string& name, const std::string& seed) const ->
         remapped = name;
     }
 
-    if(auto provided = m_context.locate(remapped)) {
+    if(auto provided = m_context.locate(remapped).lock()) {
         COCAINE_LOG_DEBUG(m_log, "providing service using local actor")(
             "service", remapped
         );
 
         return results::resolve {
-            provided.get().endpoints(),
-            provided.get().prototype().version(),
-            provided.get().prototype().graph()
+            provided->endpoints(),
+            provided->prototype().version(),
+            provided->prototype().graph()
         };
     }
 
