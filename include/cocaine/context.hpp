@@ -143,7 +143,11 @@ public:
 class actor_t;
 class execution_unit_t;
 
-//Only one argument is allowed for simplicity of implementation
+// This class allows to register callbacks and invoke tham independently.
+// On invoke all registered callbacks with valid dependee will be invoked and invocation parameter
+// will be stored as weak_ptr.
+// If parameter is still valid on new callback addition - newly added callback will be invoked with that parameter.
+// Only one argument or void is allowed for simplicity of implementation
 template<class T>
 struct signal_t {
 
@@ -222,7 +226,7 @@ struct signal_t<void> {
     }
 
     void
-    connect(callback_t cb) {
+    connect(callback_type cb) {
         std::lock_guard<std::mutex> guard(mutex);
         for(size_t i = 0; i < invocations_cnt; i++) {
             cb();
@@ -232,7 +236,7 @@ struct signal_t<void> {
 
     template<class Dependee>
     void
-    connect(callback_t cb, std::shared_ptr<Dependee> dependee) {
+    connect(callback_type cb, std::shared_ptr<Dependee> dependee) {
         std::lock_guard<std::mutex> guard(mutex);
         for(size_t i = 0; i < invocations_cnt; i++) {
             cb();
@@ -243,7 +247,7 @@ struct signal_t<void> {
 private:
     std::mutex mutex;
     size_t invocations_cnt;
-    std::vector<std::pair<std::weak_ptr<void>, callback_t>> callbacks;
+    std::vector<std::pair<std::weak_ptr<void>, callback_type>> callbacks;
     std::shared_ptr<int> default_dependee;
 };
 
