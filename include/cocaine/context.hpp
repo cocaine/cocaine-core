@@ -147,7 +147,8 @@ class execution_unit_t;
 template<class T>
 struct signal_t {
 
-    typedef std::function<void(const T&)> callback_t;
+    typedef std::function<void(const T&)> callback_type;
+
     signal_t() :
         //Placeholder for callbacks without any dependencies
         default_dependee(new int(42))
@@ -165,7 +166,8 @@ struct signal_t {
         invocation_args.push_back(arg);
     }
 
-    void connect(callback_t cb) {
+    void
+    connect(callback_type cb) {
         std::lock_guard<std::mutex> guard(mutex);
         for(size_t i = 0; i < invocation_args.size(); i++) {
             auto arg = invocation_args[i].lock();
@@ -177,7 +179,8 @@ struct signal_t {
     }
 
     template<class Dependee>
-    void connect(callback_t cb, std::shared_ptr<Dependee> dependee) {
+    void
+    connect(callback_type cb, std::shared_ptr<Dependee> dependee) {
         std::lock_guard<std::mutex> guard(mutex);
         for(size_t i = 0; i < invocation_args.size(); i++) {
             auto arg = invocation_args[i].lock();
@@ -191,14 +194,15 @@ struct signal_t {
 private:
     std::mutex mutex;
     std::vector<std::weak_ptr<T>> invocation_args;
-    std::vector<std::pair<std::weak_ptr<void>, callback_t>> callbacks;
+    std::vector<std::pair<std::weak_ptr<void>, callback_type>> callbacks;
     std::shared_ptr<int> default_dependee;
 };
 
 template<>
 struct signal_t<void> {
 
-    typedef std::function<void()> callback_t;
+    typedef std::function<void()> callback_type;
+
     signal_t() :
         //Placeholder for callbacks without any dependencies
         invocations_cnt(0),
@@ -217,7 +221,8 @@ struct signal_t<void> {
         invocations_cnt++;
     }
 
-    void connect(callback_t cb) {
+    void
+    connect(callback_t cb) {
         std::lock_guard<std::mutex> guard(mutex);
         for(size_t i = 0; i < invocations_cnt; i++) {
             cb();
@@ -226,7 +231,8 @@ struct signal_t<void> {
     }
 
     template<class Dependee>
-    void connect(callback_t cb, std::shared_ptr<Dependee> dependee) {
+    void
+    connect(callback_t cb, std::shared_ptr<Dependee> dependee) {
         std::lock_guard<std::mutex> guard(mutex);
         for(size_t i = 0; i < invocations_cnt; i++) {
             cb();
