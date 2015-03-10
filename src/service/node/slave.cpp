@@ -178,11 +178,14 @@ slave_t::activate() {
 
     // Prepare command line arguments for worker instance.
     api::string_map_t args;
-    auto& locator = m_context.locate("locator").get();
+    auto locator = m_context.locate("locator").lock();
+    if(!locator) {
+        throw std::runtime_error("Could not locate locator service for slave activation");
+    }
     args["--uuid"]     = m_id;
     args["--app"]      = m_manifest.name;
     args["--endpoint"] = m_manifest.endpoint;
-    args["--locator"]  = cocaine::format("localhost:%d", locator.endpoints().front().port());
+    args["--locator"]  = cocaine::format("localhost:%d", locator->endpoints().front().port());
 
     // Spawn a worker instance and start reading standard outputs of it.
     try {

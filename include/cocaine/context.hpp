@@ -32,10 +32,6 @@
 
 #include <asio/ip/address.hpp>
 
-#define BOOST_BIND_NO_PLACEHOLDERS
-#include <boost/optional.hpp>
-#include <boost/signals2/signal.hpp>
-
 namespace cocaine {
 
 // Configuration
@@ -144,15 +140,111 @@ public:
 
 // Context
 
-namespace signals = boost::signals2;
-
 class actor_t;
 class execution_unit_t;
+
+//Only one argument is allowed for simplicity of implementation
+template<class T>
+struct signal_t {
+
+    typedef std::function<void(const T&)> callback_t;
+    signal_t() :
+        //Placeholder for callbacks without any dependencies
+        default_dependee(new int(42))
+    {}
+
+    void
+    operator()(const std::shared_ptr<T>& arg) {
+        std::lock_guard<std::mutex> guard(mutex);
+        for(size_t i = 0; i < callbacks.size(); i++) {
+            auto lifetime = callbacks[i].first.lock();
+            if(lifetime) {
+                callbacks[i].second(*arg);
+            }
+        }
+        invocation_args.push_back(arg);
+    }
+
+    void connect(callback_t cb) {
+        std::lock_guard<std::mutex> guard(mutex);
+        for(size_t i = 0; i < invocation_args.size(); i++) {
+            auto arg = invocation_args[i].lock();
+            if(arg) {
+                cb(*arg);
+            }
+        }
+        callbacks.push_back(std::make_pair(std::weak_ptr<void>(default_dependee), cb));
+    }
+
+    template<class Dependee>
+    void connect(callback_t cb, std::shared_ptr<Dependee> dependee) {
+        std::lock_guard<std::mutex> guard(mutex);
+        for(size_t i = 0; i < invocation_args.size(); i++) {
+            auto arg = invocation_args[i].lock();
+            if(arg) {
+                cb(*arg);
+            }
+        }
+        callbacks.push_back(std::make_pair(std::weak_ptr<void>(dependee), cb));
+    }
+
+private:
+    std::mutex mutex;
+    std::vector<std::weak_ptr<T>> invocation_args;
+    std::vector<std::pair<std::weak_ptr<void>, callback_t>> callbacks;
+    std::shared_ptr<int> default_dependee;
+};
+
+template<>
+struct signal_t<void> {
+
+    typedef std::function<void()> callback_t;
+    signal_t() :
+        //Placeholder for callbacks without any dependencies
+        invocations_cnt(0),
+        default_dependee(new int(42))
+    {}
+
+    void
+    operator()() {
+        std::lock_guard<std::mutex> guard(mutex);
+        for(size_t i = 0; i < callbacks.size(); i++) {
+            auto lifetime = callbacks[i].first.lock();
+            if(lifetime) {
+                callbacks[i].second();
+            }
+        }
+        invocations_cnt++;
+    }
+
+    void connect(callback_t cb) {
+        std::lock_guard<std::mutex> guard(mutex);
+        for(size_t i = 0; i < invocations_cnt; i++) {
+            cb();
+        }
+        callbacks.push_back(std::make_pair(std::weak_ptr<void>(default_dependee), cb));
+    }
+
+    template<class Dependee>
+    void connect(callback_t cb, std::shared_ptr<Dependee> dependee) {
+        std::lock_guard<std::mutex> guard(mutex);
+        for(size_t i = 0; i < invocations_cnt; i++) {
+            cb();
+        }
+        callbacks.push_back(std::make_pair(std::weak_ptr<void>(dependee), cb));
+    }
+
+private:
+    std::mutex mutex;
+    size_t invocations_cnt;
+    std::vector<std::pair<std::weak_ptr<void>, callback_t>> callbacks;
+    std::shared_ptr<int> default_dependee;
+};
 
 class context_t {
     COCAINE_DECLARE_NONCOPYABLE(context_t)
 
-    typedef std::deque<std::pair<std::string, std::unique_ptr<actor_t>>> service_list_t;
+    typedef std::deque<std::pair<std::string, std::shared_ptr<actor_t>>> service_list_t;
 
     // TODO: There was an idea to use the Repository to enable pluggable sinks and whatever else for
     // for the Blackhole, when all the common stuff is extracted to a separate library.
@@ -169,9 +261,6 @@ class context_t {
     // because services are allowed to start and stop other services during their lifetime.
     synchronized<service_list_t> m_services;
 
-    //Flag set after initialization
-    bool ready;
-
 #ifdef COCAINE_ALLOW_RAFT
     std::unique_ptr<raft::repository_t> m_raft;
 #endif
@@ -183,8 +272,8 @@ public:
     port_mapping_t mapper;
 
     struct signals_t {
-        typedef signals::signal<void()> context_signals_t;
-        typedef signals::signal<void(const actor_t& service)> service_signals_t;
+        typedef signal_t<void> context_signals_t;
+        typedef signal_t<actor_t> service_signals_t;
 
         struct {
             // Fired on service creation, after service's thread is launched and is ready to accept
@@ -200,7 +289,7 @@ public:
         // connections, synchronize disk state and so on.
         context_signals_t shutdown;
 
-        // Fired on context ready after all services started
+        //Signaled after context was bootstraped
         context_signals_t ready;
     };
 
@@ -225,10 +314,10 @@ public:
     insert(const std::string& name, std::unique_ptr<actor_t> service);
 
     auto
-    remove(const std::string& name) -> std::unique_ptr<actor_t>;
+    remove(const std::string& name) -> std::shared_ptr<actor_t>;
 
     auto
-    locate(const std::string& name) const -> boost::optional<const actor_t&>;
+    locate(const std::string& name) const -> std::weak_ptr<actor_t>;
 
     // Network I/O
 
