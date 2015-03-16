@@ -166,7 +166,7 @@ struct deferred<void> {
 
     template<class UpstreamType>
     void
-    attach(UpstreamType&& upstream) {
+    attach(UpstreamType&& upstream) const {
         outbox->synchronize()->attach(std::move(upstream));
     }
 
