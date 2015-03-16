@@ -531,7 +531,7 @@ context_t::~context_t() {
     // service list into this temporary storage, and then destroy them all at once. This is needed
     // because sessions in the execution units might still have references to the services, and their
     // lives have to be extended until those sessions are active.
-    std::vector<std::unique_ptr<actor_t>> actors;
+    std::vector<std::shared_ptr<actor_t>> actors;
 
     for(auto it = config.services.rbegin(); it != config.services.rend(); ++it) {
         try {
@@ -582,8 +582,7 @@ context_t::insert(const std::string& name, std::unique_ptr<actor_t> service) {
         logging::keyword::source() = "core"
     }));
 
-    const actor_t& actor = *service;
-
+    std::shared_ptr<actor_t> actor(std::move(service));
     {
         auto ptr = m_services.synchronize();
 
@@ -591,26 +590,25 @@ context_t::insert(const std::string& name, std::unique_ptr<actor_t> service) {
             throw cocaine::error_t("service '%s' already exists", name);
         }
 
-        service->run();
+        actor->run();
 
         COCAINE_LOG_INFO(m_logger, "service has been started")(
             "service", name
         );
 
-        ptr->emplace_back(name, std::move(service));
+        ptr->emplace_back(name, actor);
     }
-
     // Fire off the signal to alert concerned subscribers about the service removal event.
     signals.service.exposed(actor);
 }
 
-std::unique_ptr<actor_t>
+std::shared_ptr<actor_t>
 context_t::remove(const std::string& name) {
     blackhole::scoped_attributes_t guard(*m_logger, blackhole::attribute::set_t({
         logging::keyword::source() = "core"
     }));
 
-    std::unique_ptr<actor_t> service;
+    std::shared_ptr<actor_t> service;
 
     {
         auto ptr = m_services.synchronize();
@@ -620,7 +618,7 @@ context_t::remove(const std::string& name) {
             throw cocaine::error_t("service '%s' doesn't exist", name);
         }
 
-        service = std::move(it->second);
+        service = it->second;
         service->terminate();
 
         COCAINE_LOG_INFO(m_logger, "service has been stopped")(
@@ -631,20 +629,19 @@ context_t::remove(const std::string& name) {
     }
 
     // Fire off the signal to alert concerned subscribers about the service insertion event.
-    signals.service.removed(*service);
+    signals.service.removed(service);
 
     return service;
 }
 
-boost::optional<const actor_t&>
+std::weak_ptr<actor_t>
 context_t::locate(const std::string& name) const {
     auto ptr = m_services.synchronize();
     auto it  = std::find_if(ptr->begin(), ptr->end(), match{name});
-
-    return boost::optional<const actor_t&>(
-        it != ptr->end() && it->second->is_active(),
-       *it->second
-    );
+    if(it == ptr->end() || it->second->is_active()) {
+        return std::weak_ptr<actor_t>();
+    }
+    return std::weak_ptr<actor_t>(it->second);
 }
 
 namespace {
@@ -740,4 +737,5 @@ context_t::bootstrap() {
 
         throw cocaine::error_t("couldn't start %d service(s)", errored.size());
     }
+    signals.ready();
 }
