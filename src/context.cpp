@@ -271,6 +271,25 @@ struct dynamic_converter<config_t::logging_t> {
 
 } // namespace cocaine
 
+struct component_order_t {
+
+    typedef cocaine::config_t::components_t::value_type value_type;
+
+    bool
+    operator()(const value_type& lhs, const value_type& rhs) const {
+        if(lhs.second.type != "locator" && rhs.second.type != "locator") {
+            return lhs.second.type < rhs.second.type;
+        }
+            // Locator always goes after non-locator
+        else if(rhs.second.type == "locator" && lhs.second.type != "locator") {
+            return true;
+        }
+        else {
+            return false;
+        }
+    }
+};
+
 config_t::config_t(const std::string& source) {
     const auto source_file_status = fs::status(source);
 
@@ -364,7 +383,9 @@ config_t::config_t(const std::string& source) {
     logging = root.as_object().at("logging",  dynamic_t::empty_object).to<config_t::logging_t>();
 
     // Component configuration
-    services = root.as_object().at("services", dynamic_t::empty_object).to<config_t::component_map_t>();
+    auto s_map = root.as_object().at("services", dynamic_t::empty_object).to<config_t::component_map_t>();
+    services.insert(services.end(), s_map.begin(), s_map.end());
+    std::sort(services.begin(), services.end(), component_order_t());
     storages = root.as_object().at("storages", dynamic_t::empty_object).to<config_t::component_map_t>();
 
 #ifdef COCAINE_ALLOW_RAFT

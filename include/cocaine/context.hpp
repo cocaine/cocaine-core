@@ -90,8 +90,9 @@ public:
     };
 
     typedef std::map<std::string, component_t> component_map_t;
+    typedef std::vector<std::pair<std::string, component_t>> components_t;
 
-    component_map_t services;
+    components_t services;
     component_map_t storages;
 
 #ifdef COCAINE_ALLOW_RAFT
