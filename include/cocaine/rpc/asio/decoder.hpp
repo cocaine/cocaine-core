@@ -49,6 +49,20 @@ struct decoded_message_t {
         return object.via.array.ptr[2];
     }
 
+    auto
+    trace_id() const ->uint64_t {
+        return object.via.array.ptr[3].as<uint64_t>();
+    }
+
+    auto
+    span_id() const ->uint64_t {
+        return object.via.array.ptr[4].as<uint64_t>();
+    }
+
+    auto
+    parent_id() const ->uint64_t {
+        return object.via.array.ptr[5].as<uint64_t>();
+    }
 private:
     msgpack::object object;
 };

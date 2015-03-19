@@ -302,7 +302,7 @@ session_t::push(encoder_t::message_type&& message) {
     if(const auto ptr = *transport.synchronize()) {
 #endif
         // Use dispatch() instead of a direct call for thread safety.
-        ptr->socket->get_io_service().dispatch(std::bind(&push_action_t::operator(),
+        ptr->socket->get_io_service().dispatch(TRACE_MOVE_TO_CALLABLE(&push_action_t::operator(),
             std::make_shared<push_action_t>(std::move(message), shared_from_this()),
             ptr
         ));
