@@ -92,6 +92,9 @@ public:
         // Fired first thing on context shutdown. This is a very good time to cleanup persistent
         // connections, synchronize disk state and so on.
         context_signals_t shutdown;
+
+        // Fired on all static service creation.
+        context_signals_t ready;
     };
 
     // Lifecycle management signals.

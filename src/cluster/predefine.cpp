@@ -106,8 +106,8 @@ predefine_t::predefine_t(context_t& context, interface& locator, const std::stri
         );
     }
 
-    m_timer.expires_from_now(m_cfg.interval);
-    m_timer.async_wait(std::bind(&predefine_t::on_announce, this, ph::_1));
+    //First announce right after all service are started.
+    context.signals.ready.connect(std::bind(&predefine_t::on_announce, this, std::error_code()));
 }
 
 predefine_t::~predefine_t() {

@@ -135,8 +135,8 @@ multicast_t::multicast_t(context_t& context, interface& locator, const std::stri
         std::bind(&multicast_t::on_receive, this, ph::_1, ph::_2, announce)
     );
 
-    m_timer.expires_from_now(m_cfg.interval);
-    m_timer.async_wait(std::bind(&multicast_t::on_publish, this, ph::_1));
+    //First publish right after all service are started.
+    context.signals.ready.connect(std::bind(&multicast_t::on_publish, this, std::error_code()));
 }
 
 multicast_t::~multicast_t() {
