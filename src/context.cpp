@@ -260,6 +260,8 @@ context_t::bootstrap() {
         }
     }
 
+    signals.ready();
+
     if(!errored.empty()) {
         std::ostringstream stream;
         std::ostream_iterator<char> builder(stream);
