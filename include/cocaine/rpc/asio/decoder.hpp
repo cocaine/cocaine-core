@@ -51,16 +51,25 @@ struct decoded_message_t {
 
     auto
     trace_id() const ->uint64_t {
+        if(object.via.array.size < 4) {
+            return 0;
+        }
         return object.via.array.ptr[3].as<uint64_t>();
     }
 
     auto
     span_id() const ->uint64_t {
+        if(object.via.array.size < 5) {
+            return 0;
+        }
         return object.via.array.ptr[4].as<uint64_t>();
     }
 
     auto
     parent_id() const ->uint64_t {
+        if(object.via.array.size < 6) {
+            return 0;
+        }
         return object.via.array.ptr[5].as<uint64_t>();
     }
 private:
@@ -88,7 +97,10 @@ struct decoder_t {
                 ec = error::frame_format_error;
             } else if(message.object.via.array.ptr[0].type != msgpack::type::POSITIVE_INTEGER ||
                       message.object.via.array.ptr[1].type != msgpack::type::POSITIVE_INTEGER ||
-                      message.object.via.array.ptr[2].type != msgpack::type::ARRAY)
+                      message.object.via.array.ptr[2].type != msgpack::type::ARRAY ||
+                      (message.object.via.array.size > 3 && message.object.via.array.ptr[3].type != msgpack::type::POSITIVE_INTEGER) ||
+                      (message.object.via.array.size > 4 && message.object.via.array.ptr[4].type != msgpack::type::POSITIVE_INTEGER) ||
+                )
             {
                 ec = error::frame_format_error;
             }
