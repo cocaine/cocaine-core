@@ -99,7 +99,7 @@ struct decoder_t {
                       message.object.via.array.ptr[1].type != msgpack::type::POSITIVE_INTEGER ||
                       message.object.via.array.ptr[2].type != msgpack::type::ARRAY ||
                       (message.object.via.array.size > 3 && message.object.via.array.ptr[3].type != msgpack::type::POSITIVE_INTEGER) ||
-                      (message.object.via.array.size > 4 && message.object.via.array.ptr[4].type != msgpack::type::POSITIVE_INTEGER) ||
+                      (message.object.via.array.size > 4 && message.object.via.array.ptr[4].type != msgpack::type::POSITIVE_INTEGER)
                 )
             {
                 ec = error::frame_format_error;
