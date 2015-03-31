@@ -287,4 +287,7 @@ context_t::bootstrap() {
 
         throw cocaine::error_t("couldn't start %d service(s)", errored.size());
     }
+    else {
+        m_signals.invoke<io::context::ready>();
+    }
 }

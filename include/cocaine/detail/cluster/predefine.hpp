@@ -21,6 +21,8 @@
 #ifndef COCAINE_PREDEFINE_CLUSTER_HPP
 #define COCAINE_PREDEFINE_CLUSTER_HPP
 
+#include "cocaine/idl/context.hpp"
+
 #include "cocaine/api/cluster.hpp"
 
 #include <asio/deadline_timer.hpp>
@@ -51,6 +53,8 @@ class predefine_t:
 
     // Simply try linking the whole predefined list every timer tick.
     asio::deadline_timer m_timer;
+
+    std::shared_ptr<dispatch<io::context_tag>> m_signals;
 
 public:
     predefine_t(context_t& context, interface& locator, const std::string& name, const dynamic_t& args);

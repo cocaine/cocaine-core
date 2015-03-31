@@ -31,6 +31,17 @@ struct context_tag;
 
 struct context {
 
+struct ready {
+    typedef context_tag tag;
+    typedef context_tag dispatch_type;
+
+    static const char* alias() {
+        return "ready";
+    }
+
+    typedef void upstream_type;
+};
+
 struct shutdown {
     typedef context_tag tag;
     typedef context_tag dispatch_type;
@@ -86,6 +97,8 @@ struct protocol<context_tag> {
         // Fired first thing on context shutdown. This is a very good time to cleanup persistent
         // connections, synchronize disk state and so on.
         context::shutdown,
+        // Fired after context bootstrap. Signalize that locator can announce local services now.
+        context::ready,
         // Fired on service creation, after service's thread is launched and is ready to accept
         // and process new incoming connections.
         context::service::exposed,

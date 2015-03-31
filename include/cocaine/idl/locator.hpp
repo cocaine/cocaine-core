@@ -22,12 +22,14 @@
 #define COCAINE_SERVICE_LOCATOR_INTERFACE_HPP
 
 #include "cocaine/idl/primitive.hpp"
+#include "cocaine/idl/primitive.hpp"
 
 #include "cocaine/rpc/graph.hpp"
 #include "cocaine/rpc/protocol.hpp"
 
 #include "cocaine/tuple.hpp"
 
+#include <string>
 #include <asio/ip/tcp.hpp>
 
 namespace cocaine { namespace io {
