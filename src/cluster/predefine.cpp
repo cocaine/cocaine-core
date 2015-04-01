@@ -112,6 +112,7 @@ predefine_t::predefine_t(context_t& context, interface& locator, const std::stri
 
     m_signals = std::make_shared<dispatch<io::context_tag>>(name);
     m_signals->on<io::context::ready>(std::bind(&predefine_t::on_announce, this, std::error_code()));
+    context.listen(m_signals, m_locator.asio());
 }
 
 predefine_t::~predefine_t() {

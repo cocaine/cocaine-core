@@ -21,9 +21,9 @@
 #ifndef COCAINE_PREDEFINE_CLUSTER_HPP
 #define COCAINE_PREDEFINE_CLUSTER_HPP
 
-#include "cocaine/idl/context.hpp"
-
 #include "cocaine/api/cluster.hpp"
+
+#include "cocaine/idl/context.hpp"
 
 #include <asio/deadline_timer.hpp>
 #include <asio/ip/tcp.hpp>

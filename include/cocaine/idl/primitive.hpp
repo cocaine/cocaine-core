@@ -23,7 +23,6 @@
 
 #include "cocaine/rpc/protocol.hpp"
 
-#include <string>
 #include <boost/mpl/is_sequence.hpp>
 
 namespace cocaine { namespace io {
