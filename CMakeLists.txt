@@ -64,6 +64,7 @@ INCLUDE_DIRECTORIES(BEFORE
     ${PROJECT_SOURCE_DIR}/foreign/blackhole/src
     ${PROJECT_SOURCE_DIR}/foreign/rapidjson/include
     ${PROJECT_SOURCE_DIR}/foreign/asio/asio/include
+    ${PROJECT_SOURCE_DIR}/foreign/scribe
     ${PROJECT_SOURCE_DIR}/include)
 
 LINK_DIRECTORIES(
@@ -113,6 +114,10 @@ ADD_LIBRARY(cocaine-core SHARED
     src/tracer/trace.cpp
     src/unique_id.cpp)
 
+ADD_LIBRARY(cocaine-trace SHARED
+    src/tracer/trace.cpp
+)
+
 TARGET_LINK_LIBRARIES(cocaine-core
     archive
     ${Boost_LIBRARIES}
@@ -120,6 +125,7 @@ TARGET_LINK_LIBRARIES(cocaine-core
     ltdl
     mhash
     msgpack
+    thrift
     ${LIBUUID_LIBRARY})
 
 SET_TARGET_PROPERTIES(cocaine-core PROPERTIES
@@ -137,7 +143,7 @@ TARGET_LINK_LIBRARIES(cocaine-runtime
     cocaine-core)
 
 SET_TARGET_PROPERTIES(cocaine-core cocaine-runtime PROPERTIES
-    COMPILE_FLAGS "-std=c++0x -W -Wall -Werror -pedantic")
+    COMPILE_FLAGS "-O0 -std=c++0x -W -Wall -pedantic -DCOCAINE_TRACE_USE_LOG")
 
 IF(COCAINE_ALLOW_BENCHMARKS)
     ADD_SUBDIRECTORY(tests)

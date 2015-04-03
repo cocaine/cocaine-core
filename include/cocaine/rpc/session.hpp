@@ -26,6 +26,7 @@
 
 #include "cocaine/rpc/asio/encoder.hpp"
 #include "cocaine/rpc/asio/decoder.hpp"
+#include "cocaine/trace/trace.hpp"
 
 #include <asio/ip/tcp.hpp>
 

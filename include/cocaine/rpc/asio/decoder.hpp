@@ -54,23 +54,23 @@ struct decoded_message_t {
         if(object.via.array.size < 4) {
             return 0;
         }
-        return object.via.array.ptr[3].as<uint64_t>();
+        return object.via.array.ptr[3].via.array.ptr[0].as<uint64_t>();
     }
 
     auto
     span_id() const ->uint64_t {
-        if(object.via.array.size < 5) {
+        if(object.via.array.size < 4) {
             return 0;
         }
-        return object.via.array.ptr[4].as<uint64_t>();
+        return object.via.array.ptr[3].via.array.ptr[1].as<uint64_t>();
     }
 
     auto
     parent_id() const ->uint64_t {
-        if(object.via.array.size < 6) {
+        if(object.via.array.size < 4) {
             return 0;
         }
-        return object.via.array.ptr[5].as<uint64_t>();
+        return object.via.array.ptr[3].via.array.ptr[2].as<uint64_t>();
     }
 private:
     msgpack::object object;
@@ -95,14 +95,19 @@ struct decoder_t {
         if(rv == msgpack::UNPACK_SUCCESS || rv == msgpack::UNPACK_EXTRA_BYTES) {
             if(message.object.type != msgpack::type::ARRAY || message.object.via.array.size < 3) {
                 ec = error::frame_format_error;
-            } else if(message.object.via.array.ptr[0].type != msgpack::type::POSITIVE_INTEGER ||
-                      message.object.via.array.ptr[1].type != msgpack::type::POSITIVE_INTEGER ||
-                      message.object.via.array.ptr[2].type != msgpack::type::ARRAY ||
-                      (message.object.via.array.size > 3 && message.object.via.array.ptr[3].type != msgpack::type::POSITIVE_INTEGER) ||
-                      (message.object.via.array.size > 4 && message.object.via.array.ptr[4].type != msgpack::type::POSITIVE_INTEGER)
-                )
-            {
-                ec = error::frame_format_error;
+            } else {
+                bool error = false;
+                error = error || message.object.via.array.ptr[0].type != msgpack::type::POSITIVE_INTEGER;
+                error = error || message.object.via.array.ptr[1].type != msgpack::type::POSITIVE_INTEGER;
+                error = error || message.object.via.array.ptr[2].type != msgpack::type::ARRAY;
+                if(message.object.via.array.size > 3) {
+                    error = error || message.object.via.array.ptr[3].via.array.ptr[0].type != msgpack::type::POSITIVE_INTEGER;
+                    error = error || message.object.via.array.ptr[3].via.array.ptr[1].type != msgpack::type::POSITIVE_INTEGER;
+                    error = error || message.object.via.array.ptr[3].via.array.ptr[2].type != msgpack::type::POSITIVE_INTEGER;
+                }
+                if(error) {
+                    ec = error::frame_format_error;
+                }
             }
         } else if(rv == msgpack::UNPACK_CONTINUE) {
             ec = error::insufficient_bytes;
