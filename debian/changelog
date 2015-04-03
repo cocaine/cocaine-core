@@ -1,3 +1,10 @@
+cocaine-core (0.12.0.4) unstable; urgency=low
+
+  * cherry-picked actor move to rpc to be compatible with v0.12
+  * cocaine-plugins. 
+
+ -- Anton Matveenko <antmat@me.com>  Fri, 3 Apr 2015 16:12:25 +0300
+
 cocaine-core (0.12.0.3) unstable; urgency=low
 
   * Bugfix: do not read/write from/to already deleted channel.
