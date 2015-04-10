@@ -23,8 +23,10 @@
 #include "cocaine/context.hpp"
 #include "cocaine/logging.hpp"
 
+#include "cocaine/rpc/dispatch.hpp"
 #include "cocaine/rpc/actor.hpp"
 
+#include "cocaine/traits/graph.hpp"
 #include "cocaine/traits/endpoint.hpp"
 #include "cocaine/traits/tuple.hpp"
 #include "cocaine/traits/vector.hpp"
@@ -133,8 +135,9 @@ multicast_t::multicast_t(context_t& context, interface& locator, const std::stri
         std::bind(&multicast_t::on_receive, this, ph::_1, ph::_2, announce)
     );
 
-    m_timer.expires_from_now(m_cfg.interval);
-    m_timer.async_wait(std::bind(&multicast_t::on_publish, this, ph::_1));
+    m_signals = std::make_shared<dispatch<io::context_tag>>(name);
+    m_signals->on<io::context::ready>(std::bind(&multicast_t::on_publish, this, std::error_code()));
+    context.listen(m_signals, m_locator.asio());
 }
 
 multicast_t::~multicast_t() {
