@@ -21,6 +21,9 @@
 #ifndef COCAINE_IO_ERROR_CODES_HPP
 #define COCAINE_IO_ERROR_CODES_HPP
 
+#include <system_error>
+#include <string>
+
 namespace cocaine { namespace error {
 
 enum decode_errors {

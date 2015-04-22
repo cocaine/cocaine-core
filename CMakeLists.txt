@@ -111,12 +111,7 @@ ADD_LIBRARY(cocaine-core SHARED
     src/service/storage.cpp
     src/session.cpp
     src/storage/files.cpp
-    src/tracer/trace.cpp
     src/unique_id.cpp)
-
-ADD_LIBRARY(cocaine-trace SHARED
-    src/tracer/trace.cpp
-)
 
 TARGET_LINK_LIBRARIES(cocaine-core
     archive
@@ -141,6 +136,7 @@ TARGET_LINK_LIBRARIES(cocaine-runtime
     ${LIBBFD_LIBRARY}
     ${Boost_LIBRARIES}
     cocaine-core)
+
 
 SET_TARGET_PROPERTIES(cocaine-core cocaine-runtime PROPERTIES
     COMPILE_FLAGS "-O0 -std=c++0x -W -Wall -pedantic -DCOCAINE_TRACE_USE_LOG")
