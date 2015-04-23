@@ -139,13 +139,22 @@ struct category_traits<storage_t> {
         get(context_t& context, const std::string& name, const dynamic_t& args) {
             ptr_type instance;
 
-            auto lock_ptr = instances.synchronize();
-            auto weak_ptr = (*lock_ptr)[name];
+            instances.apply([&](std::map<std::string, std::weak_ptr<storage_t>>& instances) {
+                auto it = instances.find(name);
 
-            if((instance = weak_ptr.lock()) == nullptr) {
-                instance = std::make_shared<T>(context, name, args);
-                lock_ptr->insert({name, instance});
-            }
+                if(it == instances.end()) {
+                    // No entry found - create and insert.
+                    instance = std::make_shared<T>(context, name, args);
+                    instances.insert({name, instance});
+                } else {
+                    // But even if we've found an entry it can be in the null state. Recreate if so.
+                    instance = it->second.lock();
+                    if(!instance) {
+                        instance = std::make_shared<T>(context, name, args);
+                        it->second = instance;
+                    }
+                }
+            });
 
             return instance;
         }
