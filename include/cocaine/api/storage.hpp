@@ -140,19 +140,11 @@ struct category_traits<storage_t> {
             ptr_type instance;
 
             instances.apply([&](std::map<std::string, std::weak_ptr<storage_t>>& instances) {
-                auto it = instances.find(name);
+                auto weak_ptr = instances[name];
 
-                if(it == instances.end()) {
-                    // No entry found - create and insert.
+                if((instance = weak_ptr.lock()) == nullptr) {
                     instance = std::make_shared<T>(context, name, args);
-                    instances.insert({name, instance});
-                } else {
-                    // But even if we've found an entry it can be in the null state. Recreate if so.
-                    instance = it->second.lock();
-                    if(!instance) {
-                        instance = std::make_shared<T>(context, name, args);
-                        it->second = instance;
-                    }
+                    instances[name] = instance;
                 }
             });
 
