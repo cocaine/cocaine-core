@@ -25,16 +25,13 @@
 #include "cocaine/detail/engine.hpp"
 #include "cocaine/detail/essentials.hpp"
 
-#ifdef COCAINE_ALLOW_RAFT
-    #include "cocaine/detail/raft/repository.hpp"
-    #include "cocaine/detail/raft/node_service.hpp"
-    #include "cocaine/detail/raft/control_service.hpp"
-#endif
+#include "cocaine/trace/trace.hpp"
 
 #include "cocaine/logging.hpp"
 
 #include "cocaine/rpc/actor.hpp"
-
+#include "cocaine/trace/logger/blackhole.hpp"
+#include "cocaine/trace/trace.hpp"
 #include <blackhole/scoped_attributes.hpp>
 
 #include <boost/spirit/include/karma_char.hpp>
@@ -45,7 +42,7 @@
 using namespace cocaine;
 using namespace cocaine::io;
 
-context_t::context_t(config_t config_, std::unique_ptr<logging::logger_t> logger):
+context_t::context_t(config_t config_, std::unique_ptr<logging::log_t> logger):
     config(config_),
     mapper(config_)
 {
@@ -57,11 +54,7 @@ context_t::context_t(config_t config_, std::unique_ptr<logging::logger_t> logger
 
     COCAINE_LOG_INFO(m_logger, "initializing the core");
 
-    m_repository = std::make_unique<api::repository_t>(*m_logger);
-
-#ifdef COCAINE_ALLOW_RAFT
-    m_raft = std::make_unique<raft::repository_t>(*this);
-#endif
+    m_repository = std::make_unique<api::repository_t>(m_logger->log());
 
     // Load the builtin plugins.
     essentials::initialize(*m_repository);
@@ -233,6 +226,10 @@ context_t::engine() {
 
 void
 context_t::bootstrap() {
+
+    tracer::set_logger(std::unique_ptr<tracer::logger_t>(new tracer::blackhole_logger_t(*m_logger)));
+    tracer::set_service_name("cocaine");
+
     COCAINE_LOG_INFO(m_logger, "starting %d execution unit(s)", config.network.pool);
 
     while(m_pool.size() != config.network.pool) {

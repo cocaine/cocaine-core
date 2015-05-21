@@ -165,7 +165,7 @@ engine_t::engine_t(context_t& context, const manifest_t& manifest, const profile
     m_state(states::stopped),
     m_termination_timer(m_loop),
     m_socket(m_loop),
-    m_acceptor(m_loop, protocol_type::endpoint(m_manifest.endpoint)),
+    m_acceptor(m_loop, protocol_type()),
     m_next_id(1)
 {
     m_isolate = m_context.get<api::isolate_t>(
@@ -174,20 +174,32 @@ engine_t::engine_t(context_t& context, const manifest_t& manifest, const profile
         m_manifest.name,
         m_profile.isolate.args
     );
+
+    try {
+        boost::filesystem::remove(m_manifest.endpoint);
+    } catch(const boost::filesystem::filesystem_error& err) {
+        COCAINE_LOG_WARNING(m_log, "failed to cleanup uncollected '%s' unix socket: %s", m_manifest.name, err.what());
+    }
+
+    m_acceptor.bind(protocol_type::endpoint(m_manifest.endpoint));
+    m_acceptor.listen();
+
     COCAINE_LOG_DEBUG(m_log, "app '%s' engine has been published on '%s'", m_manifest.name, m_acceptor.local_endpoint().path());
+
     m_thread = std::thread(std::bind(&engine_t::run, this));
 }
 
 engine_t::~engine_t() {
-    COCAINE_LOG_DEBUG(m_log, "stopping '%s' engine", m_manifest.name);
-
-    boost::filesystem::remove(m_manifest.endpoint);
+    try {
+        boost::filesystem::remove(m_manifest.endpoint);
+    } catch(...) {
+        // None.
+    }
 
     m_loop.post(std::bind(&engine_t::migrate, this, states::stopping));
+    m_thread.join();
 
-    if(m_thread.joinable()) {
-        m_thread.join();
-    }
+    COCAINE_LOG_DEBUG(m_log, "app '%s' engine has been destroyed", m_manifest.name);
 }
 
 void
@@ -201,14 +213,10 @@ engine_t::run() {
     );
 
     m_state = states::running;
-    std::error_code ec;
-    m_loop.run(ec);
-    if(ec) {
-        COCAINE_LOG_DEBUG(m_log, "engine has been stopped with error: [%d] %s", ec.value(), ec.message());
-    } else {
-        COCAINE_LOG_DEBUG(m_log, "engine has been successfuly stopped");
-    }
+    m_loop.run();
     m_state = states::stopped;
+
+    COCAINE_LOG_DEBUG(m_log, "engine has been successfuly stopped");
 }
 
 std::shared_ptr<api::stream_t>
@@ -273,7 +281,7 @@ engine_t::enqueue(const api::event_t& event, const std::shared_ptr<api::stream_t
 
 void
 engine_t::erase(const std::string& id, int code, const std::string& reason) {
-    COCAINE_LOG_DEBUG(m_log, "erasing slave '%s' from the pool", id);
+    COCAINE_LOG_DEBUG(m_log, "erasing slave from the pool")("uuid", id);
 
     std::lock_guard<std::mutex> lock(m_pool_mutex);
     m_pool.erase(id);
@@ -301,11 +309,8 @@ engine_t::do_wake() {
     balance();
 }
 
-// Collect info about engine's status. Must be invoked only from engine's thread.
-void
-engine_t::do_info(std::function<void(dynamic_t::object_t)> callback) {
-    BOOST_ASSERT(std::this_thread::get_id() == m_thread.get_id());
-
+dynamic_t::object_t
+engine_t::info() {
     collector_t collector;
 
     std::lock_guard<std::mutex> plock(m_pool_mutex);
@@ -340,12 +345,7 @@ engine_t::do_info(std::function<void(dynamic_t::object_t)> callback) {
     );
     info["state"] = std::string(describe[static_cast<int>(m_state)]);
 
-    callback(std::move(info));
-}
-
-void
-engine_t::info(std::function<void(dynamic_t::object_t)> callback) {
-    m_loop.post(std::bind(&engine_t::do_info, this, callback));
+    return info;
 }
 
 void
@@ -393,7 +393,8 @@ engine_t::on_maybe_handshake(const std::error_code& ec, int fd) {
 
 void
 engine_t::on_handshake(int fd, const decoder_t::message_type& message) {
-    COCAINE_LOG_DEBUG(m_log, "received possible handshake from slave on %d fd", fd);
+    COCAINE_LOG_DEBUG(m_log, "processing handshake from slave on %d fd", fd);
+
     auto fit = m_backlog.find(fd);
     if(fit == m_backlog.end()) {
         COCAINE_LOG_WARNING(m_log, "disconnecting an unexpected slave on %d fd", fd);
@@ -420,12 +421,12 @@ engine_t::on_handshake(int fd, const decoder_t::message_type& message) {
         std::lock_guard<std::mutex> lock(m_pool_mutex);
         it = m_pool.find(id);
         if(it == m_pool.end()) {
-            COCAINE_LOG_WARNING(m_log, "disconnecting an unknown '%s' slave on %d fd", id, fd);
+            COCAINE_LOG_WARNING(m_log, "disconnecting an unknown slave on %d fd", fd)("uuid", id);
             return;
         }
     }
 
-    COCAINE_LOG_DEBUG(m_log, "slave '%s' on %d fd connected", id, fd);
+    COCAINE_LOG_DEBUG(m_log, "slave on %d fd connected", fd)("uuid", id);
     it->second->bind(channel);
 }
 

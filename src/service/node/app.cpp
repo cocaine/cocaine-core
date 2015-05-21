@@ -98,7 +98,7 @@ private:
 class app_service_t:
     public dispatch<app_tag>
 {
-    app_t *const parent;
+    std::shared_ptr<app_t> parent;
 
 private:
     struct enqueue_slot_t:
@@ -166,13 +166,20 @@ private:
             downstream = parent->enqueue(api::event_t(event), std::make_shared<engine_stream_adapter_t>(upstream), tag);
         }
 
+        if(!downstream) {
+            typedef io::protocol<event_traits<app::enqueue>::upstream_type>::scope protocol;
+            upstream.send<protocol::error>(cocaine::error::dispatch_errors::service_error, "application was stopped");
+
+            return nullptr;
+        }
+
         return std::make_shared<const streaming_service_t>(name(), downstream);
     }
 
 public:
-    app_service_t(const std::string& name_, app_t *const parent_):
+    app_service_t(const std::string& name_, std::shared_ptr<app_t> parent_):
         dispatch<app_tag>(name_),
-        parent(parent_)
+        parent(std::move(parent_))
     {
         on<app::enqueue>(std::make_shared<enqueue_slot_t>(this));
         on<app::info>(std::bind(&app_t::info, parent));
@@ -207,15 +214,17 @@ app_t::~app_t() {
 
 void
 app_t::start() {
-    COCAINE_LOG_INFO(m_log, "creating engine '%s'", m_manifest->name);
+    COCAINE_LOG_DEBUG(m_log, "creating engine '%s'", m_manifest->name);
 
     // Start the engine thread.
     try {
         m_engine = std::make_shared<engine_t>(m_context, *m_manifest, *m_profile);
-    } catch(...) {
+    } catch(const std::exception& err) {
 #if defined(HAVE_GCC48)
         std::throw_with_nested(cocaine::error_t("unable to create engine"));
 #else
+        COCAINE_LOG_ERROR(m_log, "unable to initialize engine: %s", err.what());
+
         throw cocaine::error_t("unable to create engine");
 #endif
     }
@@ -226,7 +235,7 @@ app_t::start() {
     m_context.insert(m_manifest->name, std::make_unique<actor_t>(
         m_context,
         m_asio,
-        std::make_unique<app_service_t>(m_manifest->name, this)
+        std::make_unique<app_service_t>(m_manifest->name, shared_from_this())
     ));
 }
 
@@ -315,39 +324,37 @@ public:
 
 }
 
-deferred<cocaine::result_of<io::app::info>::type>
+cocaine::result_of<io::app::info>::type
 app_t::info() const {
     typedef cocaine::result_of<io::app::info>::type result_type;
 
     COCAINE_LOG_DEBUG(m_log, "handling info request");
 
-    deferred<result_type> deferred;
-
-    if(!m_engine) {
+    auto engine = m_engine;
+    if(!engine) {
         dynamic_t::object_t info;
         info["profile"] = m_profile->name;
         info["error"] = "engine is not active";
-        deferred.write(dynamic_t(info));
-        return deferred;
+        return info;
     }
 
-    auto timer = std::make_shared<asio::deadline_timer>(*m_asio);
-    auto handler = std::make_shared<info_handler_t>(deferred, timer);
-
-    timer->expires_from_now(boost::posix_time::seconds(defaults::control_timeout));
-    timer->async_wait(std::bind(&info_handler_t::timeout, handler, ph::_1));
-
-    m_engine->info(std::bind(&info_handler_t::success, handler, ph::_1));
-
-    return deferred;
+    return engine->info();
 }
 
 std::shared_ptr<api::stream_t>
 app_t::enqueue(const api::event_t& event, const std::shared_ptr<api::stream_t>& upstream) {
-    return m_engine->enqueue(event, upstream);
+    auto engine = m_engine;
+    if(!engine) {
+        return nullptr;
+    }
+    return engine->enqueue(event, upstream);
 }
 
 std::shared_ptr<api::stream_t>
 app_t::enqueue(const api::event_t& event, const std::shared_ptr<api::stream_t>& upstream, const std::string& tag) {
-    return m_engine->enqueue(event, upstream, tag);
+    auto engine = m_engine;
+    if(!engine) {
+        return nullptr;
+    }
+    return engine->enqueue(event, upstream, tag);
 }

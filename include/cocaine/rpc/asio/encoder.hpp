@@ -25,6 +25,7 @@
 
 #include "cocaine/traits.hpp"
 #include "cocaine/traits/tuple.hpp"
+#include "cocaine/trace/trace.hpp"
 
 #include <cstring>
 
@@ -95,6 +96,7 @@ private:
 
 } // namespace aux
 
+
 template<class Event>
 struct encoded:
     public aux::encoded_message_t
@@ -103,7 +105,7 @@ struct encoded:
     encoded(uint64_t span, Args&&... args) {
         msgpack::packer<aux::encoded_buffers_t> packer(buffer);
 
-        packer.pack_array(3);
+        packer.pack_array(4);
 
         packer.pack(span);
         packer.pack(static_cast<uint64_t>(event_traits<Event>::id));
@@ -111,6 +113,10 @@ struct encoded:
         typedef typename event_traits<Event>::argument_type argument_type;
 
         type_traits<argument_type>::pack(packer, std::forward<Args>(args)...);
+        packer.pack_array(3);
+        packer.pack(tracer::current_span()->get_trace_id());
+        packer.pack(tracer::current_span()->get_id());
+        packer.pack(tracer::current_span()->get_parent_id());
     }
 };
 
