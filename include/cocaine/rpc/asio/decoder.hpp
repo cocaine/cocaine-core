@@ -25,8 +25,6 @@
 
 #include "cocaine/traits.hpp"
 
-#include "cocaine/common.hpp"
-
 namespace cocaine { namespace io {
 
 struct decoder_t;
