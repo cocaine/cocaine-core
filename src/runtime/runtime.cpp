@@ -36,6 +36,7 @@
 #include <blackhole/formatter/json.hpp>
 #include <blackhole/frontend/files.hpp>
 #include <blackhole/frontend/syslog.hpp>
+#include <blackhole/scoped_attributes.hpp>
 #include <blackhole/sink/socket.hpp>
 
 #include <boost/filesystem.hpp>
@@ -180,9 +181,6 @@ main(int argc, char* argv[]) {
 
     general_options.add_options()
         ("help,h", "show this message")
-#ifdef COCAINE_ALLOW_RAFT
-        ("bootstrap-raft", "create new raft cluster")
-#endif
         ("configuration,c", po::value<std::string>(), "location of the configuration file")
         ("logging,l", po::value<std::string>()->default_value("core"), "logging backend")
 #if !defined(__APPLE__)
@@ -231,12 +229,6 @@ main(int argc, char* argv[]) {
         return EXIT_FAILURE;
     }
 
-#ifdef COCAINE_ALLOW_RAFT
-    if(vm.count("bootstrap-raft")) {
-        config->create_raft_cluster = true;
-    }
-#endif
-
 #if !defined(__APPLE__)
     std::unique_ptr<pid_file_t> pidfile;
 
@@ -273,6 +265,13 @@ main(int argc, char* argv[]) {
     // Available logging sinks.
     typedef boost::mpl::vector<
         blackhole::sink::stream_t,
+        blackhole::sink::files_t<
+            blackhole::sink::files::boost_backend_t,
+            blackhole::sink::rotator_t<
+                blackhole::sink::files::boost_backend_t,
+                blackhole::sink::rotation::watcher::move_t
+            >
+        >,
         blackhole::sink::files_t<>,
         blackhole::sink::syslog_t<logging::priorities>,
         blackhole::sink::socket_t<boost::asio::ip::tcp>,
@@ -327,8 +326,12 @@ main(int argc, char* argv[]) {
 
     std::cout << "[Runtime] Initializing the server." << std::endl;
 
+    std::unique_ptr<logging::log_t> wrapper(
+        new logging::log_t(*logger, {{ "source_host", config->network.hostname }})
+    );
+
     try {
-        context.reset(new context_t(*config, std::move(logger)));
+        context.reset(new context_t(*config, std::move(wrapper)));
     } catch(const cocaine::error_t& e) {
         std::cerr << cocaine::format("ERROR: unable to initialize the context - %s.", e.what()) << std::endl;
         return EXIT_FAILURE;

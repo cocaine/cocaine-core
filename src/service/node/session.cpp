@@ -46,6 +46,7 @@ public:
 
     void
     operator()(const std::shared_ptr<writable_stream<protocol_type, encoder_t>>& stream) {
+        namespace ph = std::placeholders;
         stream->write(
             message,
             std::bind(&push_action_t::on_write, shared_from_this(), ph::_1)
@@ -85,7 +86,7 @@ public:
     void
     send(Args&&... args) {
         auto push = std::make_shared<push_action_t>(
-            io::encoded<Event>(m_session->id, std::forward<Args>(args)...),
+            m_downstream->get_encoder().encode<Event>(m_session->id, std::forward<Args>(args)...),
             m_session
         );
         (*push)(m_downstream);
