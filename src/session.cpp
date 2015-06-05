@@ -22,8 +22,6 @@
 
 #include "cocaine/logging.hpp"
 
-#include "cocaine/rpc/asio/channel.hpp"
-
 #include "cocaine/rpc/dispatch.hpp"
 #include "cocaine/rpc/upstream.hpp"
 
@@ -293,23 +291,14 @@ session_t::pull() {
         throw cocaine::error_t("session is not connected");
     }
 }
-
 void
-session_t::push(encoder_t::message_type&& message) {
-#if defined(__clang__)
-    if(const auto ptr = std::atomic_load(&transport)) {
-#else
-    if(const auto ptr = *transport.synchronize()) {
-#endif
-        // Use dispatch() instead of a direct call for thread safety.
-        ptr->socket->get_io_service().dispatch(std::bind(
-            &push_action_t::operator(),
-            std::make_shared<push_action_t>(std::move(message), shared_from_this()),
-            ptr
-        ));
-    } else {
-        throw cocaine::error_t("session is not connected");
-    }
+session_t::push(const std::shared_ptr<io::channel<asio::ip::tcp>>& transport_, io::encoder_t::message_type&& message) {
+    // Use dispatch() instead of a direct call for thread safety.
+    transport_->socket->get_io_service().dispatch(std::bind(
+        &push_action_t::operator(),
+        std::make_shared<push_action_t>(std::move(message), shared_from_this()),
+        transport_
+    ));
 }
 
 // Information

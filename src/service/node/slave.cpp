@@ -52,6 +52,7 @@ using namespace cocaine;
 using namespace cocaine::engine;
 using namespace cocaine::io;
 
+namespace ph = std::placeholders;
 struct slave_t::output_t  {
     std::array<char, 4096> buffer;
     boost::circular_buffer<std::string> lines;
@@ -128,8 +129,9 @@ void
 slave_t::do_stop() {
     BOOST_ASSERT(m_state == states::active);
     m_state = states::inactive;
+    auto message = m_channel->writer->get_encoder().encode<rpc::terminate>(1, rpc::terminate::normal, "the engine is shutting down");
     m_channel->writer->write(
-        encoded<rpc::terminate>(1, rpc::terminate::normal, "the engine is shutting down"),
+        std::move(message),
         std::bind(&slave_t::on_write, shared_from_this(), ph::_1)
     );
 }
@@ -359,8 +361,9 @@ slave_t::on_ping() {
 
     m_heartbeat_timer.expires_from_now(boost::posix_time::seconds(m_profile.heartbeat_timeout));
     m_heartbeat_timer.async_wait(std::bind(&slave_t::on_timeout, shared_from_this(), ph::_1));
+    auto message = m_channel->writer->get_encoder().encode<rpc::heartbeat>(1);
     m_channel->writer->write(
-        encoded<rpc::heartbeat>(1),
+        std::move(message),
         std::bind(&slave_t::on_write, shared_from_this(), ph::_1)
     );
 
@@ -503,8 +506,9 @@ slave_t::on_idle(const std::error_code& ec) {
     COCAINE_LOG_DEBUG(m_log, "slave is idle, deactivating");
     m_state = states::inactive;
 
+    auto message = m_channel->writer->get_encoder().encode<rpc::terminate>(1, rpc::terminate::normal, "slave is idle");
     m_channel->writer->write(
-        encoded<rpc::terminate>(1, rpc::terminate::normal, "slave is idle"),
+        std::move(message),
         std::bind(&slave_t::on_write, shared_from_this(), ph::_1)
     );
 }

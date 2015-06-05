@@ -54,6 +54,8 @@ using namespace cocaine;
 using namespace cocaine::engine;
 using namespace cocaine::io;
 
+namespace ph = std::placeholders;
+
 namespace {
 
 struct ignore {

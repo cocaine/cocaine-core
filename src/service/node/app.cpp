@@ -57,6 +57,7 @@ using namespace cocaine::engine;
 using namespace cocaine::io;
 
 namespace fs = boost::filesystem;
+namespace ph = std::placeholders;
 
 namespace {
 
