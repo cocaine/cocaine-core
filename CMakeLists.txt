@@ -2,11 +2,19 @@ CMAKE_MINIMUM_REQUIRED(VERSION 2.8)
 
 PROJECT(COCAINE-CORE)
 
+if(APPLE)
+    set(CMAKE_MACOSX_RPATH ON)
+endif()
+
 SET(COCAINE_VERSION_MAJOR   0)
 SET(COCAINE_VERSION_MINOR   12)
-SET(COCAINE_VERSION_RELEASE 0)
+SET(COCAINE_VERSION_RELEASE 1)
 
 SET(CMAKE_INSTALL_RPATH_USE_LINK_PATH TRUE)
+
+IF(APPLE)
+    SET(CMAKE_MACOSX_RPATH ON)
+ENDIF()
 
 IF(NOT APPLE)
     OPTION(COCAINE_ALLOW_CGROUPS "Build CGroups support for Process Isolate" ON)
@@ -14,10 +22,11 @@ ELSE()
     OPTION(COCAINE_ALLOW_CGROUPS "Build CGroups support for Process Isolate" OFF)
 ENDIF()
 
-OPTION(COCAINE_ALLOW_RAFT "Build Raft support" OFF)
 OPTION(COCAINE_ALLOW_BENCHMARKS "Build benchmarking tools" OFF)
 
+# Import our CMake modules
 INCLUDE(cmake/locate_library.cmake)
+INCLUDE(foreign/modules/AddCXXCompilerFlag.cmake)
 
 LOCATE_LIBRARY(LIBARCHIVE "archive.h" "archive")
 
@@ -61,7 +70,7 @@ INCLUDE_DIRECTORIES(
     ${LIBLTDL_INCLUDE_DIRS})
 
 INCLUDE_DIRECTORIES(BEFORE
-    ${PROJECT_SOURCE_DIR}/foreign/backward-cpp
+    SYSTEM ${PROJECT_SOURCE_DIR}/foreign/backward-cpp
     ${PROJECT_SOURCE_DIR}/foreign/blackhole/src
     ${PROJECT_SOURCE_DIR}/foreign/rapidjson/include
     ${PROJECT_SOURCE_DIR}/foreign/asio/asio/include
@@ -74,17 +83,6 @@ LINK_DIRECTORIES(
     ${LIBMSGPACK_LIBRARY_DIRS}
     ${LIBARCHIVE_LIBRARY_DIRS}
     ${LIBLTDL_LIBRARY_DIRS})
-
-IF(COCAINE_ALLOW_RAFT)
-    ADD_LIBRARY(cocaine-raft STATIC
-        src/raft.cpp
-        src/service/counter.cpp)
-
-    SET_TARGET_PROPERTIES(cocaine-raft PROPERTIES
-        COMPILE_FLAGS "-std=c++0x -W -Wall -Werror -pedantic -fPIC")
-
-    SET(LIBCOCAINE_RAFT cocaine-raft)
-ENDIF()
 
 ADD_LIBRARY(cocaine-core SHARED
     src/actor.cpp
@@ -100,6 +98,7 @@ ADD_LIBRARY(cocaine-core SHARED
     src/dispatch.cpp
     src/dynamic.cpp
     src/engine.cpp
+    src/errors.cpp
     src/essentials.cpp
     src/gateway/adhoc.cpp
     src/isolate/process.cpp
@@ -110,14 +109,30 @@ ADD_LIBRARY(cocaine-core SHARED
     src/service/locator.cpp
     src/service/locator/routing.cpp
     src/service/logging.cpp
+
     src/service/node.cpp
+    src/service/node/actor.cpp
     src/service/node/app.cpp
-    src/service/node/engine.cpp
+    src/service/node/balancing/load.cpp
+    src/service/node/dispatch/client.cpp
+    src/service/node/dispatch/worker.cpp
+    src/service/node/overseer.cpp
+    src/service/node/slave.cpp
+    src/service/node/slave/channel.cpp
+    src/service/node/slave/control.cpp
+    src/service/node/slave/error.cpp
+    src/service/node/slave/fetcher.cpp
+    src/service/node/slave/state/active.cpp
+    src/service/node/slave/state/broken.cpp
+    src/service/node/slave/state/handshaking.cpp
+    src/service/node/slave/state/spawning.cpp
+    src/service/node/slave/state/state.cpp
+    src/service/node/slave/state/sealing.cpp
+    src/service/node/slave/state/terminating.cpp
+    src/service/node/app/stats.cpp
+
     src/service/node/manifest.cpp
     src/service/node/profile.cpp
-    src/service/node/queue.cpp
-    src/service/node/session.cpp
-    src/service/node/slave.cpp
     src/service/storage.cpp
     src/session.cpp
     src/storage/files.cpp
@@ -127,7 +142,6 @@ TARGET_LINK_LIBRARIES(cocaine-core
     archive
     ${Boost_LIBRARIES}
     ${LIBCGROUP_LIBRARY}
-    ${LIBCOCAINE_RAFT}
     ltdl
     mhash
     msgpack
@@ -147,8 +161,18 @@ TARGET_LINK_LIBRARIES(cocaine-runtime
     ${Boost_LIBRARIES}
     cocaine-core)
 
-SET_TARGET_PROPERTIES(cocaine-core cocaine-runtime PROPERTIES
-    COMPILE_FLAGS "-std=c++0x -W -Wall -Werror -pedantic")
+# Try and enable C++11.
+add_cxx_compiler_flag(-std=c++11)
+IF(NOT HAVE_CXX_FLAG_STD_CXX11)
+  add_cxx_compiler_flag(-std=c++0x)
+ENDIF()
+
+# Turn compiler warnings.
+add_cxx_compiler_flag(-Wall)
+add_cxx_compiler_flag(-Wextra)
+add_cxx_compiler_flag(-Werror RELEASE)
+add_cxx_compiler_flag(-pedantic)
+add_cxx_compiler_flag(-pedantic-errors)
 
 IF(COCAINE_ALLOW_BENCHMARKS)
     ADD_SUBDIRECTORY(tests)

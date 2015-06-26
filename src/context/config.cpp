@@ -278,7 +278,9 @@ struct dynamic_converter<config_t::logging_t> {
     static inline
     logging::priorities
     logmask(const std::string& verbosity) {
-        if(verbosity == "debug") {
+        if(verbosity == "trace") {
+            return logging::trace;
+        } else if(verbosity == "debug") {
             return logging::debug;
         } else if(verbosity == "warning") {
             return logging::warning;
@@ -359,11 +361,7 @@ config_t::config_t(const std::string& source) {
             asio::ip::tcp::resolver::query::canonical_name
         ));
     } catch(const std::system_error& e) {
-#if defined(HAVE_GCC48)
-        std::throw_with_nested(cocaine::error_t("unable to determine local hostname"));
-#else
-        throw cocaine::error_t("unable to determine local hostname");
-#endif
+        throw std::system_error(e.code(), "unable to determine local hostname");
     }
 
     network.hostname = network_config.at("hostname", it->host_name()).as_string();

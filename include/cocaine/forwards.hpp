@@ -84,6 +84,7 @@ struct protocol;
 namespace cocaine { namespace logging {
 
 enum priorities: int {
+    trace,
     debug,
     info,
     warning,
@@ -94,13 +95,5 @@ typedef blackhole::verbose_logger_t<logging::priorities> logger_t;
 typedef blackhole::wrapper_t<logger_t> log_t;
 
 }} // namespace cocaine::logging
-
-#ifdef COCAINE_ALLOW_RAFT
-namespace cocaine { namespace raft {
-
-class repository_t;
-
-}} // namesapce cocaine::raft
-#endif
 
 #endif

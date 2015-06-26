@@ -1,3 +1,121 @@
+cocaine-core (0.12.1.1~nightly) unstable; urgency=low
+
+  * RPC error categories support.
+
+ -- Evgeny Safronov <division494@gmail.com>  Tue, 26 Jun 2015 13:39:03 +0400
+
+cocaine-core (0.12.1.0~nightly) unstable; urgency=low
+
+  * Error categories support.
+    Specifically, use it for RPC to send not only the error code itself, but
+    also its category, so that other peers could actually understand what exactly
+    went wrong.
+
+ -- Evgeny Safronov <division494@gmail.com>  Tue, 16 Jun 2015 14:08:02 +0400
+
+cocaine-core (0.12.0.12~nightly) precise; urgency=low
+
+  * Initializing the logging system in a separate translation unit.
+
+ -- Evgeny Safronov <division494@gmail.com>  Tue, 09 Jun 2015 15:53:22 +0400
+
+cocaine-core (0.12.0.11~nightly) unstable; urgency=low
+
+  * Bugfix: fixed deadlock in node's engine which potentially results in app service paralyzing.
+
+ -- Evgeny Safronov <division494@gmail.com>  Mon, 08 Jun 2015 15:34:01 +0400
+
+cocaine-core (0.12.0.10~nightly3) unstable; urgency=low
+
+  * Bugfix: race condition in engine_t::activate
+  * Bugfix: uncaught exception in app_t::enqueue during sending an error to disconnected client
+  * Bugfix: uncaught exception in engine_t::migration during sending an error to disconnected client
+
+ -- Anton Matveenko <antmat@me.com>  Mon, 25 May 2015 14:22:01 +0400
+
+cocaine-core (0.12.0.10~nightly2) unstable; urgency=low
+
+  * Bugfix: reuse the same logger on "core" backend.
+
+ -- Evgeny Safronov <division494@gmail.com>  Fri, 22 May 2015 16:32:01 +0400
+
+cocaine-core (0.12.0.10~nightly1) unstable; urgency=low
+
+  * Bugfix: fixed processing sessions on dead slaves.
+  * Bugfix: fixed phantom isolate/storage plugin caching.
+  * Bugfix: fixed race condition on app restart/stop.
+
+ -- Evgeny Safronov <division494@gmail.com>  Thu, 21 May 2015 13:51:25 +0300
+
+cocaine-core (0.12.0.9) unstable; urgency=low
+
+  * Native external services support. Standalone native services can now
+    attach themselves to the Locators to be announced.
+  * 'Bootstrap is complete' core signal. Services can listen for this signal
+    to hook into bootstrapping process.
+  * Blackhole v0.5.
+  * Bugfix: wrong lock held for certain Locator operations.
+  * Bugfix: routing streams are now also closed on Locator shutdown.
+  * Some optimizations and cleanup.
+
+ -- Andrey Sibiryov <kobolog@yandex-team.ru>  Wed, 22 Apr 2015 19:14:31 -0400
+
+cocaine-core (0.12.0.8) unstable; urgency=low
+
+  * Bugfix: fixed app vs. published services list inconsistency.
+
+ -- Evgeny Safronov <division494@gmail.com>  Fri, 17 Apr 2015 19:56:54 +0300
+
+cocaine-core (0.12.0.7) unstable; urgency=low
+
+  * Remote connections are now retried on failure.
+  * Bugfix: endpoints while connecting remotes were corrupted in logs.
+
+ -- Andrey Sibiryov <kobolog@yandex-team.ru>  Wed, 08 Apr 2015 14:09:24 -0400
+
+cocaine-core (0.12.0.6) unstable; urgency=low
+
+  * External service support. Non-native services can now be exposed via the
+    Cocaine service discovery mechanics, including gateway setup and stuff.
+  * External routers can now hook up into RG path in Locator and sync all the
+    routing group changes in realtime.
+  * Bugfix: multiple versions of the same service in the cluster won't render
+    such services unusable anymore.
+
+ -- Andrey Sibiryov <kobolog@yandex-team.ru>  Tue, 07 Apr 2015 14:07:13 -0400
+
+cocaine-core (0.12.0.5) unstable; urgency=low
+
+  * Bugfix: sometimes new Sessions weren't properly registered with Engines.
+
+ -- Andrey Sibiryov <kobolog@yandex-team.ru>  Fri, 03 Apr 2015 23:52:33 -0400
+
+cocaine-core (0.12.0.4) unstable; urgency=low
+
+  * Multiple thread-safety fixes for Actor, Locator and others.
+  * Refactored Sessions to enable verbose error logging, at last.
+  * Reverted setting of TCP_NODELAY option on client sockets.
+
+ -- Andrey Sibiryov <kobolog@yandex-team.ru>  Fri, 03 Apr 2015 10:23:32 -0400
+
+cocaine-core (0.12.0.3) unstable; urgency=low
+
+  * Bugfix: do not read/write from/to already deleted channel.
+
+ -- Evgeny Safronov <division494@gmail.com>  Fri, 20 Mar 2015 19:00:25 +0300
+
+cocaine-core (0.12.0.2) unstable; urgency=low
+
+  * Bugfix: pass a valid local hostname in --locator arg for slaves.
+
+ -- Anton Tiurin <noxiouz@yandex.ru>  Wed, 18 Mar 2015 13:50:19 +0300
+
+cocaine-core (0.12.0.1) unstable; urgency=low
+
+  * This release is the start-of-life for Core 12.0 series support.
+
+ -- Andrey Sibiryov <kobolog@yandex-team.ru>  Tue, 17 Mar 2015 14:21:13 -0400
+
 cocaine-core (0.12.0.0) unstable; urgency=low
 
   * Release 12.0.
@@ -11,8 +129,6 @@ cocaine-core (0.12.0.0) unstable; urgency=low
   * App streaming interface. Clients can stream data chunks into the app now,
     as opposed to sending a single request chunk along with the enqueue()
     method invocation.
-  * Built-in Raft. Services can now inject their state machines into the Raft
-    engine to achieve cluster-level consistency.
   * Dropped libev in favor of Boost.ASIO.
   * Logging in now handled via the Blackhole logging library.
   * Locator is now a proper service, without any special treatment. Local

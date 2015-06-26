@@ -50,7 +50,7 @@ class context_t {
 
     // TODO: There was an idea to use the Repository to enable pluggable sinks and whatever else for
     // for the Blackhole, when all the common stuff is extracted to a separate library.
-    std::unique_ptr<logging::logger_t> m_logger;
+    std::unique_ptr<logging::log_t> m_logger;
 
     // NOTE: This is the first object in the component tree, all the other dynamic components, be it
     // storages or isolates, have to be declared after this one.
@@ -66,10 +66,6 @@ class context_t {
     // Context signalling hub.
     retroactive_signal<io::context_tag> m_signals;
 
-#ifdef COCAINE_ALLOW_RAFT
-    std::unique_ptr<raft::repository_t> m_raft;
-#endif
-
 public:
     const config_t config;
 
@@ -77,7 +73,7 @@ public:
     port_mapping_t mapper;
 
 public:
-    context_t(config_t config, std::unique_ptr<logging::logger_t> logger);
+    context_t(config_t config, std::unique_ptr<logging::log_t> logger);
    ~context_t();
 
     std::unique_ptr<logging::log_t>
@@ -109,15 +105,6 @@ public:
 
     auto
     engine() -> execution_unit_t&;
-
-    // Raft
-
-#ifdef COCAINE_ALLOW_RAFT
-    auto
-    raft() -> raft::repository_t& {
-        return *m_raft;
-    }
-#endif
 
 private:
     void

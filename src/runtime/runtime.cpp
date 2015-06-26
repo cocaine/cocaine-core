@@ -33,13 +33,10 @@
 #include <asio/io_service.hpp>
 #include <asio/signal_set.hpp>
 
-#include <blackhole/formatter/json.hpp>
-#include <blackhole/frontend/files.hpp>
-#include <blackhole/frontend/syslog.hpp>
-#include <blackhole/sink/socket.hpp>
-
 #include <boost/filesystem.hpp>
 #include <boost/program_options.hpp>
+
+#include <blackhole/blackhole.hpp>
 
 #if defined(__linux__)
     #define BACKWARD_HAS_BFD 1
@@ -86,6 +83,21 @@ stacktrace(int signum, siginfo_t* COCAINE_UNUSED_(info), void* context) {
     std::_Exit(EXIT_FAILURE);
 }
 
+asio::io_service* loop;
+
+void
+terminate(int signum) {
+    static const std::map<int, std::string> description = {
+        { SIGINT,  "SIGINT"  },
+        { SIGQUIT, "SIGQUIT" },
+        { SIGTERM, "SIGTERM" }
+    };
+
+    std::cout << "[Runtime] Caught " << description.at(signum) << ", exiting." << std::endl;
+
+    loop->stop();
+}
+
 struct runtime_t {
     runtime_t():
         m_signals(m_asio, SIGINT, SIGTERM, SIGQUIT)
@@ -106,9 +118,10 @@ struct runtime_t {
 
         // Reroute the core-generating signals.
 
-        struct sigaction action;
+        struct sigaction action, termaction;
 
         std::memset(&action, 0, sizeof(action));
+        std::memset(&termaction, 0, sizeof(termaction));
 
         action.sa_sigaction = &stacktrace;
         action.sa_flags = SA_NODEFER | SA_ONSTACK | SA_RESETHAND | SA_SIGINFO;
@@ -117,14 +130,23 @@ struct runtime_t {
         ::sigaction(SIGBUS,  &action, nullptr);
         ::sigaction(SIGSEGV, &action, nullptr);
 
+        termaction.sa_handler = terminate;
+        termaction.sa_flags = 0;
+
+        ::sigaction(SIGINT,  &termaction, nullptr);
+        ::sigaction(SIGTERM, &termaction, nullptr);
+        ::sigaction(SIGQUIT, &termaction, nullptr);
+
         // Block the deprecated signals.
 
-        sigset_t signals;
+        sigset_t sigset;
 
-        sigemptyset(&signals);
-        sigaddset(&signals, SIGPIPE);
+        sigemptyset(&sigset);
+        sigaddset(&sigset, SIGPIPE);
 
-        ::sigprocmask(SIG_BLOCK, &signals, nullptr);
+        ::sigprocmask(SIG_BLOCK, &sigset, nullptr);
+
+        loop = &m_asio;
     }
 
    ~runtime_t() {
@@ -180,9 +202,6 @@ main(int argc, char* argv[]) {
 
     general_options.add_options()
         ("help,h", "show this message")
-#ifdef COCAINE_ALLOW_RAFT
-        ("bootstrap-raft", "create new raft cluster")
-#endif
         ("configuration,c", po::value<std::string>(), "location of the configuration file")
         ("logging,l", po::value<std::string>()->default_value("core"), "logging backend")
 #if !defined(__APPLE__)
@@ -226,16 +245,10 @@ main(int argc, char* argv[]) {
 
     try {
         config.reset(new config_t(vm["configuration"].as<std::string>()));
-    } catch(const cocaine::error_t& e) {
+    } catch(const std::system_error& e) {
         std::cerr << cocaine::format("ERROR: unable to initialize the configuration - %s.", e.what()) << std::endl;
         return EXIT_FAILURE;
     }
-
-#ifdef COCAINE_ALLOW_RAFT
-    if(vm.count("bootstrap-raft")) {
-        config->create_raft_cluster = true;
-    }
-#endif
 
 #if !defined(__APPLE__)
     std::unique_ptr<pid_file_t> pidfile;
@@ -256,7 +269,7 @@ main(int argc, char* argv[]) {
 
         try {
             pidfile.reset(new pid_file_t(pid_path));
-        } catch(const cocaine::error_t& e) {
+        } catch(const std::system_error& e) {
             std::cerr << cocaine::format("ERROR: unable to create the pidfile - %s.", e.what()) << std::endl;
             return EXIT_FAILURE;
         }
@@ -264,73 +277,30 @@ main(int argc, char* argv[]) {
 #endif
 
     // Logging
+    const auto backend = vm["logging"].as<std::string>();
 
-    auto  logging_id = vm["logging"].as<std::string>();
-    auto& repository = blackhole::repository_t::instance();
-
-    std::cout << cocaine::format("[Runtime] Initializing the logging, backend: %s.", logging_id) << std::endl;
-
-    // Available logging sinks.
-    typedef boost::mpl::vector<
-        blackhole::sink::stream_t,
-        blackhole::sink::files_t<>,
-        blackhole::sink::syslog_t<logging::priorities>,
-        blackhole::sink::socket_t<boost::asio::ip::tcp>,
-        blackhole::sink::socket_t<boost::asio::ip::udp>
-    > sinks_t;
-
-    // Available logging formatters.
-    typedef boost::mpl::vector<
-        blackhole::formatter::string_t,
-        blackhole::formatter::json_t
-    > formatters_t;
-
-    // Register frontends with all combinations of formatters and sinks with the logging repository.
-    repository.registrate<sinks_t, formatters_t>();
+    std::cout << cocaine::format("[Runtime] Initializing the logging system, backend: %s.", backend)
+              << std::endl;
 
     std::unique_ptr<logging::logger_t> logger;
+    std::unique_ptr<logging::log_t>    wrapper;
 
     try {
-        using blackhole::keyword::tag::timestamp_t;
-        using blackhole::keyword::tag::severity_t;
-
-        // For each logging config define mappers. Then add them into the repository.
-        for(auto it = config->logging.loggers.begin(); it != config->logging.loggers.end(); ++it) {
-            // Configure some mappings for timestamps and severity attributes.
-            blackhole::mapping::value_t mapper;
-
-            mapper.add<severity_t<logging::priorities>>(&logging::map_severity);
-            mapper.add<timestamp_t>(it->second.timestamp);
-
-            // Attach them to the logging config.
-            auto  config    = it->second.config;
-            auto& frontends = config.frontends;
-
-            for(auto it = frontends.begin(); it != frontends.end(); ++it) {
-                it->formatter.mapper = mapper;
-            }
-
-            // Register logger configuration with the Blackhole's repository.
-            repository.add_config(config);
-        }
-
-        logger = std::make_unique<logging::logger_t>(
-            repository.create<logging::logger_t>(logging_id,
-                                                 config->logging.loggers.at(logging_id).verbosity)
-        );
-    } catch(const std::out_of_range& e) {
+        logger = cocaine::logging::init_t(config->logging.loggers).logger(backend);
+        wrapper.reset(new logging::log_t(*logger, {{ "source_host", config->network.hostname }}));
+    } catch(const std::out_of_range&) {
         std::cerr << "ERROR: unable to initialize the logging - backend does not exist." << std::endl;
         return EXIT_FAILURE;
     }
 
+    COCAINE_LOG_INFO(wrapper, "initializing the server");
+
     std::unique_ptr<context_t> context;
 
-    std::cout << "[Runtime] Initializing the server." << std::endl;
-
     try {
-        context.reset(new context_t(*config, std::move(logger)));
-    } catch(const cocaine::error_t& e) {
-        std::cerr << cocaine::format("ERROR: unable to initialize the context - %s.", e.what()) << std::endl;
+        context.reset(new context_t(*config, std::move(wrapper)));
+    } catch(const std::system_error& e) {
+        COCAINE_LOG_ERROR(logger, "unable to initialize the context - %s.", e.what());
         return EXIT_FAILURE;
     }
 
