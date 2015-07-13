@@ -1,3 +1,118 @@
+cocaine-core (0.12.2.2) unstable; urgency=low
+
+  * Bug fix: fixed false sharing of signalfd between main process and its forks.
+
+ -- Evgeny Safronov <division494@gmail.com>  Wed, 08 Jul 2015 23:23:49 +0300
+
+cocaine-core (0.12.2.1) unstable; urgency=low
+
+  * Bug fix: collecting zombie processes during overseers destruction.
+
+ -- Evgeny Safronov <division494@gmail.com>  Wed, 08 Jul 2015 15:20:37 +0300
+
+cocaine-core (0.12.2.0) unstable; urgency=low
+
+  * Optional HPACK like headers extension. Mainly aims to ease internal protocol evolution.
+
+ -- Evgeny Safronov <division494@gmail.com>  Tue, 07 Jul 2015 16:15:46 +0300
+
+cocaine-core (0.12.1.7) unstable; urgency=low
+
+  * Bug fix: fixed deadlock when unable to spawn a worker in a blocking way.
+    When unable to spawn more slaves, a spawning state invokes the slave termination, which in its
+    turn invokes self erasing from the pool. This requires acquiring a lock, so these operations
+    mustn't be processed in a sequence. One of the solutions is just to delay slave shutdown
+    operation. The second one is to use slave GC instead of cleanup callbacks. The third one is to
+    delay cleanup operation in the overseer.
+    This time we chose the first solution, cause it's the fastest way to fix this behavior, but it
+    leads to an infinite spinning until slave spawn.
+
+ -- Evgeny Safronov <division494@gmail.com>  Mon, 06 Jul 2015 13:51:24 +0300
+
+cocaine-core (0.12.1.6) unstable; urgency=low
+
+  * Bug fix: fixed packing typelists with implicit convertions.
+    These changes may affect clients which depend on packing typelists using
+    implicit conversion rules; error codes, for example. If you depend from
+    typelist packing for types other than error codes, it's highly recommended
+    to recompile your services, cause these symbols may be inlined into the code
+    giving some weird protocol mismatch errors.
+
+ -- Evgeny Safronov <division494@gmail.com>  Fri, 03 Jul 2015 17:12:06 +0300
+
+cocaine-core (0.12.1.5) unstable; urgency=low
+
+  * More verbose failure notification from Node service.
+
+ -- Evgeny Safronov <division494@gmail.com>  Thu, 02 Jul 2015 19:16:37 +0300
+
+cocaine-core (0.12.1.4) unstable; urgency=low
+
+  * API: isolate interface now has an ability to perform asynchronous spool.
+
+ -- Evgeny Safronov <division494@gmail.com>  Wed, 01 Jul 2015 11:47:24 +0300
+
+cocaine-core (0.12.1.3~nightly) unstable; urgency=low
+
+  * Bug fix: fixed deadlock on immediately channel destruction.
+
+ -- Evgeny Safronov <division494@gmail.com>  Tue, 26 Jun 2015 19:09:00 +0400
+
+cocaine-core (0.12.1.2~nightly) unstable; urgency=low
+
+  * Node service, version 2.
+
+ -- Evgeny Safronov <division494@gmail.com>  Tue, 26 Jun 2015 16:48:23 +0400
+
+cocaine-core (0.12.1.1~nightly) unstable; urgency=low
+
+  * RPC error categories support.
+
+ -- Evgeny Safronov <division494@gmail.com>  Tue, 26 Jun 2015 13:39:03 +0400
+
+cocaine-core (0.12.1.0~nightly) unstable; urgency=low
+
+  * Error categories support.
+    Specifically, use it for RPC to send not only the error code itself, but
+    also its category, so that other peers could actually understand what exactly
+    went wrong.
+
+ -- Evgeny Safronov <division494@gmail.com>  Tue, 16 Jun 2015 14:08:02 +0400
+
+cocaine-core (0.12.0.12~nightly) precise; urgency=low
+
+  * Initializing the logging system in a separate translation unit.
+
+ -- Evgeny Safronov <division494@gmail.com>  Tue, 09 Jun 2015 15:53:22 +0400
+
+cocaine-core (0.12.0.11~nightly) unstable; urgency=low
+
+  * Bugfix: fixed deadlock in node's engine which potentially results in app service paralyzing.
+
+ -- Evgeny Safronov <division494@gmail.com>  Mon, 08 Jun 2015 15:34:01 +0400
+
+cocaine-core (0.12.0.10~nightly3) unstable; urgency=low
+
+  * Bugfix: race condition in engine_t::activate
+  * Bugfix: uncaught exception in app_t::enqueue during sending an error to disconnected client
+  * Bugfix: uncaught exception in engine_t::migration during sending an error to disconnected client
+
+ -- Anton Matveenko <antmat@me.com>  Mon, 25 May 2015 14:22:01 +0400
+
+cocaine-core (0.12.0.10~nightly2) unstable; urgency=low
+
+  * Bugfix: reuse the same logger on "core" backend.
+
+ -- Evgeny Safronov <division494@gmail.com>  Fri, 22 May 2015 16:32:01 +0400
+
+cocaine-core (0.12.0.10~nightly1) unstable; urgency=low
+
+  * Bugfix: fixed processing sessions on dead slaves.
+  * Bugfix: fixed phantom isolate/storage plugin caching.
+  * Bugfix: fixed race condition on app restart/stop.
+
+ -- Evgeny Safronov <division494@gmail.com>  Thu, 21 May 2015 13:51:25 +0300
+
 cocaine-core (0.12.0.9) unstable; urgency=low
 
   * Native external services support. Standalone native services can now

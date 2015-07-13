@@ -1,6 +1,6 @@
 /*
-    Copyright (c) 2011-2014 Andrey Sibiryov <me@kobology.ru>
-    Copyright (c) 2011-2014 Other contributors as noted in the AUTHORS file.
+    Copyright (c) 2011-2015 Anton Matveenko <antmat@yandex-team.ru>
+    Copyright (c) 2011-2015 Other contributors as noted in the AUTHORS file.
 
     This file is part of Cocaine.
 
@@ -18,39 +18,9 @@
     along with this program. If not, see <http://www.gnu.org/licenses/>.
 */
 
-#ifndef COCAINE_ENGINE_QUEUE_HPP
-#define COCAINE_ENGINE_QUEUE_HPP
+#include <gtest/gtest.h>
 
-#include <deque>
-#include <memory>
-#include <mutex>
-
-namespace cocaine { namespace engine {
-
-struct session_t;
-
-struct session_queue_t:
-    public std::deque<std::shared_ptr<session_t>>
-{
-    void
-    push(const_reference session);
-
-    // Lockable concept implementation
-
-    void
-    lock() {
-        m_mutex.lock();
-    }
-
-    void
-    unlock() {
-        m_mutex.unlock();
-    }
-
-private:
-    std::mutex m_mutex;
-};
-
-}} // namespace cocaine::engine
-
-#endif
+int main(int argc, char** argv) {
+    testing::InitGoogleTest(&argc, argv);
+    return RUN_ALL_TESTS();
+}

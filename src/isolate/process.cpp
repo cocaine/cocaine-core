@@ -38,6 +38,8 @@
 
 #include <sys/wait.h>
 
+namespace ph = std::placeholders;
+
 using namespace cocaine;
 using namespace cocaine::isolate;
 
@@ -45,22 +47,203 @@ namespace fs = boost::filesystem;
 
 namespace {
 
+class process_terminator_t:
+    public std::enable_shared_from_this<process_terminator_t>
+{
+public:
+    const std::unique_ptr<logging::log_t> log;
+
+private:
+    pid_t pid;
+
+    struct {
+        uint kill;
+        uint gc;
+    } timeout;
+
+    asio::deadline_timer timer;
+
+public:
+    process_terminator_t(pid_t pid_,
+                         uint kill_timeout,
+                         std::unique_ptr<logging::log_t> log_,
+                         asio::io_service& loop):
+        log(std::move(log_)),
+        pid(pid_),
+        timer(loop)
+    {
+        timeout.kill = kill_timeout;
+        timeout.gc   = 5;
+    }
+
+    ~process_terminator_t() {
+        COCAINE_LOG_TRACE(log, "process terminator is destroying");
+
+        if (pid) {
+            int status = 0;
+
+            switch (::waitpid(pid, &status, WNOHANG)) {
+            case -1: {
+                // Some error occurred, check errno.
+                const int ec = errno;
+
+                COCAINE_LOG_WARNING(log, "unable to properly collect the child: %d", ec);
+            }
+                break;
+            case 0:
+                // The child is not finished yet, kill it and collect in a blocking way as as last
+                // resort to prevent zombies.
+                if (::kill(pid, SIGKILL) == 0) {
+                    if (::waitpid(pid, &status, 0) > 0) {
+                        COCAINE_LOG_TRACE(log, "child has been killed: %d", status);
+                    } else {
+                        const int ec = errno;
+
+                        COCAINE_LOG_WARNING(log, "unable to properly collect the child: %d", ec);
+                    }
+                } else {
+                    // Unable to kill for some reasons, check errno.
+                    const int ec = errno;
+
+                    COCAINE_LOG_WARNING(log, "unable to send kill signal to the child: %d", ec);
+                }
+                break;
+            default:
+                COCAINE_LOG_TRACE(log, "child has been collected: %d", status);
+            }
+        }
+    }
+
+    void
+    start() {
+        int status = 0;
+
+        // Attempt to collect the child non-blocking way.
+        switch (::waitpid(pid, &status, WNOHANG)) {
+        case -1: {
+            const int ec = errno;
+
+            COCAINE_LOG_WARNING(log, "unable to collect the child: %d", ec);
+            break;
+        }
+        case 0: {
+            // The child is not finished yet, send SIGTERM and try to collect it later after.
+            COCAINE_LOG_TRACE(log, "unable to terminate child right now (not ready), sending SIGTERM")(
+                "timeout", timeout.kill
+            );
+
+            // Ignore return code here.
+            ::kill(pid, SIGTERM);
+
+            timer.expires_from_now(boost::posix_time::seconds(timeout.kill));
+            timer.async_wait(std::bind(&process_terminator_t::on_kill_timer, shared_from_this(), ph::_1));
+            break;
+        }
+        default:
+            COCAINE_LOG_TRACE(log, "child has been stopped: %d", status);
+
+            pid = 0;
+        }
+    }
+
+private:
+    void
+    on_kill_timer(const std::error_code& ec) {
+        if(ec == asio::error::operation_aborted) {
+            COCAINE_LOG_TRACE(log, "process kill timer has called its completion handler: cancelled");
+            return;
+        } else {
+            COCAINE_LOG_TRACE(log, "process kill timer has called its completion handler");
+        }
+
+        int status = 0;
+
+        switch (::waitpid(pid, &status, WNOHANG)) {
+        case -1: {
+            const int ec = errno;
+
+            COCAINE_LOG_WARNING(log, "unable to collect the child: %d", ec);
+            break;
+        }
+        case 0: {
+            COCAINE_LOG_TRACE(log, "killing the child, resuming after 5 sec");
+
+            // Ignore return code here too.
+            ::kill(pid, SIGKILL);
+
+            timer.expires_from_now(boost::posix_time::seconds(timeout.gc));
+            timer.async_wait(std::bind(&process_terminator_t::on_gc_action, shared_from_this(), ph::_1));
+            break;
+        }
+        default:
+            COCAINE_LOG_TRACE(log, "child has been terminated: %d", status);
+
+            pid = 0;
+        }
+    }
+
+    void
+    on_gc_action(const std::error_code& ec) {
+        if(ec == asio::error::operation_aborted) {
+            COCAINE_LOG_TRACE(log, "process GC timer has called its completion handler: cancelled");
+            return;
+        } else {
+            COCAINE_LOG_TRACE(log, "process GC timer has called its completion handler");
+        }
+
+        int status = 0;
+
+        switch (::waitpid(pid, &status, WNOHANG)) {
+        case -1: {
+            const int ec = errno;
+
+            COCAINE_LOG_WARNING(log, "unable to collect the child: %d", ec);
+            break;
+        }
+        case 0: {
+            COCAINE_LOG_TRACE(log, "child has not been killed, resuming after 5 sec");
+
+            timer.expires_from_now(boost::posix_time::seconds(timeout.gc));
+            timer.async_wait(std::bind(&process_terminator_t::on_gc_action, shared_from_this(), ph::_1));
+            break;
+        }
+        default:
+            COCAINE_LOG_TRACE(log, "child has been killed: %d", status);
+
+            pid = 0;
+        }
+    }
+};
+
 struct process_handle_t:
     public api::handle_t
 {
-    process_handle_t(pid_t pid, int stdout):
-        m_pid(pid),
+private:
+    std::shared_ptr<process_terminator_t> terminator;
+
+    const int m_stdout;
+
+public:
+    process_handle_t(pid_t pid,
+                     int stdout,
+                     uint kill_timeout,
+                     std::unique_ptr<logging::log_t> log,
+                     asio::io_service& loop):
+        terminator(std::make_shared<process_terminator_t>(pid, kill_timeout, std::move(log), loop)),
         m_stdout(stdout)
-    { }
+    {
+        COCAINE_LOG_TRACE(terminator->log, "process handle has been created");
+    }
+
+    ~process_handle_t() {
+        terminate();
+        COCAINE_LOG_TRACE(terminator->log, "process handle has been destroyed");
+    }
 
     virtual
     void
     terminate() {
-        int status = 0;
-
-        if(::waitpid(m_pid, &status, WNOHANG) == 0) {
-            ::kill(m_pid, SIGTERM);
-        }
+        terminator->start();
 
         ::close(m_stdout);
     }
@@ -70,10 +253,6 @@ struct process_handle_t:
     stdout() const {
         return m_stdout;
     }
-
-private:
-    const pid_t m_pid;
-    const int m_stdout;
 };
 
 #ifdef COCAINE_ALLOW_CGROUPS
@@ -108,7 +287,7 @@ struct cgroup_configurator_t:
     template<class T>
     void
     operator()(const T& COCAINE_UNUSED_(value)) const {
-        throw cocaine::error_t("parameter type is not supported");
+        throw std::system_error(std::make_error_code(std::errc::invalid_argument));
     }
 
 private:
@@ -125,7 +304,7 @@ struct cgroup_category_t:
     virtual
     auto
     name() const throw() -> const char* {
-        return "cocaine.isolate.cgroups";
+        return "cocaine.isolate.process.cgroups";
     }
 
     virtual
@@ -134,28 +313,36 @@ struct cgroup_category_t:
         return cgroup_strerror(code);
     }
 };
+#endif
+
+} // namespace
+
+#ifdef COCAINE_ALLOW_CGROUPS
+namespace cocaine { namespace error {
 
 auto
 cgroup_category() -> const std::error_category& {
     static cgroup_category_t instance;
     return instance;
 }
+
+}} // namespace cocaine::error
 #endif
 
-} // namespace
-
-process_t::process_t(context_t& context, const std::string& name, const dynamic_t& args):
-    category_type(context, name, args),
+process_t::process_t(context_t& context, asio::io_service& io_context, const std::string& name, const dynamic_t& args):
+    category_type(context, io_context, name, args),
     m_context(context),
+    io_context(io_context),
     m_log(context.log(name)),
     m_name(name),
-    m_working_directory(fs::path(args.as_object().at("spool", "/var/spool/cocaine").as_string()) / name)
+    m_working_directory(fs::path(args.as_object().at("spool", "/var/spool/cocaine").as_string()) / name),
+    m_kill_timeout(args.as_object().at("kill_timeout", 30u).as_uint())
 {
 #ifdef COCAINE_ALLOW_CGROUPS
     int rv = 0;
 
     if((rv = cgroup_init()) != 0) {
-        throw std::system_error(rv, cgroup_category(), "unable to initialize cgroups");
+        throw std::system_error(rv, error::cgroup_category(), "unable to initialize cgroups");
     }
 
     m_cgroup = cgroup_new_cgroup(m_name.c_str());
@@ -177,7 +364,7 @@ process_t::process_t(context_t& context, const std::string& name, const dynamic_
 
             try {
                 it->second.apply(cgroup_configurator_t(ptr, it->first.c_str()));
-            } catch(const cocaine::error_t& e) {
+            } catch(const std::system_error& e) {
                 COCAINE_LOG_ERROR(m_log, "unable to set cgroup controller '%s' parameter '%s' - %s",
                     type->first, it->first, e.what()
                 );
@@ -188,7 +375,7 @@ process_t::process_t(context_t& context, const std::string& name, const dynamic_
     if((rv = cgroup_create_cgroup(m_cgroup, false)) != 0) {
         cgroup_free(&m_cgroup);
 
-        throw std::system_error(rv, cgroup_category(), "unable to create cgroup");
+        throw std::system_error(rv, error::cgroup_category(), "unable to create cgroup");
     }
 #endif
 }
@@ -235,7 +422,13 @@ process_t::spawn(const std::string& path, const api::string_map_t& args, const a
     ::close(pipes[pid > 0]);
 
     if(pid > 0) {
-        return std::make_unique<process_handle_t>(pid, pipes[0]);
+        return std::make_unique<process_handle_t>(
+            pid,
+            pipes[0],
+            m_kill_timeout,
+            m_context.log(format("%s/process", m_name), {{ "pid", blackhole::attribute::value_t(pid) }}),
+            io_context
+        );
     }
 
     // Child initialization
@@ -302,11 +495,11 @@ process_t::spawn(const std::string& path, const api::string_map_t& args, const a
 
     // Unblock all the signals
 
-    sigset_t signals;
+    sigset_t sigset;
 
-    sigfillset(&signals);
+    sigfillset(&sigset);
 
-    ::sigprocmask(SIG_UNBLOCK, &signals, nullptr);
+    ::sigprocmask(SIG_UNBLOCK, &sigset, nullptr);
 
     // Spawn the slave
 

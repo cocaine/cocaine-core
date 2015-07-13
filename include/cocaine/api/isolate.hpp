@@ -28,6 +28,8 @@
 
 #include <mutex>
 
+#include <asio/io_service.hpp>
+
 namespace cocaine { namespace api {
 
 struct handle_t {
@@ -47,8 +49,20 @@ struct handle_t {
 
 typedef std::map<std::string, std::string> string_map_t;
 
+// Cancellation token.
+struct cancellation_t {
+    virtual
+   ~cancellation_t() {}
+
+    virtual
+    void
+    cancel() {}
+};
+
 struct isolate_t {
     typedef isolate_t category_type;
+
+    typedef std::function<void(const std::error_code&, const std::string&)> callback_type;
 
     virtual
    ~isolate_t() {
@@ -59,12 +73,33 @@ struct isolate_t {
     void
     spool() = 0;
 
+    // Default implementation delegates the control flow into the blocking spool method.
+    virtual
+    std::unique_ptr<cancellation_t>
+    async_spool(callback_type cb) {
+        std::unique_ptr<cancellation_t> cancellation(new cancellation_t());
+
+        try {
+            spool();
+        } catch(const std::system_error& err) {
+            cb(err.code(), err.what());
+            return cancellation;
+        } catch(...) {
+            cb(std::make_error_code(std::errc::io_error), "Unknown");
+            return cancellation;
+        }
+
+        cb(std::error_code(), "");
+
+        return cancellation;
+    }
+
     virtual
     std::unique_ptr<handle_t>
     spawn(const std::string& path, const string_map_t& args, const string_map_t& environment) = 0;
 
 protected:
-    isolate_t(context_t&, const std::string& /* name */, const dynamic_t& /* args */) {
+    isolate_t(context_t&, asio::io_service&, const std::string& /* name */, const dynamic_t& /* args */) {
         // Empty.
     }
 };
@@ -76,21 +111,21 @@ struct category_traits<isolate_t> {
     struct factory_type: public basic_factory<isolate_t> {
         virtual
         ptr_type
-        get(context_t& context, const std::string& name, const dynamic_t& args) = 0;
+        get(context_t& context, asio::io_service& io_context, const std::string& name, const dynamic_t& args) = 0;
     };
 
     template<class T>
     struct default_factory: public factory_type {
         virtual
         ptr_type
-        get(context_t& context, const std::string& name, const dynamic_t& args) {
+        get(context_t& context, asio::io_service& io_context, const std::string& name, const dynamic_t& args) {
             ptr_type instance;
 
             instances.apply([&](std::map<std::string, std::weak_ptr<isolate_t>>& instances) {
                 auto weak_ptr = instances[name];
 
                 if((instance = weak_ptr.lock()) == nullptr) {
-                    instance = std::make_shared<T>(context, name, args);
+                    instance = std::make_shared<T>(context, io_context, name, args);
                     instances[name] = instance;
                 }
             });

@@ -2,11 +2,19 @@ CMAKE_MINIMUM_REQUIRED(VERSION 2.8)
 
 PROJECT(COCAINE-CORE)
 
+if(APPLE)
+    set(CMAKE_MACOSX_RPATH ON)
+endif()
+
 SET(COCAINE_VERSION_MAJOR   0)
 SET(COCAINE_VERSION_MINOR   12)
-SET(COCAINE_VERSION_RELEASE 0)
+SET(COCAINE_VERSION_RELEASE 2)
 
 SET(CMAKE_INSTALL_RPATH_USE_LINK_PATH TRUE)
+
+IF(APPLE)
+    SET(CMAKE_MACOSX_RPATH ON)
+ENDIF()
 
 IF(NOT APPLE)
     OPTION(COCAINE_ALLOW_CGROUPS "Build CGroups support for Process Isolate" ON)
@@ -14,9 +22,12 @@ ELSE()
     OPTION(COCAINE_ALLOW_CGROUPS "Build CGroups support for Process Isolate" OFF)
 ENDIF()
 
+OPTION(COCAINE_ALLOW_TESTS "Build Tests" OFF)
 OPTION(COCAINE_ALLOW_BENCHMARKS "Build benchmarking tools" OFF)
 
+# Import our CMake modules
 INCLUDE(cmake/locate_library.cmake)
+INCLUDE(foreign/modules/AddCXXCompilerFlag.cmake)
 
 LOCATE_LIBRARY(LIBARCHIVE "archive.h" "archive")
 
@@ -60,7 +71,7 @@ INCLUDE_DIRECTORIES(
     ${LIBLTDL_INCLUDE_DIRS})
 
 INCLUDE_DIRECTORIES(BEFORE
-    ${PROJECT_SOURCE_DIR}/foreign/backward-cpp
+    SYSTEM ${PROJECT_SOURCE_DIR}/foreign/backward-cpp
     ${PROJECT_SOURCE_DIR}/foreign/blackhole/src
     ${PROJECT_SOURCE_DIR}/foreign/rapidjson/include
     ${PROJECT_SOURCE_DIR}/foreign/asio/asio/include
@@ -76,6 +87,7 @@ LINK_DIRECTORIES(
 
 ADD_LIBRARY(cocaine-core SHARED
     src/actor.cpp
+    src/actor_unix.cpp
     src/api.cpp
     src/chamber.cpp
     src/cluster/multicast.cpp
@@ -88,6 +100,7 @@ ADD_LIBRARY(cocaine-core SHARED
     src/dispatch.cpp
     src/dynamic.cpp
     src/engine.cpp
+    src/errors.cpp
     src/essentials.cpp
     src/gateway/adhoc.cpp
     src/isolate/process.cpp
@@ -98,14 +111,6 @@ ADD_LIBRARY(cocaine-core SHARED
     src/service/locator.cpp
     src/service/locator/routing.cpp
     src/service/logging.cpp
-    src/service/node.cpp
-    src/service/node/app.cpp
-    src/service/node/engine.cpp
-    src/service/node/manifest.cpp
-    src/service/node/profile.cpp
-    src/service/node/queue.cpp
-    src/service/node/session.cpp
-    src/service/node/slave.cpp
     src/service/storage.cpp
     src/session.cpp
     src/storage/files.cpp
@@ -134,10 +139,20 @@ TARGET_LINK_LIBRARIES(cocaine-runtime
     ${Boost_LIBRARIES}
     cocaine-core)
 
-SET_TARGET_PROPERTIES(cocaine-core cocaine-runtime PROPERTIES
-    COMPILE_FLAGS "-std=c++0x -W -Wall -Werror -pedantic")
+# Try and enable C++11.
+add_cxx_compiler_flag(-std=c++11)
+IF(NOT HAVE_CXX_FLAG_STD_CXX11)
+  add_cxx_compiler_flag(-std=c++0x)
+ENDIF()
 
-IF(COCAINE_ALLOW_BENCHMARKS)
+# Turn compiler warnings.
+add_cxx_compiler_flag(-Wall)
+add_cxx_compiler_flag(-Wextra)
+add_cxx_compiler_flag(-Werror RELEASE)
+add_cxx_compiler_flag(-pedantic)
+add_cxx_compiler_flag(-pedantic-errors)
+
+IF(COCAINE_ALLOW_TESTS OR COCAINE_ALLOW_BENCHMARKS)
     ADD_SUBDIRECTORY(tests)
 ENDIF()
 
