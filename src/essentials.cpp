@@ -26,7 +26,6 @@
 #include "cocaine/detail/isolate/process.hpp"
 #include "cocaine/detail/service/locator.hpp"
 #include "cocaine/detail/service/logging.hpp"
-#include "cocaine/detail/service/node.hpp"
 #include "cocaine/detail/service/storage.hpp"
 #include "cocaine/detail/storage/files.hpp"
 
@@ -38,7 +37,6 @@ cocaine::essentials::initialize(api::repository_t& repository) {
     repository.insert<isolate::process_t>("process");
     repository.insert<service::locator_t>("locator");
     repository.insert<service::logging_t>("logging");
-    repository.insert<service::node_t>("node");
     repository.insert<service::storage_t>("storage");
     repository.insert<storage::files_t>("files");
 }

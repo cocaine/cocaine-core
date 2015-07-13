@@ -27,7 +27,6 @@
 #include "cocaine/context.hpp"
 
 #include "cocaine/detail/engine.hpp"
-#include "cocaine/detail/unique_id.hpp"
 
 #include "cocaine/idl/primitive.hpp"
 #include "cocaine/idl/streaming.hpp"
@@ -40,6 +39,8 @@
 #include "cocaine/traits/graph.hpp"
 #include "cocaine/traits/map.hpp"
 #include "cocaine/traits/vector.hpp"
+
+#include "cocaine/unique_id.hpp"
 
 #include <asio/connect.hpp>
 
