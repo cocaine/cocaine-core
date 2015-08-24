@@ -512,8 +512,8 @@ locator_t::on_refresh(const std::vector<std::string>& groups) {
             values.insert({*it, storage->get<continuum_t::stored_type>("groups", *it)});
         }
     } catch(const std::system_error& e) {
-        COCAINE_LOG_ERROR(m_log, "unable to preload routing groups from the storage: [%d] %s",
-            e.code().value(), e.code().message());
+        COCAINE_LOG_ERROR(m_log, "unable to preload routing groups from the storage: [%d] %s - %s",
+            e.code().value(), e.code().message(), e.what());
         throw std::system_error(error::routing_storage_error);
     }
 

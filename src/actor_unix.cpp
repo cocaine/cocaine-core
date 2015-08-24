@@ -104,9 +104,10 @@ unix_actor_t::run() {
             // Close the socket after `execve` to prevent leakage.
             ::fcntl(ptr->native_handle(), F_SETFD, FD_CLOEXEC);
         } catch(const std::system_error& e) {
-            COCAINE_LOG_ERROR(m_log, "unable to bind local endpoint for service: [%d] %s",
+            COCAINE_LOG_ERROR(m_log, "unable to bind local endpoint for service: [%d] %s - %s",
                 e.code().value(),
-                e.code().message());
+                e.code().message(),
+                e.what());
             throw;
         }
 
