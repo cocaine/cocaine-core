@@ -214,7 +214,7 @@ context_t::bootstrap() {
             )));
         } catch(const std::system_error& e) {
             COCAINE_LOG_ERROR(m_log, "unable to initialize service: [%d] %s - %s", e.code().value(),
-                e.code().message(), e.what().c_str());
+                e.code().message(), e.what());
             errored.push_back(it->first);
         } catch(const std::exception& e) {
             COCAINE_LOG_ERROR(m_log, "unable to initialize service: %s", e.what());
