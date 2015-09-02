@@ -48,7 +48,11 @@ struct is_cocaine_plugin_t {
     template<typename T>
     bool
     operator()(const T& entry) const {
-        return fs::is_regular_file(entry) && entry.path().extension() == ".cocaine-plugin";
+        // Strip the path from its platform-dependent extension and make sure that the
+        // remaining extension matches "cocaine-plugin".
+        // An example path on Linux: "/usr/lib/cocaine/plugin-name.cocaine-plugin.so".
+        return fs::is_regular_file(entry) &&
+               entry.path().filename().replace_extension().extension() == ".cocaine-plugin";
     }
 };
 
