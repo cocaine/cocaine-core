@@ -190,7 +190,7 @@ namespace cocaine { namespace error {
 
 std::string
 what(const std::system_error& e) {
-    return format("[%d] %s", e.code().value(), e.code().message(), e.what());
+    return format("[%d] %s", e.code().value(), e.what());
 }
 
 auto
