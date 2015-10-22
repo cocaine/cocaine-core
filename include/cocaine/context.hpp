@@ -72,13 +72,14 @@ class context_t {
     // Context signalling hub.
     retroactive_signal<io::context_tag> m_signals;
 
-    std::unique_ptr<metrics::registry_t> metric_registry;
-
 public:
     const config_t config;
 
     // Service port mapping and pinning.
     port_mapping_t mapper;
+
+private:
+    std::unique_ptr<metrics::registry_t> metric_registry;
 
 public:
     context_t(config_t config, std::unique_ptr<logging::log_t> log);
