@@ -381,7 +381,7 @@ config_t::config_t(const std::string& source) {
     }
 
     network.hostname = network_config.at("hostname", it->host_name()).as_string();
-    network.pool     = network_config.at("pool", boost::thread::hardware_concurrency() * 2).as_uint();
+    network.pool     = network_config.at("pool", (boost::thread::hardware_concurrency() || 1) * 2).as_uint();
 
     if(network.pool <= 0) {
         throw cocaine::error_t("network I/O pool size must be positive");
